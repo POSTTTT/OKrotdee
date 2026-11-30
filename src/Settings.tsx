@@ -10,6 +10,7 @@ import Modal from "./Modal";
 import { backupTo, moveDataTo, showBackups } from "./backup";
 import { dataDir } from "./datadir";
 import { useApp } from "./context";
+import { resolvedMode, THEMES } from "./theme";
 
 const TABS = ["general", "visual", "data"] as const;
 
@@ -19,7 +20,8 @@ const TABS = ["general", "visual", "data"] as const;
  * doing, because none of it is a place you go to.
  */
 export default function Settings({ onClose }: { onClose: () => void }) {
-  const { db, t, lang, setLang, newestFirst, setNewestFirst, theme, setTheme } = useApp();
+  const { db, t, lang, setLang, newestFirst, setNewestFirst, theme, setTheme, style, setStyle } =
+    useApp();
   const [version, setVersion] = useState("");
   const [folder, setFolder] = useState("");
   const [backups, setBackups] = useState("");
@@ -121,11 +123,38 @@ export default function Settings({ onClose }: { onClose: () => void }) {
       )}
       {shown === "visual" && (
         <>
+          <h2>{t("theme_style")}</h2>
+          <div className="theme-grid" role="group" aria-label={t("theme_style")}>
+            {THEMES.map((item) => {
+              const swatches = item.swatches[resolvedMode(theme)];
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="theme-option"
+                  aria-pressed={style === item.id}
+                  onClick={() => setStyle(item.id)}
+                >
+                  <span className="theme-head">
+                    <span className="theme-name">{t(`style_${item.id}`)}</span>
+                    <span className="swatches" aria-hidden="true">
+                      {swatches.map((hex, i) => (
+                        <i key={i} style={{ background: hex }} />
+                      ))}
+                    </span>
+                  </span>
+                  <span className="theme-desc">{t(`style_${item.id}_desc`)}</span>
+                </button>
+              );
+            })}
+          </div>
+
           <h2>{t("theme")}</h2>
           <div className="toolbar">
             {(["light", "dark", "system"] as const).map((choice) => (
               <button
                 key={choice}
+                type="button"
                 className={theme === choice ? undefined : "ghost"}
                 onClick={() => setTheme(choice)}
               >

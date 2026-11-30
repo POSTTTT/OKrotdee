@@ -1,0 +1,696 @@
+/* Atelier theme — editorial studio-instrument design system.
+   Warm studio paper, near-black ink, 1px hairline grids, square corners,
+   flat surfaces, mono uppercase controls, and signal blue reserved for focus,
+   links, and live/active markers. Supports both light and dark modes. */
+
+:root[data-style="atelier"] {
+  color-scheme: light;
+
+  --atl-invert: #101014;
+  --atl-invert-hover: #000000;
+  --atl-strong: #000000;
+  --atl-signal: #2d81ff;
+
+  --paper: #f2f1ee;
+  --surface: #faf9f7;
+  --idle-wash: #e9e8e4;
+  --row-hover: #e9e8e4;
+  --line: rgba(16, 16, 20, 0.16);
+  --line-strong: rgba(16, 16, 20, 0.4);
+  --ink: #101014;
+  --ink-soft: rgba(16, 16, 20, 0.62);
+  --ink-faint: rgba(16, 16, 20, 0.42);
+  --ink-rgb: 16, 16, 20;
+
+  --on-dark: #f2f1ee;
+  --glass: rgba(242, 241, 238, 0.92);
+
+  --accent: #1659c4;
+  --accent-deep: #0f459c;
+  --accent-wash: rgba(45, 129, 255, 0.09);
+  --accent-edge: rgba(45, 129, 255, 0.35);
+
+  --good: #14713c;
+  --good-wash: #e7f4ec;
+  --good-edge: rgba(31, 157, 85, 0.38);
+  --warn: #b33d0f;
+  --warn-wash: #fcece4;
+  --warn-edge: rgba(255, 90, 31, 0.4);
+  --warn-ink: #94320c;
+  --alarm: #b3261e;
+  --alarm-deep: #8f1d17;
+  --alarm-wash: #f9e7e6;
+  --alarm-edge: rgba(179, 38, 30, 0.38);
+  --alarm-ink: #8f1d17;
+
+  --scrim: rgba(16, 16, 20, 0.45);
+  --radius: 0px;
+  --radius-sm: 0px;
+  --shadow: none;
+  --shadow-lift: none;
+  --speed: 120ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+  --display: "Archivo", "Helvetica Neue", Arial, "Sarabun", "Noto Sans Thai",
+    "Leelawadee UI", "Thonburi", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, Menlo, "SF Mono", "Sarabun", "Noto Sans Thai",
+    monospace;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23626266' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+:root[data-style="atelier"][data-theme="dark"] {
+  color-scheme: dark;
+
+  --atl-invert: #ffffff;
+  --atl-invert-hover: #e2e1de;
+  --atl-strong: #ffffff;
+  --atl-signal: #2d81ff;
+
+  --paper: #121316;
+  --surface: #101014;
+  --idle-wash: #060607;
+  --row-hover: #191a1f;
+  --line: rgba(242, 241, 238, 0.15);
+  --line-strong: rgba(242, 241, 238, 0.4);
+  --ink: #f2f1ee;
+  --ink-soft: rgba(242, 241, 238, 0.6);
+  --ink-faint: rgba(242, 241, 238, 0.38);
+  --ink-rgb: 0, 0, 0;
+
+  --on-dark: #0b0b0c;
+  --glass: rgba(18, 19, 22, 0.92);
+
+  --accent: #74aaff;
+  --accent-deep: #96bfff;
+  --accent-wash: rgba(45, 129, 255, 0.16);
+  --accent-edge: rgba(116, 170, 255, 0.4);
+
+  --good: #4cd08a;
+  --good-wash: rgba(31, 157, 85, 0.16);
+  --good-edge: rgba(76, 208, 138, 0.38);
+  --warn: #ff8c5a;
+  --warn-wash: rgba(255, 90, 31, 0.16);
+  --warn-edge: rgba(255, 140, 90, 0.4);
+  --warn-ink: #ffa67d;
+  --alarm: #ff6259;
+  --alarm-deep: #ff847d;
+  --alarm-wash: rgba(255, 98, 89, 0.14);
+  --alarm-edge: rgba(255, 98, 89, 0.42);
+  --alarm-ink: #ff8a83;
+
+  --scrim: rgba(0, 0, 0, 0.65);
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23a5a4a2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ---------- Typography & focus ---------- */
+
+:root[data-style="atelier"] body {
+  font-family: "Inter", -apple-system, "Segoe UI", "Sarabun", "Noto Sans Thai",
+    "Leelawadee UI", "Thonburi", system-ui, sans-serif;
+}
+
+:root[data-style="atelier"] input,
+:root[data-style="atelier"] textarea {
+  caret-color: var(--atl-signal);
+}
+
+:root[data-style="atelier"] :focus-visible {
+  outline: 2px solid var(--atl-signal);
+  outline-offset: 2px;
+  border-radius: 0;
+}
+
+:root[data-style="atelier"] h1 {
+  font-weight: 620;
+  letter-spacing: -0.03em;
+  color: var(--atl-strong);
+}
+
+:root[data-style="atelier"] h2 {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--ink-faint);
+}
+
+/* ---------- Header ---------- */
+
+:root[data-style="atelier"] header {
+  height: 48px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+
+:root[data-style="atelier"] header .brand {
+  font-family: var(--display);
+  font-weight: 700;
+  font-stretch: 115%;
+  letter-spacing: 0.02em;
+  color: var(--atl-strong);
+}
+
+:root[data-style="atelier"] header nav {
+  align-items: center;
+  gap: var(--s1);
+}
+
+:root[data-style="atelier"] header nav a {
+  height: 1.75rem;
+  padding: 0 0.65rem;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 0;
+  color: var(--ink-soft);
+}
+
+:root[data-style="atelier"] header nav a:hover {
+  color: var(--ink);
+}
+
+:root[data-style="atelier"] header nav a.on {
+  background: var(--atl-invert);
+  color: var(--on-dark);
+}
+
+:root[data-style="atelier"] header .side button {
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  padding: 0.28rem 0.7rem;
+  font-size: 0.72rem;
+}
+
+:root[data-style="atelier"] header .side button:hover {
+  background: var(--surface);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* ---------- Buttons ---------- */
+
+:root[data-style="atelier"] button,
+:root[data-style="atelier"] .button {
+  background: var(--atl-invert);
+  color: var(--on-dark);
+  border: 1px solid var(--atl-invert);
+  border-radius: 0;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+:root[data-style="atelier"] button:hover,
+:root[data-style="atelier"] .button:hover {
+  background: var(--atl-invert-hover);
+  border-color: var(--atl-invert-hover);
+}
+
+:root[data-style="atelier"] button:active,
+:root[data-style="atelier"] .button:active {
+  transform: translateY(1px);
+}
+
+:root[data-style="atelier"] button:disabled:hover {
+  background: var(--atl-invert);
+  border-color: var(--atl-invert);
+}
+
+:root[data-style="atelier"] button.ghost {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  font-weight: 500;
+}
+
+:root[data-style="atelier"] button.ghost:hover {
+  background: var(--surface);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+:root[data-style="atelier"] button.ghost:disabled:hover {
+  background: transparent;
+  border-color: var(--line-strong);
+}
+
+:root[data-style="atelier"] button.danger {
+  background: var(--alarm);
+  border-color: var(--alarm);
+  color: var(--on-dark);
+}
+
+:root[data-style="atelier"] button.danger:hover {
+  background: var(--alarm-deep);
+  border-color: var(--alarm-deep);
+}
+
+:root[data-style="atelier"] button.danger:disabled:hover {
+  background: var(--alarm);
+  border-color: var(--alarm);
+}
+
+:root[data-style="atelier"] td .button {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line-strong);
+  font-size: 0.72rem;
+}
+
+:root[data-style="atelier"] td .button:hover {
+  background: var(--surface);
+  border-color: var(--ink);
+  color: var(--atl-strong);
+}
+
+:root[data-style="atelier"] td button.danger,
+:root[data-style="atelier"] .timeline .card button.danger {
+  background: transparent;
+  color: var(--alarm);
+  border-color: var(--alarm-edge);
+  font-size: 0.72rem;
+}
+
+:root[data-style="atelier"] td button.danger:hover,
+:root[data-style="atelier"] .timeline .card button.danger:hover {
+  background: var(--alarm-wash);
+  border-color: var(--alarm);
+}
+
+:root[data-style="atelier"] button.info {
+  border-radius: 0;
+  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-style="atelier"] button.info:hover {
+  background: var(--surface);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+:root[data-style="atelier"] dialog.modal .close {
+  background: transparent;
+  color: var(--ink-soft);
+  border: 1px solid transparent;
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-style="atelier"] dialog.modal .close:hover {
+  background: var(--idle-wash);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+:root[data-style="atelier"] .slot .drop {
+  background: transparent;
+  border: 0;
+  color: var(--ink-faint);
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-style="atelier"] .slot .drop:hover {
+  background: transparent;
+  color: var(--alarm);
+}
+
+:root[data-style="atelier"] button.disclose {
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:root[data-style="atelier"] button.disclose:hover {
+  background: var(--idle-wash);
+}
+
+:root[data-style="atelier"] h2 button.disclose {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  background: transparent;
+}
+
+:root[data-style="atelier"] button.chain-toggle {
+  background: var(--idle-wash);
+  color: var(--ink-soft);
+  border: 1px solid var(--line-strong);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+:root[data-style="atelier"] button.chain-toggle:hover {
+  background: var(--surface);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+:root[data-style="atelier"] button.party.pick,
+:root[data-style="atelier"] .picklist button,
+:root[data-style="atelier"] .pair .cosign {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line-strong);
+  font-family: inherit;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:root[data-style="atelier"] .picklist button {
+  background: transparent;
+  border-color: transparent;
+}
+
+:root[data-style="atelier"] .picklist button:hover {
+  background: var(--idle-wash);
+  border-color: transparent;
+}
+
+:root[data-style="atelier"] .picklist button.chosen {
+  border-color: var(--atl-signal);
+}
+
+:root[data-style="atelier"] .pair .cosign {
+  background: transparent;
+}
+
+:root[data-style="atelier"] .pair .cosign:hover,
+:root[data-style="atelier"] button.party.pick:hover {
+  background: var(--surface);
+  border-color: var(--atl-signal);
+  color: var(--ink);
+}
+
+:root[data-style="atelier"] button.party.pick.locked:hover {
+  border-color: var(--line-strong);
+}
+
+:root[data-style="atelier"] nav.outline button.ghost {
+  background: transparent;
+  border: 0;
+  font-family: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--accent);
+}
+
+:root[data-style="atelier"] nav.outline ol ol button.ghost {
+  color: var(--ink);
+}
+
+:root[data-style="atelier"] nav.outline button.ghost:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+
+/* ---------- Segmented controls ---------- */
+
+:root[data-style="atelier"] .views {
+  gap: 0;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+}
+
+:root[data-style="atelier"] .views button.ghost {
+  border: 0;
+  border-radius: 0;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+}
+
+:root[data-style="atelier"] .views button.ghost + button.ghost {
+  border-left: 1px solid var(--line);
+}
+
+:root[data-style="atelier"] .views button.ghost:hover {
+  background: var(--idle-wash);
+  color: var(--ink);
+}
+
+:root[data-style="atelier"] .views button.ghost.on {
+  background: var(--atl-invert);
+  color: var(--on-dark);
+  box-shadow: none;
+}
+
+/* ---------- Tables & Fact strip ---------- */
+
+:root[data-style="atelier"] th {
+  background: var(--idle-wash);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+:root[data-style="atelier"] th + th {
+  border-left-color: var(--line);
+}
+
+:root[data-style="atelier"] dl.facts dt {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ---------- Dashboard counts — Atelier hairline cell grid ---------- */
+
+:root[data-style="atelier"] ul.counts {
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+
+:root[data-style="atelier"] ul.counts li {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--surface);
+}
+
+:root[data-style="atelier"] ul.counts li:has(a):hover {
+  transform: none;
+  box-shadow: none;
+  background: var(--paper);
+}
+
+:root[data-style="atelier"] ul.counts .head {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+:root[data-style="atelier"] ul.counts .icon {
+  border-radius: 0;
+  background: transparent;
+  border-color: var(--line);
+}
+
+:root[data-style="atelier"] ul.counts strong {
+  font-family: var(--display);
+  font-weight: 620;
+  letter-spacing: -0.03em;
+  color: var(--atl-strong);
+}
+
+:root[data-style="atelier"] ul.counts .section button {
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  font-family: inherit;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:root[data-style="atelier"] ul.counts .section button:hover {
+  background: var(--paper);
+}
+
+:root[data-style="atelier"] ul.counts .section.on button {
+  background: var(--accent-wash);
+  box-shadow: inset 0 2px 0 var(--atl-signal);
+}
+
+/* ---------- Inputs & Dropdowns ---------- */
+
+:root[data-style="atelier"] label {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+:root[data-style="atelier"] input,
+:root[data-style="atelier"] select,
+:root[data-style="atelier"] textarea {
+  font-family: "Inter", -apple-system, "Segoe UI", "Sarabun", "Noto Sans Thai",
+    "Leelawadee UI", "Thonburi", system-ui, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:root[data-style="atelier"] input:focus,
+:root[data-style="atelier"] select:focus,
+:root[data-style="atelier"] textarea:focus,
+:root[data-style="atelier"] .date-input:has(:focus) {
+  border-color: var(--atl-signal);
+  box-shadow: 0 0 0 1px var(--atl-signal);
+}
+
+:root[data-style="atelier"] .select-button {
+  background: var(--surface) var(--arrow) no-repeat right var(--s3) center;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  font-family: "Inter", -apple-system, "Segoe UI", "Sarabun", "Noto Sans Thai",
+    "Leelawadee UI", "Thonburi", system-ui, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:root[data-style="atelier"] .select-button:hover {
+  background: var(--surface) var(--arrow) no-repeat right var(--s3) center;
+  border-color: var(--ink);
+}
+
+:root[data-style="atelier"] .select-button:focus-visible,
+:root[data-style="atelier"] .select-button[aria-expanded="true"] {
+  border-color: var(--atl-signal);
+  box-shadow: 0 0 0 1px var(--atl-signal);
+}
+
+:root[data-style="atelier"] .date-input .select-button,
+:root[data-style="atelier"] .date-input .select-button:hover {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+:root[data-style="atelier"] .select-list,
+:root[data-style="atelier"] details.menu .menu-items,
+:root[data-style="atelier"] dialog.modal {
+  box-shadow: none;
+  border: 1px solid var(--line-strong);
+}
+
+/* ---------- Tags, Alerts, Timeline, Calendar ---------- */
+
+:root[data-style="atelier"] .tag {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+:root[data-style="atelier"] .flash {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: inset 2px 0 0 var(--warn);
+  color: var(--ink);
+}
+
+:root[data-style="atelier"] .flash.alarm {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: inset 2px 0 0 var(--alarm);
+  color: var(--alarm-ink);
+}
+
+:root[data-style="atelier"] .timeline .dot {
+  border-radius: 0;
+}
+
+:root[data-style="atelier"] .calendar .weekday {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+:root[data-style="atelier"] .calendar.year .day {
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  font-family: inherit;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:root[data-style="atelier"] .calendar.year .day:hover {
+  background: var(--accent-wash);
+}
+
+/* ---------- Theme picker cards ---------- */
+
+:root[data-style="atelier"] .theme-grid {
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+
+:root[data-style="atelier"] button.theme-option {
+  border: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:root[data-style="atelier"] button.theme-option:hover {
+  background: var(--paper);
+}
+
+:root[data-style="atelier"] button.theme-option[aria-pressed="true"] {
+  background: var(--paper);
+  box-shadow: inset 2px 0 0 var(--atl-signal);
+}
+
+:root[data-style="atelier"] button.theme-option .theme-name {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+:root[data-style="atelier"] button.theme-option .swatches i {
+  border-radius: 0;
+}

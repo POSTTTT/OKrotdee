@@ -5,7 +5,14 @@ import { startupBackup } from "./backup";
 import { clearDataDir } from "./datadir";
 import { openDatabase, type Db } from "./db";
 import { DEFAULT_LANG, t as translate, type LangCode } from "./lang";
-import { applyTheme, savedTheme, type ThemeChoice } from "./theme";
+import {
+  applyStyle,
+  applyTheme,
+  savedStyle,
+  savedTheme,
+  type ThemeChoice,
+  type ThemeStyle,
+} from "./theme";
 
 interface AppValue {
   db: Db;
@@ -16,6 +23,8 @@ interface AppValue {
   setNewestFirst: (on: boolean) => void;
   theme: ThemeChoice;
   setTheme: (choice: ThemeChoice) => void;
+  style: ThemeStyle;
+  setStyle: (style: ThemeStyle) => void;
   t: (key: string) => string;
 }
 
@@ -58,6 +67,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     applyTheme(choice);
     setThemeState(choice);
   };
+  const [style, setStyleState] = useState(savedStyle);
+  const setStyle = (next: ThemeStyle) => {
+    localStorage.setItem("themeStyle", next);
+    applyStyle(next);
+    setStyleState(next);
+  };
 
   if (error) {
     // Usually the drive holding the data is simply not plugged in. The way
@@ -87,6 +102,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setNewestFirst,
         theme,
         setTheme,
+        style,
+        setStyle,
         t: (key: string) => translate(key, lang),
       }}
     >

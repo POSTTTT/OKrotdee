@@ -7,10 +7,12 @@ import ErrorBoundary from "./ErrorBoundary";
 import { DEFAULT_LANG, t, type LangCode } from "./lang";
 import { AppProvider } from "./context";
 import "./app.css";
-import { applyTheme, savedTheme } from "./theme";
+import "./themes/atelier.css";
+import { applyStyle, applyTheme, savedStyle, savedTheme } from "./theme";
 
-// Before the first paint, so a dark Mac never flashes a light page.
+// Before the first paint, so a dark Mac or saved theme never flashes.
 applyTheme(savedTheme());
+applyStyle(savedStyle());
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
