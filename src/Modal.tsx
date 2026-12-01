@@ -6,7 +6,16 @@ import { useEffect, useRef, type ReactNode } from "react";
  * short task — recording a payment — should not cost the staff their place on
  * the contract.
  */
-export default function Modal({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+export default function Modal({
+  onClose,
+  children,
+  className = "",
+}: {
+  onClose: () => void;
+  children: ReactNode;
+  /** "drawer" slides it in from the window's right edge instead. */
+  className?: string;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -16,7 +25,7 @@ export default function Modal({ onClose, children }: { onClose: () => void; chil
   }, []);
 
   return (
-    <dialog ref={ref} className="modal" onCancel={onClose} onClose={onClose}>
+    <dialog ref={ref} className={`modal ${className}`} onCancel={onClose} onClose={onClose}>
       {children}
       {/* Last in the DOM so opening the dialog puts the caret in the first
           field, not on the way out. Placed in the corner by the stylesheet. */}

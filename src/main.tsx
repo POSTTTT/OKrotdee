@@ -14,6 +14,18 @@ import { applyStyle, applyTheme, savedStyle, savedTheme } from "./theme";
 applyTheme(savedTheme());
 applyStyle(savedStyle());
 
+// The web view takes Backspace outside a text box as "go back", which threw
+// the staff off a half-filled form. Only text boxes get Backspace.
+document.addEventListener("keydown", (event) => {
+  const el = event.target as HTMLElement;
+  // A tick box or radio is an input too, but has nothing to erase.
+  const editable =
+    el.isContentEditable ||
+    el.tagName === "TEXTAREA" ||
+    (el instanceof HTMLInputElement && !/^(checkbox|radio|button|submit)$/.test(el.type));
+  if (event.key === "Backspace" && !editable) event.preventDefault();
+});
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {/* Last line of defence, outside the app's own state: the language is

@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import BackButton from "../BackButton";
 import Modal from "../Modal";
 import PaymentForm from "./PaymentForm";
+import PaymentDrawer from "./PaymentDrawer";
 import RowLink from "../RowLink";
 import { phoneList } from "../phone";
 import RulesForm from "../RulesForm";
@@ -53,6 +54,7 @@ export default function ContractDetail() {
   // The installment whose payments are open in the dialog, if any. Recording
   // money should not cost the staff their place in a 72-row schedule.
   const [paying, setPaying] = useState<number | null>(null);
+  const [drawer, setDrawer] = useState(false);
   const { db, t } = useApp();
   const navigate = useNavigate();
   const contractId = Number(useParams().id);
@@ -466,6 +468,36 @@ export default function ContractDetail() {
               </li>
             ))}
           </ul>
+        </Modal>
+      )}
+
+      <button className="fab" onClick={() => setDrawer(true)}>
+        {t("record_payment")}
+      </button>
+      {drawer && (
+        <Modal
+          className="drawer"
+          onClose={() => {
+            setDrawer(false);
+            load();
+          }}
+        >
+          <PaymentDrawer
+            contractId={contract.id}
+            installments={installments
+              .map((row) => ({
+                row,
+                balance: outstanding(row.amount_due, row.late_fee, row.paid_total) - (row.carried_out ?? 0),
+              }))
+              .filter((i) => i.balance > 0)}
+            fees={fees}
+            downOwing={downOwing}
+            lateOwing={{ installment: lateFeeTotal - lateFeePaid, down: downFine - downFinePaid }}
+            onDone={() => {
+              setDrawer(false);
+              load();
+            }}
+          />
         </Modal>
       )}
 

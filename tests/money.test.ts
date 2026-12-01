@@ -11,6 +11,7 @@ import {
   overdueCount,
   scheduleFee,
   settledOn,
+  splitPayment,
   toSatang,
 } from "../src/money";
 
@@ -339,4 +340,13 @@ describe("scheduleFee", () => {
     ];
     expect(scheduleFee(promised, payments, today)).toBe(0);
   });
+});
+
+describe("splitPayment", () => {
+  it("fills each installment in turn", () =>
+    expect(splitPayment(800000, [500000, 500000])).toEqual([500000, 300000]));
+  it("puts an overpayment on the last", () =>
+    expect(splitPayment(1200000, [500000, 500000])).toEqual([500000, 700000]));
+  it("leaves later ones empty when the money runs out", () =>
+    expect(splitPayment(300000, [500000, 500000])).toEqual([300000, 0]));
 });
