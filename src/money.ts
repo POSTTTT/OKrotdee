@@ -265,3 +265,23 @@ export function splitPayment(amount: number, balances: number[]): number[] {
   if (parts.length > 0) parts[parts.length - 1] += left;
   return parts;
 }
+
+/**
+ * One payment spread over several things owed. A fixed one (paid only in
+ * full) takes its whole balance first; the rest is spread over the others in
+ * the order given, as splitPayment does, the last taking any overpayment.
+ * Null when the money cannot be put down that way: too little for the fixed
+ * ones, or an amount other than theirs with nothing else to take the rest.
+ */
+export function allocatePayment(
+  amount: number,
+  owed: { balance: number; fixed: boolean }[],
+): number[] | null {
+  const fixedSum = owed.reduce((sum, o) => sum + (o.fixed ? o.balance : 0), 0);
+  const flexible = owed.flatMap((o, i) => (o.fixed ? [] : [i]));
+  if (amount < fixedSum || (flexible.length === 0 && amount !== fixedSum)) return null;
+  const spread = splitPayment(amount - fixedSum, flexible.map((i) => owed[i].balance));
+  const parts = owed.map((o) => (o.fixed ? o.balance : 0));
+  flexible.forEach((i, n) => (parts[i] = spread[n]));
+  return parts;
+}

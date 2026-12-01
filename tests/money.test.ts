@@ -11,6 +11,7 @@ import {
   overdueCount,
   scheduleFee,
   settledOn,
+  allocatePayment,
   splitPayment,
   toSatang,
 } from "../src/money";
@@ -349,4 +350,21 @@ describe("splitPayment", () => {
     expect(splitPayment(1200000, [500000, 500000])).toEqual([500000, 700000]));
   it("leaves later ones empty when the money runs out", () =>
     expect(splitPayment(300000, [500000, 500000])).toEqual([300000, 0]));
+});
+
+describe("allocatePayment", () => {
+  const fixed = (balance: number) => ({ balance, fixed: true });
+  const open = (balance: number) => ({ balance, fixed: false });
+  it("pays fixed fees in full, then spreads the rest", () =>
+    expect(allocatePayment(700000, [open(500000), fixed(100000), open(500000)])).toEqual([
+      500000, 100000, 100000,
+    ]));
+  it("puts an overpayment on the last open one", () =>
+    expect(allocatePayment(1200000, [fixed(100000), open(500000), open(500000)])).toEqual([
+      100000, 500000, 600000,
+    ]));
+  it("refuses too little for the fixed fees", () =>
+    expect(allocatePayment(50000, [fixed(100000), open(500000)])).toBeNull());
+  it("refuses a different sum when only fixed fees are picked", () =>
+    expect(allocatePayment(150000, [fixed(100000)])).toBeNull());
 });

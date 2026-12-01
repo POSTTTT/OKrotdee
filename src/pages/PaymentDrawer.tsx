@@ -8,6 +8,7 @@ import Modal from "../Modal";
 import {
   addFeePayment,
   addPayment,
+  getFee,
   saveFee,
   saveLateFeePayment,
   syncContractStatus,
@@ -16,8 +17,8 @@ import {
   type LateFeeKind,
 } from "../db";
 import { errorMessage } from "../errors";
-import { formatBaht, splitPayment, toSatang, todayIso } from "../money";
-import { payment as validatePayment } from "../validate";
+import { allocatePayment, formatBaht, toSatang, todayIso } from "../money";
+import { payment as validatePayment, ValidationError } from "../validate";
 
 /** Something on the contract that still has money owing on it. */
 type Owed =
@@ -26,8 +27,8 @@ type Owed =
 
 /**
  * Recording money from the contract page without first finding the row it
- * belongs to: the date and sum on top, then what it pays for. A payment covering
- * several months is spread over the ones ticked, oldest first.
+ * belongs to: the date and sum on top, then what it pays for. One sum can pay
+ * several things: fees first, then the months ticked, oldest first.
  */
 export default function PaymentDrawer({
   contractId,
@@ -55,6 +56,11 @@ export default function PaymentDrawer({
   const late = (kind: LateFeeKind) => (paidOn: string, amount: number) =>
     saveLateFeePayment(db, contractId, kind, { paid_on: paidOn, amount, note: null });
 
+  // Read again before writing: the insurance and the officer fee share one row,
+  // so paying both at once must not have the second put back the first.
+  const markFee = async (f: Fee, paid: Partial<Fee>) =>
+    saveFee(db, contractId, { ...((await getFee(db, f.id)) ?? f), ...paid }, f.id);
+
   const down = fees.find((f) => f.type === "down");
   const options: Owed[] = [
     ...(installments.length > 0 ? [{ key: "installments", label: t("installments") } as const] : []),
@@ -74,7 +80,7 @@ export default function PaymentDrawer({
             key: `insurance-${f.id}`,
             label: `${t("insurance_fee")} · ${formatDate(f.due_on)}`,
             amount: f.amount,
-            save: (paidOn: string) => saveFee(db, contractId, { ...f, paid_on: paidOn }, f.id),
+            save: (paidOn: string) => markFee(f, { paid_on: paidOn }),
           }]
         : []),
       ...(f.type === "insurance" && f.officer_amount != null && !f.officer_paid_on
@@ -82,8 +88,7 @@ export default function PaymentDrawer({
             key: `officer-${f.id}`,
             label: `${t("officer_fee")} · ${formatDate(f.due_on)}`,
             amount: f.officer_amount,
-            save: (paidOn: string) =>
-              saveFee(db, contractId, { ...f, officer_paid_on: paidOn }, f.id),
+            save: (paidOn: string) => markFee(f, { officer_paid_on: paidOn }),
           }]
         : []),
     ]),
@@ -93,21 +98,39 @@ export default function PaymentDrawer({
     { key: "late-down", label: t("late_fee_down"), amount: Math.max(lateOwing.down, 0), save: late("down") },
   ];
 
-  const [choice, setChoice] = useState(options[0].key);
-  const chosen = options.find((o) => o.key === choice);
+  // Several things can be paid with one sum: the oldest month, say, and the
+  // late fee on it. The installments start ticked, as the usual case.
+  const [picked, setPicked] = useState<string[]>([options[0].key]);
   const tickedRows = installments.filter((i) => ticked.includes(i.row.id));
-  const owedNow = !chosen
-    ? 0
-    : "amount" in chosen
-      ? chosen.amount
-      : tickedRows.reduce((sum, i) => sum + i.balance, 0);
+  const isFixed = (key: string) => /^(insurance|officer)-/.test(key);
+
+  /** Each thing the money goes to, in the order it is paid off: fees first,
+   *  then the months oldest first, where an overpayment is carried forward. */
+  const targets = [
+    ...options.flatMap((o) =>
+      picked.includes(o.key) && "save" in o
+        ? [{ label: o.label, balance: o.amount, fixed: isFixed(o.key), save: o.save }]
+        : [],
+    ),
+    ...(picked.includes("installments")
+      ? tickedRows.map((i) => ({
+          label: `${t("seq")} ${i.row.seq} · ${formatDate(i.row.due_date)}`,
+          balance: i.balance,
+          fixed: false,
+          save: (paidOn: string, amount: number) =>
+            addPayment(db, i.row.id, paidOn, amount, null, null),
+        }))
+      : []),
+  ];
+  const owedNow = targets.reduce((sum, o) => sum + o.balance, 0);
   // Follows what is picked until the staff type their own figure.
   const [typed, setTyped] = useState<string | null>(null);
   const amountText = typed ?? formatBaht(owedNow);
-  const fixed = /^(insurance|officer)-/.test(choice);
+  // Only fixed fees picked: the sum is theirs and cannot be changed.
+  const fixed = targets.length > 0 && targets.every((o) => o.fixed);
 
-  // The checked sum, held while the staff are asked to confirm it.
-  const [asking, setAsking] = useState<number | null>(null);
+  // How the checked sum is spread, held while the staff are asked to confirm it.
+  const [asking, setAsking] = useState<number[] | null>(null);
 
   // Checked first, so the question is only put about a payment that can be saved.
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -116,24 +139,21 @@ export default function PaymentDrawer({
     try {
       const amount = toSatang(amountText);
       validatePayment(amount, paidOn, todayIso());
-      setAsking(amount);
+      const parts = allocatePayment(amount, targets);
+      if (!parts) throw new ValidationError("err_payment_fixed_fees");
+      setAsking(parts);
     } catch (e) {
       setError(errorMessage(e, t));
     }
   };
 
-  const save = async (amount: number) => {
-    if (!chosen) return;
+  const save = async (parts: number[]) => {
     setAsking(null);
     setBusy(true);
     try {
-      if ("save" in chosen) {
-        await chosen.save(paidOn, amount);
-      } else {
-        const parts = splitPayment(amount, tickedRows.map((i) => i.balance));
-        for (const [n, i] of tickedRows.entries()) {
-          if (parts[n] > 0) await addPayment(db, i.row.id, paidOn, parts[n], null, null);
-        }
+      for (const [n, target] of targets.entries()) {
+        // A fixed fee is marked paid even at nothing owing; the rest skip a zero.
+        if (parts[n] > 0 || target.fixed) await target.save(paidOn, parts[n]);
       }
       await syncContractStatus(db, contractId);
       onDone();
@@ -173,11 +193,12 @@ export default function PaymentDrawer({
             <Fragment key={o.key}>
               <label className="pay-option">
                 <input
-                  type="radio"
-                  name="pay_for"
-                  checked={choice === o.key}
-                  onChange={() => {
-                    setChoice(o.key);
+                  type="checkbox"
+                  checked={picked.includes(o.key)}
+                  onChange={(e) => {
+                    setPicked((now) =>
+                      e.target.checked ? [...now, o.key] : now.filter((k) => k !== o.key),
+                    );
                     setTyped(null);
                   }}
                 />
@@ -187,7 +208,7 @@ export default function PaymentDrawer({
               {/* Right under the installments choice, so what it picks among sits
                   with it. A dropdown, not the whole schedule: a long contract has
                   dozens of unpaid months, and the oldest one or two are the usual pick. */}
-              {o.key === "installments" && choice === "installments" && (
+              {o.key === "installments" && picked.includes("installments") && (
                 <div className="pick-installments">
                   <Menu
                     label={
@@ -238,25 +259,32 @@ export default function PaymentDrawer({
       <div className="form-end">
         <button
           type="submit"
-          disabled={busy || (choice === "installments" && tickedRows.length === 0)}
+          disabled={busy || targets.length === 0}
         >
           {t("save")}
         </button>
       </div>
 
-      {asking !== null && chosen && (
+      {asking !== null && (
         <Modal onClose={() => setAsking(null)}>
           <p className="ask">
             {t("confirm_payment")}
             <br />
             <strong>
-              {formatBaht(asking)} · {formatDate(paidOn)}
+              {formatBaht(asking.reduce((sum, part) => sum + part, 0))} · {formatDate(paidOn)}
             </strong>
-            <br />
-            {choice === "installments"
-              ? `${t("seq")} ${tickedRows.map((i) => i.row.seq).join(", ")}`
-              : chosen.label}
           </p>
+          {/* Where each baht goes, so a split the staff did not mean is caught here. */}
+          <table className="pay-split">
+            <tbody>
+              {targets.map((target, n) => (
+                <tr key={n}>
+                  <td>{target.label}</td>
+                  <td className="num">{formatBaht(asking[n])}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
           <div className="toolbar">
             <button type="button" onClick={() => save(asking)}>
               {t("save")}
