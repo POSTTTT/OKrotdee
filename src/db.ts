@@ -1409,6 +1409,45 @@ export async function deleteLateFeePayment(db: Db, id: number): Promise<void> {
   await db.execute("DELETE FROM late_fee_payments WHERE id = ?", [id]);
 }
 
+/** What one piece of money on a contract went to. */
+export type PaidKind =
+  | "installment"
+  | "down"
+  | "insurance"
+  | "officer"
+  | "late_installment"
+  | "late_down";
+
+export interface PaidEntry {
+  paid_on: string;
+  kind: PaidKind;
+  /** The installment's number, for money against one. */
+  seq: number | null;
+  amount: number;
+}
+
+/**
+ * Every payment on a contract, newest day first, whatever it paid: the
+ * months, the down payment, insurance and officer fees, and both late fees.
+ * They are kept in separate tables, so this is where they are read together.
+ */
+export async function paymentHistory(db: Db, contractId: number): Promise<PaidEntry[]> {
+  return db.select<PaidEntry>(
+    "SELECT p.paid_on, 'installment' AS kind, i.seq, p.amount FROM payments p" +
+      " JOIN installments i ON i.id = p.installment_id WHERE i.contract_id = ?" +
+      " UNION ALL SELECT fp.paid_on, 'down', NULL, fp.amount FROM fee_payments fp" +
+      " JOIN fees f ON f.id = fp.fee_id WHERE f.contract_id = ? AND f.type = 'down'" +
+      " UNION ALL SELECT paid_on, 'insurance', NULL, amount FROM fees" +
+      " WHERE contract_id = ? AND type = 'insurance' AND paid_on IS NOT NULL" +
+      " UNION ALL SELECT officer_paid_on, 'officer', NULL, officer_amount FROM fees" +
+      " WHERE contract_id = ? AND officer_paid_on IS NOT NULL AND officer_amount IS NOT NULL" +
+      " UNION ALL SELECT paid_on, 'late_' || kind, NULL, amount FROM late_fee_payments" +
+      " WHERE contract_id = ?" +
+      " ORDER BY paid_on DESC, kind, seq",
+    [contractId, contractId, contractId, contractId, contractId],
+  );
+}
+
 export interface DashboardRow extends InstallmentRow {
   first_name: string;
   last_name: string;

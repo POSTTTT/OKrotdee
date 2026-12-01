@@ -47,6 +47,7 @@ import {
   overdueRow,
   deletePayment,
   paymentsFor,
+  paymentHistory,
   syncContractStatus,
   updatePayment,
   refinanceContract,
@@ -1451,5 +1452,23 @@ describe("updateInstallment", () => {
     await expect(updateInstallment(db, first.id, "2026-09-20", 0)).rejects.toThrow(
       "err_installment_amount_positive",
     );
+  });
+});
+
+describe("paymentHistory", () => {
+  it("reads every kind of payment on a contract together, newest first", async () => {
+    const db = await seeded();
+    const contractId = await createContract(db, CONTRACT);
+    const [first] = await installmentsFor(db, contractId);
+    await addPayment(db, first.id, "2026-09-15", 1540000, null, null);
+    const down = (await ensureDownFee(db, contractId))!;
+    await addFeePayment(db, down.id, "2026-09-15", 500000);
+    await saveLateFeePayment(db, contractId, "down", { paid_on: "2026-10-01", amount: 20000, note: null });
+
+    expect(await paymentHistory(db, contractId)).toEqual([
+      { paid_on: "2026-10-01", kind: "late_down", seq: null, amount: 20000 },
+      { paid_on: "2026-09-15", kind: "down", seq: null, amount: 500000 },
+      { paid_on: "2026-09-15", kind: "installment", seq: 1, amount: 1540000 },
+    ]);
   });
 });

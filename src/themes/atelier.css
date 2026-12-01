@@ -713,3 +713,18 @@
   outline: none;
 }
 :root[data-style="atelier"] .date-input .select-button.arrow-only { background-image: none; }
+
+/* History days are rows to open, not actions: drawn as the drawer's rows. */
+:root[data-style="atelier"] .pay-history .pay-day {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+:root[data-style="atelier"] .pay-history .pay-day:hover { background: var(--accent-wash); border-color: var(--accent); }
+/* Over the page, the quiet button needs a ground of its own. */
+:root[data-style="atelier"] .fab > button.ghost { background: var(--surface); }

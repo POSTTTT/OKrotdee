@@ -1841,8 +1841,12 @@ article.update img {
   right: var(--s6);
   bottom: var(--s6);
   z-index: 5;
-  box-shadow: 0 4px 12px rgba(var(--ink-rgb), 0.18);
+  display: flex;
+  gap: var(--s2);
 }
+.fab > button { box-shadow: 0 4px 12px rgba(var(--ink-rgb), 0.18); }
+/* Over the page, so the quiet button needs a ground of its own to be read. */
+.fab > button.ghost { background: var(--surface); border: 1px solid var(--line-strong); }
 /* The same dialog, held against the right edge at full height. */
 dialog.modal.drawer {
   margin: 0 0 0 auto;
@@ -1915,3 +1919,20 @@ p.ask .ask-head {
   padding-bottom: var(--s2);
   border-bottom: 1px solid var(--line);
 }
+.pay-history { display: grid; gap: var(--s4); }
+.pay-history h1 { padding-right: 2.25rem; }
+.pay-history .pay-options { display: grid; gap: var(--s2); }
+/* The drawer's choice rows, as buttons: the day at the start, its sum at the end. */
+.pay-history .pay-day {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+}
+.pay-history .pay-day:hover { border-color: var(--accent); background: var(--accent-wash); }
+.pay-history dialog table { width: 100%; }

@@ -5,6 +5,7 @@ import BackButton from "../BackButton";
 import Modal from "../Modal";
 import PaymentForm from "./PaymentForm";
 import PaymentDrawer from "./PaymentDrawer";
+import PaymentHistory from "./PaymentHistory";
 import RowLink from "../RowLink";
 import { phoneList } from "../phone";
 import RulesForm from "../RulesForm";
@@ -55,6 +56,7 @@ export default function ContractDetail() {
   // money should not cost the staff their place in a 72-row schedule.
   const [paying, setPaying] = useState<number | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [history, setHistory] = useState(false);
   const { db, t } = useApp();
   const navigate = useNavigate();
   const contractId = Number(useParams().id);
@@ -471,9 +473,17 @@ export default function ContractDetail() {
         </Modal>
       )}
 
-      <button className="fab" onClick={() => setDrawer(true)}>
-        {t("record_payment")}
-      </button>
+      <div className="fab">
+        <button className="ghost" onClick={() => setHistory(true)}>
+          {t("payment_history")}
+        </button>
+        <button onClick={() => setDrawer(true)}>{t("record_payment")}</button>
+      </div>
+      {history && (
+        <Modal className="drawer" onClose={() => setHistory(false)}>
+          <PaymentHistory contractId={contract.id} />
+        </Modal>
+      )}
       {drawer && (
         <Modal
           className="drawer"
