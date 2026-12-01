@@ -50,8 +50,8 @@ export default function PaymentDrawer({
   const [paidOn, setPaidOn] = useState(todayIso());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // The oldest unpaid month is the usual case, so it starts ticked.
-  const [ticked, setTicked] = useState<number[]>(installments[0] ? [installments[0].row.id] : []);
+  // Nothing is ticked on opening: what the money pays is chosen, not assumed.
+  const [ticked, setTicked] = useState<number[]>([]);
 
   const late = (kind: LateFeeKind) => (paidOn: string, amount: number) =>
     saveLateFeePayment(db, contractId, kind, { paid_on: paidOn, amount, note: null });
@@ -98,9 +98,8 @@ export default function PaymentDrawer({
     { key: "late-down", label: t("late_fee_down"), amount: Math.max(lateOwing.down, 0), save: late("down") },
   ];
 
-  // Several things can be paid with one sum: the oldest month, say, and the
-  // late fee on it. The installments start ticked, as the usual case.
-  const [picked, setPicked] = useState<string[]>([options[0].key]);
+  // Several things can be paid with one sum: a month, say, and the late fee on it.
+  const [picked, setPicked] = useState<string[]>([]);
   const tickedRows = installments.filter((i) => ticked.includes(i.row.id));
   const isFixed = (key: string) => /^(insurance|officer)-/.test(key);
 
@@ -123,8 +122,9 @@ export default function PaymentDrawer({
       : []),
   ];
   const owedNow = targets.reduce((sum, o) => sum + o.balance, 0);
-  // Follows what is picked until the staff type their own figure.
-  const [typed, setTyped] = useState<string | null>(null);
+  // Blank on opening, so the sum is the one counted out, not one accepted by
+  // pressing on; picking or unpicking something then fills in its total.
+  const [typed, setTyped] = useState<string | null>("");
   const amountText = typed ?? formatBaht(owedNow);
   // Only fixed fees picked: the sum is theirs and cannot be changed.
   const fixed = targets.length > 0 && targets.every((o) => o.fixed);
