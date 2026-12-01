@@ -36,7 +36,7 @@ export const ERROR_CODES: Record<string, string> = {
   err_payment_amount_positive: "E4001",
   err_payment_date_future: "E4002",
   err_invalid_amount: "E4003",
-  err_payment_fixed_fees: "E4004",
+  err_payment_unassigned: "E4004",
   // 5xxx data, files and updates
   err_data_folder_missing: "E5001",
   err_backup_failed: "E5002",

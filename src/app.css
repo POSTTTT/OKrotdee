@@ -1901,3 +1901,17 @@ dialog.modal.drawer {
 .date-input .date-part:focus,
 .date-input .select-button.arrow-only:focus { outline: none; box-shadow: none; }
 .pick-installments .pick-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* What each ticked item is given sits at the end of its row, in the column
+   the amounts owing would take. */
+.drawer-form .pay-option input.part { width: 8.5rem; text-align: right; }
+.drawer-form .pay-option .owing { display: block; color: var(--ink-faint); font-size: 0.8rem; }
+.drawer-form p.total { margin: var(--s2) 0 0; }
+.drawer-form p.total.off strong { color: var(--alarm); }
+.flash.alarm { margin: 0; background: var(--alarm-wash); border-color: var(--alarm-edge); color: var(--alarm); }
+/* The question over a rule, the sum it is about under it. */
+p.ask .ask-head {
+  display: block;
+  margin-bottom: var(--s2);
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--line);
+}
