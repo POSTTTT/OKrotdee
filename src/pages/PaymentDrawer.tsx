@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
 
 import { useApp } from "../context";
 import { formatDate } from "../dates";
@@ -170,62 +170,69 @@ export default function PaymentDrawer({
         <h2>{t("pay_for")}</h2>
         <div className="pay-options">
           {options.map((o) => (
-            <label key={o.key} className="pay-option">
-              <input
-                type="radio"
-                name="pay_for"
-                checked={choice === o.key}
-                onChange={() => {
-                  setChoice(o.key);
-                  setTyped(null);
-                }}
-              />
-              <span>{o.label}</span>
-              {"amount" in o && <span className="num">{formatBaht(o.amount)}</span>}
-            </label>
+            <Fragment key={o.key}>
+              <label className="pay-option">
+                <input
+                  type="radio"
+                  name="pay_for"
+                  checked={choice === o.key}
+                  onChange={() => {
+                    setChoice(o.key);
+                    setTyped(null);
+                  }}
+                />
+                <span>{o.label}</span>
+                {"amount" in o && <span className="num">{formatBaht(o.amount)}</span>}
+              </label>
+              {/* Right under the installments choice, so what it picks among sits
+                  with it. A dropdown, not the whole schedule: a long contract has
+                  dozens of unpaid months, and the oldest one or two are the usual pick. */}
+              {o.key === "installments" && choice === "installments" && (
+                <div className="pick-installments">
+                  <Menu
+                    label={
+                      <>
+                        {/* Reads as the row picked in the list: number, due date and
+                            what is owing, or the months and their total for several. */}
+                        <span className="pick-label">
+                          {tickedRows.length === 0
+                            ? t("pay_which")
+                            : `${t("seq")} ${tickedRows.map((i) => i.row.seq).join(", ")}` +
+                              (tickedRows.length === 1 ? ` · ${formatDate(tickedRows[0].row.due_date)}` : "")}
+                        </span>
+                        {tickedRows.length > 0 && (
+                          <span className="num">
+                            {formatBaht(tickedRows.reduce((sum, i) => sum + i.balance, 0))}
+                          </span>
+                        )}
+                        <span aria-hidden="true">▾</span>
+                      </>
+                    }
+                  >
+                    {installments.map(({ row, balance }) => (
+                      <label key={row.id} className="pay-option">
+                        <input
+                          type="checkbox"
+                          checked={ticked.includes(row.id)}
+                          onChange={(e) => {
+                            setTicked((now) =>
+                              e.target.checked ? [...now, row.id] : now.filter((id) => id !== row.id),
+                            );
+                            setTyped(null);
+                          }}
+                        />
+                        <span>
+                          {t("seq")} {row.seq} · {formatDate(row.due_date)}
+                        </span>
+                        <span className="num">{formatBaht(balance)}</span>
+                      </label>
+                    ))}
+                  </Menu>
+                </div>
+              )}
+            </Fragment>
           ))}
         </div>
-
-        {choice === "installments" && (
-          <>
-            <h2>{t("pay_which")}</h2>
-            {/* A dropdown, not the whole schedule: a long contract has dozens
-                of unpaid months, and the oldest one or two are the usual pick. */}
-            <div className="pick-installments">
-              <Menu
-                label={
-                  <>
-                    <span>
-                      {tickedRows.length > 0
-                        ? `${t("seq")} ${tickedRows.map((i) => i.row.seq).join(", ")}`
-                        : t("pay_which")}
-                    </span>
-                    <span aria-hidden="true">▾</span>
-                  </>
-                }
-              >
-                {installments.map(({ row, balance }) => (
-                  <label key={row.id} className="pay-option">
-                    <input
-                      type="checkbox"
-                      checked={ticked.includes(row.id)}
-                      onChange={(e) => {
-                        setTicked((now) =>
-                          e.target.checked ? [...now, row.id] : now.filter((id) => id !== row.id),
-                        );
-                        setTyped(null);
-                      }}
-                    />
-                    <span>
-                      {t("seq")} {row.seq} · {formatDate(row.due_date)}
-                    </span>
-                    <span className="num">{formatBaht(balance)}</span>
-                  </label>
-                ))}
-              </Menu>
-            </div>
-          </>
-        )}
       </section>
 
       <div className="form-end">

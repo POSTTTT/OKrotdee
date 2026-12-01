@@ -1877,7 +1877,7 @@ dialog.modal.drawer {
 /* The field spans the drawer; its list opens under it and scrolls on its own. */
 .pick-installments details.menu > summary {
   display: flex;
-  justify-content: space-between;
+  gap: var(--s3);
   width: 100%;
   text-align: left;
 }
@@ -1900,3 +1900,4 @@ dialog.modal.drawer {
 }
 .date-input .date-part:focus,
 .date-input .select-button.arrow-only:focus { outline: none; box-shadow: none; }
+.pick-installments .pick-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
