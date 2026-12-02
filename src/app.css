@@ -370,6 +370,8 @@ dl.facts {
 /* With a drawer beside the page, three and three: the six figures fit two
    even rows, where the free fit left four over two. */
 :root.drawer-open dl.facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Four cards (a client, a car) go two and two, not three and one. */
+:root.drawer-open dl.facts:has(> div:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* A card per figure, apart from the next: a short last row (a drawer open
    beside the page) just ends early, with nothing to fill in. */
 dl.facts > div {
