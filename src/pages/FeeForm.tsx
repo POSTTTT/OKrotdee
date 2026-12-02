@@ -140,16 +140,17 @@ export default function FeeForm({
     try {
       const today = todayIso();
       const amount = toSatang(text("amount"));
-      // Blank means the client has not paid this fee yet.
-      // A down payment records its dates on the payments below instead.
-      const paidOn = type === "insurance" ? text("paid_on") || null : null;
-      validatePayment(amount, paidOn ?? today, today);
+      // When the money came in is recorded from the payment drawer, not here:
+      // correcting a fee keeps the dates it was paid. A down payment records
+      // its dates on the payments below instead.
+      const paidOn = type === "insurance" ? (fee?.paid_on ?? null) : null;
+      validatePayment(amount, today, today);
       // Only an insurance fee carries the police fine, and it may be blank.
       // The client often settles it on a different day, so it has its own date.
       const officerAmount =
         type === "insurance" && text("officer_amount") ? toSatang(text("officer_amount")) : null;
-      const officerPaidOn = officerAmount ? text("officer_paid_on") || null : null;
-      if (officerAmount) validatePayment(officerAmount, officerPaidOn ?? today, today);
+      const officerPaidOn = officerAmount ? (fee?.officer_paid_on ?? null) : null;
+      if (officerAmount) validatePayment(officerAmount, today, today);
       await saveFee(
         db,
         contractId,
@@ -300,16 +301,8 @@ export default function FeeForm({
               />
             </label>
             {amountField}
-            <label>
-              <span className="with-info">
-                {t("insurance_paid_on")}
-                <Info>{t("unpaid_hint")}</Info>
-              </span>
-              <DateInput name="paid_on" defaultValue={fee?.paid_on ?? ""} />
-            </label>
           </div>
           <div>
-            {/* Blank: due with the insurance. */}
             <label>
               {t("officer_due_on")}
               {sameDue ? (
@@ -335,10 +328,6 @@ export default function FeeForm({
                 name="officer_amount"
                 defaultValue={fee?.officer_amount != null ? formatBaht(fee.officer_amount) : ""}
               />
-            </label>
-            <label>
-              {t("officer_paid_on")}
-              <DateInput name="officer_paid_on" defaultValue={fee?.officer_paid_on ?? ""} />
             </label>
           </div>
         </div>
