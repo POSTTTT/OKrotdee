@@ -148,7 +148,7 @@ export default function App() {
       )}
       {fresh && (
         <Modal onClose={() => setFresh(null)}>
-          <UpdateNotes version={fresh} />
+          <UpdateNotes version={fresh} sidebar />
         </Modal>
       )}
       <UpdatePrompt />

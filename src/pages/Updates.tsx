@@ -114,8 +114,8 @@ export function UpdateNotes({ version, sidebar = false }: { version: string; sid
       <div ref={sheet} dangerouslySetInnerHTML={{ __html: notes.html }} />
     </article>
   );
-  // On its own page the outline stays in view beside the notes; in a dialog
-  // there is no room beside them, so it leads instead.
+  // With the sidebar the outline stays in view beside the notes, on the page
+  // and in the first-open dialog; without it, it leads instead.
   return sidebar ? (
     <div className="update-layout">
       {outline}
