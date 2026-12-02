@@ -632,7 +632,9 @@ p.total strong { color: var(--ink); font-size: 1.05rem; }
 }
 .fees > .link-due.on { color: var(--accent); border-color: var(--accent); }
 .locked-date { display: block; opacity: 0.55; }
-label {
+label,
+/* A field whose control is a row of buttons, which a label must not wrap. */
+.button-field {
   display: grid;
   gap: var(--s1);
   font-size: 0.85rem;

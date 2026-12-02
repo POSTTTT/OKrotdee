@@ -228,17 +228,22 @@ export default function NotesDrawer({
             <DateInput name="noted_on" defaultValue={edit?.noted_on ?? todayIso()} required />
           </label>
           {kinds && (
-            <label>
+            <div className="button-field" role="group" aria-label={t("note_place")}>
               {t("note_place")}
-              <Select
-                value={place}
-                onChange={setPlace}
-                options={[
-                  { value: "history", label: t("note_place_history") },
-                  { value: "general", label: t("note_place_general") },
-                ]}
-              />
-            </label>
+              <div className="note-toggles">
+                {(["history", "general"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    className={place === v ? "" : "ghost"}
+                    aria-pressed={place === v}
+                    onClick={() => setPlace(v)}
+                  >
+                    {t(v === "history" ? "note_place_history" : "note_place_general")}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
           {/* Into the history, a note takes a kind there, as one added from it does. */}
           {kinds && place === "history" && (
