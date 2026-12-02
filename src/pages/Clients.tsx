@@ -47,6 +47,7 @@ export default function Clients() {
               <th>{t("last_name")}</th>
               <th>{t("phone")}</th>
               <th>{t("nickname")}</th>
+              <th>{t("thai_id")}</th>
             </tr>
           </thead>
           <tbody>
@@ -58,11 +59,12 @@ export default function Clients() {
                 <td>{c.last_name}</td>
                 <td>{phoneList(c.phone).join(", ")}</td>
                 <td>{c.nickname ?? ""}</td>
+                <td>{c.thai_id ?? ""}</td>
               </RowLink>
             ))}
             {clients.length === 0 && (
               <tr>
-                <td colSpan={4}>{t("none_yet")}</td>
+                <td colSpan={5}>{t("none_yet")}</td>
               </tr>
             )}
           </tbody>
