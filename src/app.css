@@ -824,7 +824,7 @@ label small.muted { color: var(--ink-soft); font-weight: 400; }
 .tag.status_changed {
   background: var(--idle-wash); color: var(--ink-soft); border-color: var(--line-strong);
 }
-.tag.active, .tag.contract_started, .tag.acquired {
+.tag.active, .tag.contract_started, .tag.acquired, .tag.co_signed {
   background: var(--accent-wash); color: var(--accent); border-color: var(--accent-edge);
 }
 .tag.PARTIAL, .tag.OVERDUE, .tag.unpaid, .tag.warn {
@@ -1851,6 +1851,13 @@ nav.outline.side {
   max-height: calc(100vh - 6rem);
   overflow-y: auto;
   font-size: 0.92rem;
+}
+/* The first-open dialog widens to hold the outline beside the notes, which
+   stays in view as the dialog scrolls. */
+@media (min-width: 62rem) {
+  dialog.modal:has(.update-layout) { width: min(70rem, calc(100vw - var(--s8))); }
+  dialog.modal .update-layout { grid-template-columns: 15rem minmax(0, 1fr); }
+  dialog.modal nav.outline.side { top: 0; max-height: calc(min(46rem, 100vh - var(--s8)) - var(--s8)); }
 }
 @media (max-width: 62rem) {
   .update-layout { grid-template-columns: minmax(0, 1fr); }

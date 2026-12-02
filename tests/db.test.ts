@@ -53,6 +53,7 @@ import {
   contractNotes,
   deleteContractNote,
   updateContractNote,
+  upgrade,
   clientNotes,
   coSignedEvents,
   saveClientNote,
@@ -1591,5 +1592,49 @@ describe("client notes", () => {
       { type: "note", label: "repair" },
     ]);
     expect(await clientNotes(db, clientId)).toHaveLength(5);
+  });
+});
+
+describe("upgrading a database from before the notes drawers", () => {
+  it("moves every old note box into a drawer, once, and keeps the money", async () => {
+    const { db, id } = await contracted();
+    const [first] = await installmentsFor(db, id);
+    await addPayment(db, first.id, "2026-09-15", 1540000, "cash", "paid by son");
+    const contractId = id;
+    await db.execute("UPDATE contracts SET note = 'deal agreed at 5%' WHERE id = ?", [contractId]);
+    await db.execute("UPDATE cars SET note = 'scratch on door' WHERE id = 1");
+    await db.execute(
+      "INSERT INTO late_fee_payments (contract_id, kind, paid_on, amount, note, created_at)" +
+        " VALUES (?, 'installment', '2026-09-20', 5000, 'late, waived half', 'x')",
+      [contractId],
+    );
+    // A down payment from before fees had parts: its note went onto the payment too.
+    await db.execute(
+      "INSERT INTO fees (id, contract_id, type, due_on, amount, note, created_at)" +
+        " VALUES (90, ?, 'down', '2026-08-24', 100000, 'down in cash', 'x')",
+      [contractId],
+    );
+    await db.execute(
+      "INSERT INTO fee_payments (fee_id, paid_on, amount, note, created_at)" +
+        " VALUES (90, '2026-08-24', 100000, 'down in cash', 'x')",
+    );
+    const historyBefore = await paymentHistory(db, contractId);
+    await db.execute("PRAGMA user_version = 7");
+
+    await upgrade(db);
+    await upgrade(db);
+
+    const notes = (await contractNotes(db, contractId)).map((n) => [n.subject, n.seq, n.note]);
+    expect(notes).toEqual(
+      expect.arrayContaining([
+        [null, null, "deal agreed at 5%"],
+        ["installment", 1, "paid by son"],
+        ["down", null, "down in cash"],
+        ["late_installment", null, "late, waived half"],
+      ]),
+    );
+    expect(notes).toHaveLength(4); // the down note once, not twice
+    expect((await carNotes(db, 1)).map((n) => n.note)).toEqual(["scratch on door"]);
+    expect(await paymentHistory(db, contractId)).toEqual(historyBefore);
   });
 });

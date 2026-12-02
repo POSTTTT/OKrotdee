@@ -483,6 +483,34 @@ export const REBUILDS = [
       " AND NOT EXISTS (SELECT 1 FROM client_events x" +
       " WHERE x.contract_id = e.contract_id AND x.type = e.type)",
   ],
+  // v8: the note boxes on contracts, payments, fees and cars left their forms
+  // for the notes drawers. What staff wrote in them is copied there, tagged
+  // with what it was about, so none of it drops out of sight. The old columns
+  // keep their text.
+  [
+    "INSERT INTO contract_notes (contract_id, noted_on, note, created_at)" +
+      " SELECT id, date(created_at, 'localtime'), note, created_at FROM contracts" +
+      " WHERE trim(coalesce(note, '')) <> ''",
+    "INSERT INTO contract_notes (contract_id, noted_on, subject, seq, note, created_at)" +
+      " SELECT i.contract_id, p.paid_on, 'installment', i.seq, p.note, p.created_at" +
+      " FROM payments p JOIN installments i ON i.id = p.installment_id" +
+      " WHERE trim(coalesce(p.note, '')) <> ''",
+    "INSERT INTO contract_notes (contract_id, noted_on, subject, note, created_at)" +
+      " SELECT contract_id, coalesce(paid_on, due_on), type, note, created_at FROM fees" +
+      " WHERE trim(coalesce(note, '')) <> ''",
+    // A fee paid before fees took parts had its note copied onto that payment;
+    // only a payment's own words are new.
+    "INSERT INTO contract_notes (contract_id, noted_on, subject, note, created_at)" +
+      " SELECT f.contract_id, fp.paid_on, f.type, fp.note, fp.created_at" +
+      " FROM fee_payments fp JOIN fees f ON f.id = fp.fee_id" +
+      " WHERE trim(coalesce(fp.note, '')) <> '' AND fp.note IS NOT f.note",
+    "INSERT INTO contract_notes (contract_id, noted_on, subject, note, created_at)" +
+      " SELECT contract_id, paid_on, 'late_' || kind, note, created_at FROM late_fee_payments" +
+      " WHERE trim(coalesce(note, '')) <> ''",
+    "INSERT INTO car_events (car_id, event_date, type, note, general)" +
+      " SELECT id, date(created_at, 'localtime'), 'note', note, 1 FROM cars" +
+      " WHERE trim(coalesce(note, '')) <> ''",
+  ],
 ];
 
 /** Stored in the file as PRAGMA user_version. */
