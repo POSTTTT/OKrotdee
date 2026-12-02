@@ -43,8 +43,14 @@ export default function CarForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // A running contract owns the car's status: shown, but not changed here.
+  const [onContract, setOnContract] = useState(false);
+
   useEffect(() => {
-    if (carId) getCar(db, carId).then((c) => setCar(c ?? null));
+    if (carId) {
+      getCar(db, carId).then((c) => setCar(c ?? null));
+      activeContractForCar(db, carId).then((c) => setOnContract(!!c));
+    }
   }, [db, carId]);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -187,7 +193,9 @@ export default function CarForm({
               aria-label={t("status")}
               defaultValue={car.status}
               options={STATUSES.map((s) => ({ value: s, label: t(s) }))}
+              disabled={onContract}
             />
+            {onContract && <small className="muted">{t("err_car_has_active_contract")}</small>}
           </label>
         )}
         <div className="form-end">

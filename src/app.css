@@ -775,6 +775,10 @@ button:disabled {
 }
 button:disabled:hover { background: var(--accent); }
 button.danger:disabled:hover { background: var(--alarm); }
+/* A locked picker keeps its own look, not a button's dark hover. */
+.select-button:disabled:hover { background: var(--surface) var(--arrow) no-repeat right var(--s3) center; }
+/* Why a field is locked, under it. */
+label small.muted { color: var(--ink-soft); font-weight: 400; }
 
 /* ---------- Messages ---------- */
 
@@ -949,7 +953,8 @@ ul.timeline {
   display: grid;
   gap: var(--s3);
 }
-ul.timeline li {
+/* Only the log's own rows: a dropdown's options inside an edit are li too. */
+ul.timeline > li {
   display: grid;
   grid-template-columns: 4rem 1.25rem 1fr;
   gap: var(--s3);
@@ -996,7 +1001,7 @@ ul.timeline li {
 .timeline .card .meta { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 /* Correcting an entry: the date takes only the room it needs. */
 .timeline .card .meta .date-input { flex: none; width: 15rem; }
-.timeline .card .what { margin: 0; font-size: 1rem; font-weight: 600; }
+.timeline .card .what { margin: 0; font-size: 1rem; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* A card's own buttons stay quiet: the entry matters, not the way to remove it. */
 /* The card's own small buttons, not the dropdowns inside its edit row. */
 .timeline .card button:not(.select-button) { padding: 0.32rem 0.7rem; font-size: 0.86rem; }
@@ -1008,7 +1013,7 @@ ul.timeline li {
 .timeline .card button.danger:hover { background: var(--alarm-wash); }
 /* An entry being corrected: a compact date, the note on the line below. */
 ul.timeline .date-input { height: 36px; min-height: 0; width: auto; }
-ul.timeline .card > input { height: 36px; }
+ul.timeline .card > textarea { width: 100%; resize: vertical; }
 ul.timeline .row-end { margin-left: auto; display: flex; gap: var(--s2); }
 ul.timeline a { color: var(--accent); }
 
@@ -1841,7 +1846,8 @@ article.update img {
 }
 :root.drawer-open body { padding-right: var(--drawer-width); }
 /* The buttons that open a drawer have nothing to do while one is open. */
-:root.drawer-open .fab { display: none; }
+:root.drawer-open .fab,
+:root.drawer-open .action-bar { display: none; }
 dialog.modal.drawer {
   position: fixed;
   inset: 0 0 0 auto;
@@ -2011,8 +2017,9 @@ dialog.modal form.rules-form {
 }
 dialog.modal form.rules-form > div:last-child { grid-column: 1 / -1; }
 /* The kind dropdown stands as tall as the date beside it. */
-.timeline .card .meta .select { flex: none; }
-.timeline .card .meta .select-button { min-height: 2.625rem; }
+.timeline .card .meta > .select { flex: none; }
+/* The kind's own, not the date's parts, which fill their 36px box. */
+.timeline .card .meta > .select .select-button { min-height: 2.625rem; }
 .timeline .card .meta .log-label { width: 10rem; min-height: 2.625rem; }
 /* How many notes are kept, beside the button that opens them. */
 .note-count {

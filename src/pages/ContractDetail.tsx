@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { createPortal } from "react-dom";
 
 import BackButton from "../BackButton";
 import Modal from "../Modal";
@@ -510,16 +511,21 @@ export default function ContractDetail() {
         </Modal>
       )}
 
-      <div className="fab">
-        <button className="ghost" onClick={() => setNotesOpen(true)}>
-          {t("notes")}
-          {noteCount > 0 && <span className="note-count">{noteCount}</span>}
-        </button>
-        <button className="ghost" onClick={() => setHistory(true)}>
-          {t("payment_history")}
-        </button>
-        <button onClick={() => setDrawer(true)}>{t("record_payment")}</button>
-      </div>
+      {/* The same bar as the contract form's, on the page itself for the same
+          reason: nothing fixed inside a page that slides in. */}
+      {createPortal(
+        <div className="toolbar action-bar">
+          <button className="ghost" onClick={() => setNotesOpen(true)}>
+            {t("notes")}
+            {noteCount > 0 && <span className="note-count">{noteCount}</span>}
+          </button>
+          <button className="ghost" onClick={() => setHistory(true)}>
+            {t("payment_history")}
+          </button>
+          <button onClick={() => setDrawer(true)}>{t("record_payment")}</button>
+        </div>,
+        document.body,
+      )}
       {insurance !== null && (
         <Modal
           onClose={() => {

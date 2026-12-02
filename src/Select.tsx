@@ -22,6 +22,7 @@ export default function Select({
   "aria-label": ariaLabel,
   arrowOnly = false,
   anchor,
+  disabled = false,
 }: {
   options: Choice[];
   /** Given, the caller holds the value; otherwise the field keeps its own. */
@@ -36,6 +37,8 @@ export default function Select({
   /** Selector of the enclosing element the list opens under, when the button
    *  is only part of the field. */
   anchor?: string;
+  /** Shown but not open to change; the form still sends the value. */
+  disabled?: boolean;
 }) {
   const [own, setOwn] = useState(defaultValue);
   const current = value ?? own;
@@ -147,6 +150,7 @@ export default function Select({
         type="button"
         ref={button}
         className={`select-button${current === "" ? " empty" : ""}${arrowOnly ? " arrow-only" : ""}`}
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
