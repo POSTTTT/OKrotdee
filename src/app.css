@@ -1978,6 +1978,11 @@ dialog.modal.drawer {
 .drawer-form p.total { margin: var(--s2) 0 0; }
 .drawer-form p.total.off strong { color: var(--alarm); }
 .flash.alarm { margin: 0; background: var(--alarm-wash); border-color: var(--alarm-edge); color: var(--alarm); }
+/* The step before an update: a red box that cannot be read past. */
+/* Its corner left to the dialog's close button, which would sit on it. */
+.flash.alarm.update-backup { margin: 0 var(--s5) var(--s4) 0; border-width: 2px; border-color: var(--alarm); }
+.flash.alarm.update-backup h2 { margin: 0 0 var(--s2); font-size: 1.1rem; color: var(--alarm); }
+.flash.alarm.update-backup p { margin: var(--s1) 0 0; color: var(--ink); overflow-wrap: anywhere; }
 /* The question over a rule, the sum it is about under it. */
 p.ask .ask-head {
   display: block;
