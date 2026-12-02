@@ -351,7 +351,19 @@ export default function ContractDetail() {
             <tbody>
               {insuranceFees.map((f) => (
                 <tr key={f.id} className="clickable" onClick={openInsurance(f.id)}>
-                  <td>{formatDate(f.due_on)}</td>
+                  {/* An officer fee set to fall due on its own day shows
+                      both dates, each named for the fee it belongs to. */}
+                  <td>
+                    {f.officer_due_on && f.officer_amount != null ? (
+                      <span>
+                        <small>{t("insurance_fee")}</small> {formatDate(f.due_on)}
+                        <br />
+                        <small>{t("officer_fee")}</small> {formatDate(f.officer_due_on)}
+                      </span>
+                    ) : (
+                      formatDate(f.due_on)
+                    )}
+                  </td>
                   {/* The date the money came in sits under the sum it paid,
                       the way the officer fee already reads. */}
                   <td className="num">
