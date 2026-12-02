@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import ConfirmButton from "./ConfirmButton";
@@ -73,6 +73,14 @@ export default function Timeline({
     }
   };
 
+  // Entries that arrived since the log was first drawn, to bring them in.
+  const known = useRef<Set<number> | null>(null);
+  const [fresh, setFresh] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    if (known.current) setFresh(new Set(entries.filter((e) => !known.current!.has(e.id)).map((e) => e.id)));
+    known.current = new Set(entries.map((e) => e.id));
+  }, [entries]);
+
   // Stored oldest first; turned round when the staff chose newest on top.
   const shown = newestFirst ? [...entries].reverse() : entries;
   const top = t(newestFirst ? "log_newer" : "log_older");
@@ -85,7 +93,7 @@ export default function Timeline({
         {entries.length > 0 && <p className="log-end">{top}</p>}
         <ul className="timeline">
           {shown.map((e) => (
-            <li key={e.id}>
+            <li key={e.id} className={fresh.has(e.id) ? "fresh" : undefined}>
               <span className="when">
                 <strong>{parts(e.event_date)?.day ?? ""}</strong>
                 <small>{monthYear(e.event_date, lang)}</small>

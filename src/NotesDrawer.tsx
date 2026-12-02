@@ -222,7 +222,7 @@ export default function NotesDrawer({
         )}
       </div>
       {view === "write" && (
-        <ConfirmForm className="stack" key={formKey} onSubmit={onSubmit}>
+        <ConfirmForm className="stack view-in" key={formKey} onSubmit={onSubmit}>
           <label>
             {t("note_written_on")}
             <DateInput name="noted_on" defaultValue={edit?.noted_on ?? todayIso()} required />
@@ -381,9 +381,9 @@ export default function NotesDrawer({
         </ConfirmForm>
       )}
 
-      {view === "history" && notes.length === 0 && <p>{t("no_notes")}</p>}
+      {view === "history" && notes.length === 0 && <p className="view-in">{t("no_notes")}</p>}
       {view === "history" && (
-        <ul className="note-list">
+        <ul className="note-list view-in">
           {notes.map((n) => (
             <li key={n.id}>
               <span className="note-date">{formatDate(n.noted_on)}</span>

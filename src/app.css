@@ -1475,6 +1475,40 @@ button.party.pick.locked:hover { border-color: var(--line-strong); }
   from { opacity: 0; transform: translateX(-1.25rem); }
 }
 
+/* A notes drawer's write and history views swap in place: a fade, no travel,
+   since the drawer itself has just slid in. */
+.view-in { animation: arrive var(--speed) var(--ease-out); }
+
+/* A message above a form pushes it down: it arrives the way a page does. */
+.flash { animation: arrive var(--speed) var(--ease-out); }
+@media (prefers-reduced-motion: no-preference) {
+  .flash { animation: arrive-up 200ms var(--ease-out); }
+}
+
+/* The rows a payment just changed, lit for a moment so the staff see where
+   the money went. Colour only, so it stays under reduced motion. */
+tr.just-changed td { animation: just-changed 900ms var(--ease-out); }
+@keyframes just-changed {
+  from { background: var(--accent-wash); }
+}
+
+/* A new entry in a history log comes in the way a new table row does. */
+@media (prefers-reduced-motion: no-preference) {
+  ul.timeline > li.fresh { animation: row-in 180ms var(--ease-out) backwards; }
+}
+
+/* The ⋯ menu grows out of its button's corner. */
+details.menu[open] .menu-items {
+  transform-origin: top right;
+  animation: arrive var(--speed) var(--ease-out);
+}
+@media (prefers-reduced-motion: no-preference) {
+  details.menu[open] .menu-items { animation: menu-in var(--speed) var(--ease-out); }
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(0.97); }
+}
+
 /* Two buttons, one pressed: the filled one is the mode in use. */
 .choice { display: flex; gap: var(--s2); margin: 0 0 var(--s3); }
 /* In a dialog the choice heads what follows: centered, with a rule under it,

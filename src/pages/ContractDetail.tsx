@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { createPortal } from "react-dom";
 
@@ -108,9 +108,21 @@ export default function ContractDetail() {
   // Which contract of the run this one is, counting from the deal as signed.
   const [place, setPlace] = useState(1);
 
+  // What each row of the schedule held when last read, so the rows a payment
+  // just changed can be shown to the staff for a moment.
+  const seen = useRef<{ contractId: number; rows: Map<number, string> } | null>(null);
+  const [changed, setChanged] = useState<Set<number>>(new Set());
+
   const load = useCallback(async () => {
     setContract((await getContract(db, contractId)) ?? null);
-    setInstallments(await installmentsFor(db, contractId));
+    const rows = await installmentsFor(db, contractId);
+    const sig = (i: (typeof rows)[number]) => `${i.paid_total}|${i.late_fee}|${i.carried_out}`;
+    const before = seen.current?.contractId === contractId ? seen.current.rows : null;
+    if (before) {
+      setChanged(new Set(rows.filter((i) => before.has(i.id) && before.get(i.id) !== sig(i)).map((i) => i.id)));
+    }
+    seen.current = { contractId, rows: new Map(rows.map((i) => [i.id, sig(i)])) };
+    setInstallments(rows);
     const feeRows = await contractFees(db, contractId);
     setFees(feeRows);
     const down = feeRows.find((f) => f.type === "down");
@@ -442,7 +454,13 @@ export default function ContractDetail() {
               today,
             );
             return (
-              <tr key={i.id} className="clickable" onClick={() => setPaying(i.id)}>
+              <tr
+                key={i.id}
+                className={`clickable${changed.has(i.id) ? " just-changed" : ""}`}
+                onClick={() => setPaying(i.id)}
+                // Once seen, gone: the same row changing again shows again.
+                onAnimationEnd={() => changed.size && setChanged(new Set())}
+              >
                 <td>{i.seq}</td>
                 <td>{formatDate(i.due_date)}</td>
                 <td className="num">{formatBaht(i.amount_due)}</td>
