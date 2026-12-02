@@ -92,7 +92,7 @@ describe("the rebuilds refinancing needed", () => {
     // The same switch openDatabase throws: dropping a table is what the
     // tables pointing at it would otherwise refuse.
     old.pragma("foreign_keys = OFF");
-    for (const statement of MIGRATIONS) {
+    for (const statement of MIGRATIONS.filter((m) => /^ALTER TABLE \w+ ADD COLUMN/.test(m))) {
       try {
         old.exec(statement);
       } catch {

@@ -117,6 +117,15 @@ async function openOnce(): Promise<Db> {
   // tests/helpers.ts), where the same pragma is a real guarantee.
   await database.execute("PRAGMA foreign_keys = ON");
 
+  await upgrade(db);
+  return db;
+}
+
+/**
+ * Bring a database of any earlier version up to this one. Exported so the
+ * shop's own backups can be put through it in tests, the same way.
+ */
+export async function upgrade(db: Db): Promise<void> {
   // A database with no tables yet gets the current schema outright, so the
   // rebuilds below — which describe tables as they were in older versions —
   // must not run against it.
@@ -128,35 +137,36 @@ async function openOnce(): Promise<Db> {
   await settleInterruptedRebuilds(db);
 
   for (const statement of statements(SCHEMA)) {
-    await database.execute(statement);
+    await db.execute(statement);
   }
 
   const [{ user_version }] = await db.select<{ user_version: number }>("PRAGMA user_version");
   if (!fresh && user_version < SCHEMA_VERSION) {
     // A rebuild drops the old table, which the tables pointing at it would
     // otherwise refuse. Nothing is deleted: every row is copied first.
-    await database.execute("PRAGMA foreign_keys = OFF");
-    // Columns a later rebuild copies by name have to be there before it.
-    for (const statement of MIGRATIONS) {
-      await database.execute(statement).catch(() => {});
+    await db.execute("PRAGMA foreign_keys = OFF");
+    // Columns a later rebuild copies by name have to be there before it. Only
+    // the columns: the data steps belong after, on the rebuilt tables (one
+    // empties fees.paid_on, which the v1 rebuild still reads).
+    for (const statement of MIGRATIONS.filter((m) => /^ALTER TABLE \w+ ADD COLUMN/.test(m))) {
+      await db.execute(statement).catch(() => {});
     }
     for (const version of REBUILDS.slice(user_version)) {
-      for (const statement of version) await database.execute(statement);
+      for (const statement of version) await db.execute(statement);
     }
-    await database.execute("PRAGMA foreign_keys = ON");
+    await db.execute("PRAGMA foreign_keys = ON");
   }
   if (user_version < SCHEMA_VERSION) {
     // Not a bound parameter: SQLite does not allow one in a PRAGMA.
-    await database.execute(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    await db.execute(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   }
 
   // Columns added since. Run after the rebuilds, so a rebuilt table gets them
   // too; already applied on every start after the first.
   for (const statement of MIGRATIONS) {
-    await database.execute(statement).catch(() => {});
+    await db.execute(statement).catch(() => {});
   }
   await joinPlates(db);
-  return db;
 }
 
 /**
