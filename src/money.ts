@@ -265,3 +265,19 @@ export function splitPayment(amount: number, balances: number[]): number[] {
   if (parts.length > 0) parts[parts.length - 1] += left;
   return parts;
 }
+
+/**
+ * How far the money paid reaches down a list of promised parts: it fills
+ * them in date order, so each part has what it is owed and what covers it.
+ */
+export function coverParts<T extends { amount: number }>(
+  parts: T[],
+  paid: number,
+): (T & { covered: number })[] {
+  let left = paid;
+  return parts.map((part) => {
+    const covered = Math.max(0, Math.min(left, part.amount));
+    left -= covered;
+    return { ...part, covered };
+  });
+}

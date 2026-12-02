@@ -1965,3 +1965,6 @@ dialog.modal dl.facts,
      sum, ran out past the edge of an even share. */
   grid-auto-columns: minmax(max-content, 1fr);
 }
+/* A promised part of the down payment: paid, or late and still short. */
+dl.facts > div.rules dd .part-paid { color: var(--good); }
+dl.facts > div.rules dd .part-late { color: var(--alarm); }

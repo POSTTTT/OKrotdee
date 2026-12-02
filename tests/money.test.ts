@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   contractFlag,
+  coverParts,
   formatBaht,
   generateSchedule,
   installmentState,
@@ -349,4 +350,11 @@ describe("splitPayment", () => {
     expect(splitPayment(1200000, [500000, 500000])).toEqual([500000, 700000]));
   it("leaves later ones empty when the money runs out", () =>
     expect(splitPayment(300000, [500000, 500000])).toEqual([300000, 0]));
+});
+
+describe("coverParts", () => {
+  it("fills promised parts in order with what was paid", () =>
+    expect(coverParts([{ amount: 100 }, { amount: 100 }, { amount: 100 }], 150).map((p) => p.covered)).toEqual([
+      100, 50, 0,
+    ]));
 });

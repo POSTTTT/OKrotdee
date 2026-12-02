@@ -28,6 +28,7 @@ import {
   type FeeType,
 } from "../db";
 import {
+  coverParts,
   downRules,
   formatBaht,
   rulesOn,
@@ -484,12 +485,18 @@ export default function FeeForm({
               </dt>
               {promised.length > 0 ? (
                 <dd>
-                  {promised.map((p) => (
-                    <Fragment key={p.id}>
-                      <span>{formatDate(p.due_on)}</span>
-                      <b>{formatBaht(p.amount)}</b>
-                    </Fragment>
-                  ))}
+                  {/* Read like the schedule: green once the money paid reaches
+                      a part, red while one past its date is still short. */}
+                  {coverParts(promised, paid).map((p) => {
+                    const state =
+                      p.covered >= p.amount ? "part-paid" : p.due_on < todayIso() ? "part-late" : "";
+                    return (
+                      <Fragment key={p.id}>
+                        <span className={state}>{formatDate(p.due_on)}</span>
+                        <b className={state}>{formatBaht(p.amount)}</b>
+                      </Fragment>
+                    );
+                  })}
                 </dd>
               ) : (
                 <dd>{formatDate(fee.due_on)}</dd>

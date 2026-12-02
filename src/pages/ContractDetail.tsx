@@ -25,6 +25,7 @@ import {
   contractRules,
   downFeeFine,
   feePayments,
+  feeSchedule,
   getContract,
   installmentsFor,
   lateFeePayments,
@@ -37,11 +38,13 @@ import {
   setContractRules,
   type Client,
   type Fee,
+  type FeeSchedulePart,
   type ContractRow,
   type InstallmentRow,
 } from "../db";
 import {
   contractFlag,
+  coverParts,
   formatBaht,
   installmentState,
   lateCount,
@@ -78,6 +81,8 @@ export default function ContractDetail() {
   const [downFinePaid, setDownFinePaid] = useState(0);
   const [downFine, setDownFine] = useState(0);
   const [downPaid, setDownPaid] = useState(0);
+  // The parts the client promised for the down payment, if it was split.
+  const [downSchedule, setDownSchedule] = useState<FeeSchedulePart[]>([]);
   // Everyone signing alongside the main client, and the pool to add from.
   const [coClients, setCoClients] = useState<Client[]>([]);
   const [showCo, setShowCo] = useState(false);
@@ -99,6 +104,7 @@ export default function ContractDetail() {
     setDownPaid(
       down ? (await feePayments(db, down.id)).reduce((sum, p) => sum + p.amount, 0) : 0,
     );
+    setDownSchedule(down ? await feeSchedule(db, down.id) : []);
     const total = (rows: { amount: number }[]) => rows.reduce((sum, r) => sum + r.amount, 0);
     setLateFeePaid(total(await lateFeePayments(db, contractId, "installment")));
     setDownFinePaid(total(await lateFeePayments(db, contractId, "down")));
@@ -539,6 +545,16 @@ export default function ContractDetail() {
               .filter((i) => i.balance > 0)}
             fees={fees}
             downOwing={downOwing}
+            downParts={coverParts<{ due_on: string; amount: number }>(
+              downSchedule.length > 0
+                ? downSchedule
+                : downFee
+                  ? [{ due_on: downFee.due_on, amount: downFee.amount }]
+                  : [],
+              downPaid,
+            ).flatMap((p) =>
+              p.covered < p.amount ? [{ due_on: p.due_on, balance: p.amount - p.covered }] : [],
+            )}
             lateOwing={{ installment: lateFeeTotal - lateFeePaid, down: downFine - downFinePaid }}
             onDone={() => {
               setDrawer(false);
