@@ -56,6 +56,7 @@ export default function NotesDrawer({
   pins,
   kinds,
   onChange,
+  stamp,
 }: {
   load: () => Promise<NoteEntry[]>;
   /** Writes a new note (id null) or corrects one. */
@@ -69,6 +70,9 @@ export default function NotesDrawer({
   kinds?: string[];
   /** After a note is written, changed or deleted: the page behind refreshes. */
   onChange?: () => void;
+  /** Changed by the page when its history was edited beside the drawer:
+   *  the list is read again. */
+  stamp?: number;
 }) {
   const { t } = useApp();
   const seqs = pins?.seqs ?? [];
@@ -105,7 +109,7 @@ export default function NotesDrawer({
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, stamp]);
 
   // Back to an empty form for a new note.
   const clearForm = () => {
@@ -117,6 +121,12 @@ export default function NotesDrawer({
     setKind("note");
     setFormKey((k) => k + 1);
   };
+
+  // A note deleted in the history beside the drawer can no longer be corrected:
+  // saving it would write to no row.
+  useEffect(() => {
+    if (edit && notes && !notes.some((n) => n.id === edit.id)) clearForm();
+  }, [notes, edit]);
 
   if (!notes) return <p>{t("loading")}</p>;
 
@@ -247,7 +257,8 @@ export default function NotesDrawer({
           {kinds && place === "history" && kind === CUSTOM && (
             <label>
               {t("type_custom_name")}
-              <input name="label" defaultValue={edit?.label ?? ""} required />
+              {/* Spaces alone pass required, then trim to nothing and save as a plain note. */}
+              <input name="label" defaultValue={edit?.label ?? ""} required pattern=".*\S.*" />
             </label>
           )}
           <label>

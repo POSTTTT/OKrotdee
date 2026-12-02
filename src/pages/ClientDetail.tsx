@@ -46,6 +46,8 @@ export default function ClientDetail() {
   const [notesOpen, setNotesOpen] = useState(false);
   // The same count the drawer lists, general notes included.
   const [noteCount, setNoteCount] = useState(0);
+  // Bumped when the history beside the notes drawer changes, so it reads again.
+  const [notesStamp, setNotesStamp] = useState(0);
 
   const load = useCallback(async () => {
     setClient((await getClient(db, clientId)) ?? null);
@@ -190,10 +192,12 @@ export default function ClientDetail() {
         onSave={async (id, date, note, type, label) => {
           await setClientEvent(db, id, date, note, type, label);
           await load();
+          setNotesStamp((n) => n + 1);
         }}
         onDelete={async (id) => {
           await deleteClientEvent(db, id);
           await load();
+          setNotesStamp((n) => n + 1);
         }}
       />
 
@@ -218,6 +222,7 @@ export default function ClientDetail() {
             save={(f, id) => saveClientNote(db, clientId, f, id)}
             kinds={CLIENT_KINDS}
             onChange={load}
+            stamp={notesStamp}
             remove={(id) => deleteClientEvent(db, id)}
           />
         </Modal>

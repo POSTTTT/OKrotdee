@@ -976,6 +976,8 @@ ul.timeline > li {
 }
 .timeline li:first-child .rail::before { top: 0.95rem; }
 .timeline li:last-child .rail::before { bottom: auto; height: 0.95rem; }
+/* One entry: nothing to join. */
+.timeline li:only-child .rail::before { display: none; }
 .timeline .dot {
   position: relative;
   margin-top: 0.5rem;

@@ -448,7 +448,7 @@ export async function addContractCoClient(
  */
 export async function coSignedEvents(db: Db, clientId: number): Promise<ClientEvent[]> {
   const rows = await db.select<{ contract_id: number; created_at: string }>(
-    "SELECT contract_id, created_at FROM contract_clients WHERE client_id = ?",
+    "SELECT contract_id, created_at FROM contract_clients WHERE client_id = ? ORDER BY created_at, contract_id",
     [clientId],
   );
   return rows.map((r) => {

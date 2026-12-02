@@ -98,12 +98,14 @@ export default function Timeline({
                   <>
                     <div className="meta">
                       {/* The kind of entry can be put right too; one not
-                          offered for adding still keeps its own place. */}
+                          offered for adding still keeps its own place. A
+                          contract's own entries keep theirs: the contract and
+                          the other log read them by kind. */}
                       <Select
                         aria-label={t("note_kind")}
                         value={editType}
                         onChange={setEditType}
-                        options={[...new Set([e.type, ...addTypes, CUSTOM])].map((v) => ({
+                        options={(e.contract_id ? [e.type] : [...new Set([e.type, ...addTypes, CUSTOM])]).map((v) => ({
                           value: v,
                           label: t(v === CUSTOM ? "type_custom" : v),
                         }))}
@@ -118,7 +120,9 @@ export default function Timeline({
                       )}
                       <DateInput
                         name="event_date_edit"
-                        defaultValue={e.event_date}
+                        // The edit outlives the log moving into or out of the
+                        // larger view, which mounts this afresh.
+                        defaultValue={editDate}
                         required
                         onChange={setEditDate}
                       />
@@ -126,7 +130,13 @@ export default function Timeline({
                         <ConfirmButton
                           question={t("confirm_save")}
                           className=""
-                          disabled={busy || !editDate || (editType === CUSTOM && !editLabel.trim())}
+                          disabled={
+                            busy ||
+                            !editDate ||
+                            (editType === CUSTOM && !editLabel.trim()) ||
+                            // A note with no words left is no note: delete it instead.
+                            ((editType === "note" || editType === CUSTOM) && !e.title && !editNote.trim())
+                          }
                           onConfirm={() =>
                             run(async () => {
                               await onSave(
@@ -147,9 +157,10 @@ export default function Timeline({
                         </button>
                       </span>
                     </div>
-                    <input
+                    <textarea
                       value={editNote}
                       placeholder={t("note")}
+                      rows={2}
                       onChange={(event) => setEditNote(event.target.value)}
                     />
                   </>
@@ -177,13 +188,16 @@ export default function Timeline({
                           >
                             {t("edit")}
                           </button>
-                          <ConfirmButton
-                            question={t("confirm_delete_event")}
-                            disabled={busy}
-                            onConfirm={() => run(() => onDelete(e.id))}
-                          >
-                            {t("delete")}
-                          </ConfirmButton>
+                          {/* A contract's own entries go with the contract. */}
+                          {!e.contract_id && (
+                            <ConfirmButton
+                              question={t("confirm_delete_event")}
+                              disabled={busy}
+                              onConfirm={() => run(() => onDelete(e.id))}
+                            >
+                              {t("delete")}
+                            </ConfirmButton>
+                          )}
                         </span>
                       )}
                     </div>

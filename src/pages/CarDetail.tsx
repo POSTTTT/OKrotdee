@@ -45,6 +45,8 @@ export default function CarDetail() {
   const [notesOpen, setNotesOpen] = useState(false);
   // The same count the drawer lists, general notes included.
   const [noteCount, setNoteCount] = useState(0);
+  // Bumped when the history beside the notes drawer changes, so it reads again.
+  const [notesStamp, setNotesStamp] = useState(0);
 
   const load = useCallback(async () => {
     setCar((await getCar(db, carId)) ?? null);
@@ -178,10 +180,12 @@ export default function CarDetail() {
         onSave={async (id, date, note, type, label) => {
           await setCarEvent(db, id, date, note, type, label);
           await load();
+          setNotesStamp((n) => n + 1);
         }}
         onDelete={async (id) => {
           await deleteCarEvent(db, id);
           await load();
+          setNotesStamp((n) => n + 1);
         }}
       />
 
@@ -206,6 +210,7 @@ export default function CarDetail() {
             save={(f, id) => saveCarNote(db, carId, f, id)}
             kinds={CAR_KINDS}
             onChange={load}
+            stamp={notesStamp}
             remove={(id) => deleteCarEvent(db, id)}
           />
         </Modal>
