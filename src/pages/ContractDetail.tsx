@@ -6,6 +6,8 @@ import Modal from "../Modal";
 import PaymentForm from "./PaymentForm";
 import PaymentDrawer from "./PaymentDrawer";
 import PaymentHistory from "./PaymentHistory";
+import FeeForm from "./FeeForm";
+import LateFees from "./LateFees";
 import RowLink from "../RowLink";
 import { phoneList } from "../phone";
 import RulesForm from "../RulesForm";
@@ -57,6 +59,13 @@ export default function ContractDetail() {
   const [paying, setPaying] = useState<number | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [history, setHistory] = useState(false);
+  // The down payment and the two late fees open over the contract, like a
+  // payment does, rather than as pages of their own.
+  const [panel, setPanel] = useState<"down" | "installment" | "late-down" | null>(null);
+  const open = (which: NonNullable<typeof panel>) => (event: { preventDefault(): void }) => {
+    event.preventDefault();
+    setPanel(which);
+  };
   const { db, t } = useApp();
   const navigate = useNavigate();
   const contractId = Number(useParams().id);
@@ -243,7 +252,7 @@ export default function ContractDetail() {
         <div className={downOwing <= 0 ? "settled" : "owing"}>
           <dt>{t("down_payment")}</dt>
           <dd>
-            <Link to={`/contracts/${contract.id}/fees/down`}>{formatBaht(downCharged)}</Link>
+            <Link to={`/contracts/${contract.id}/fees/down`} onClick={open("down")}>{formatBaht(downCharged)}</Link>
           </dd>
           <dd className="sub">
             {downOwing > 0 ? `${t("balance")} ${formatBaht(downOwing)}` : t("PAID")}
@@ -263,7 +272,7 @@ export default function ContractDetail() {
         <div>
           <dt>{t("late_fee_installments")}</dt>
           <dd>
-            <Link to={`/contracts/${contract.id}/late-fees/installment`}>
+            <Link to={`/contracts/${contract.id}/late-fees/installment`} onClick={open("installment")}>
               {formatBaht(lateFeeTotal - lateFeePaid)}
             </Link>{" "}
             {lateFeePaid > 0 && (
@@ -274,7 +283,7 @@ export default function ContractDetail() {
           </dd>
           <dt className="split">{t("late_fee_down")}</dt>
           <dd>
-            <Link to={`/contracts/${contract.id}/late-fees/down`}>
+            <Link to={`/contracts/${contract.id}/late-fees/down`} onClick={open("late-down")}>
               {formatBaht(downFine - downFinePaid)}
             </Link>
           </dd>
@@ -479,6 +488,34 @@ export default function ContractDetail() {
         </button>
         <button onClick={() => setDrawer(true)}>{t("record_payment")}</button>
       </div>
+      {panel && (
+        <Modal
+          onClose={() => {
+            setPanel(null);
+            load();
+          }}
+        >
+          {panel === "down" ? (
+            <FeeForm
+              contractId={contract.id}
+              type="down"
+              onDone={() => {
+                setPanel(null);
+                load();
+              }}
+            />
+          ) : (
+            <LateFees
+              contractId={contract.id}
+              kind={panel === "late-down" ? "down" : "installment"}
+              onDone={() => {
+                setPanel(null);
+                load();
+              }}
+            />
+          )}
+        </Modal>
+      )}
       {history && (
         <Modal className="drawer" onClose={() => setHistory(false)}>
           <PaymentHistory contractId={contract.id} />

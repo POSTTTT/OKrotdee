@@ -10,7 +10,6 @@ import DateInput from "../DateInput";
 import Info from "../Info";
 import Modal from "../Modal";
 import {
-  addFeePayment,
   addFeeSchedulePart,
   ensureDownFee,
   deleteFeePayment,
@@ -39,12 +38,27 @@ import {
 } from "../money";
 import { payment as validatePayment } from "../validate";
 
-export default function FeeForm() {
+/**
+ * A fee on a contract. Opened as its own page from a link, or handed the
+ * contract, the fee type and a way out, when it renders as the body of a
+ * dialog on the contract page.
+ */
+export default function FeeForm({
+  contractId: givenContract,
+  type: givenType,
+  onDone,
+}: {
+  contractId?: number;
+  type?: FeeType;
+  onDone?: () => void;
+} = {}) {
   const { db, t } = useApp();
   const navigate = useNavigate();
   const params = useParams();
-  const contractId = Number(params.id);
-  const type = params.type as FeeType;
+  const contractId = givenContract ?? Number(params.id);
+  const type = givenType ?? (params.type as FeeType);
+  /** Back to the contract: the page it came from, or out of the dialog. */
+  const done = () => (onDone ? onDone() : navigate(`/contracts/${contractId}`));
   // Present when correcting a fee already recorded.
   const editingId = Number(useSearchParams()[0].get("fee")) || null;
 
@@ -146,7 +160,7 @@ export default function FeeForm() {
         setFee((await getFee(db, fee.id)) ?? null);
         setEditingDown(false);
       } else {
-        navigate(`/contracts/${contractId}`);
+        done();
       }
     } catch (e) {
       setError(errorMessage(e, t));
@@ -186,28 +200,6 @@ export default function FeeForm() {
       const amount = toSatang(text("promise_amount"));
       if (amount <= 0) throw new Error("err_payment_amount_positive");
       await addFeeSchedulePart(db, fee.id, text("promise_due_on"), amount);
-      element.reset();
-      await loadParts(fee.id);
-    } catch (e) {
-      setError(errorMessage(e, t));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const addPart = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!fee) return;
-    const element = event.currentTarget;
-    const form = new FormData(element);
-    const text = (key: string) => ((form.get(key) as string) ?? "").trim();
-    setError(null);
-    setBusy(true);
-    try {
-      const amount = toSatang(text("part_amount"));
-      const paidOn = text("part_paid_on");
-      validatePayment(amount, paidOn, todayIso());
-      await addFeePayment(db, fee.id, paidOn, amount, text("part_note") || null);
       element.reset();
       await loadParts(fee.id);
     } catch (e) {
@@ -301,7 +293,7 @@ export default function FeeForm() {
         <button
           type="button"
           onClick={() =>
-            editingDown ? close(setEditingDown) : navigate(`/contracts/${contractId}`)
+            editingDown ? close(setEditingDown) : done()
           }
         >
           {t("cancel")}
@@ -313,7 +305,7 @@ export default function FeeForm() {
   return (
     <>
       <div className="pagehead">
-        <BackButton />
+        {!onDone && <BackButton />}
         <h1>
           {t(type === "down" ? "down_fee" : "insurance_fee")}
           <span className="pair inline">
@@ -544,25 +536,6 @@ export default function FeeForm() {
               </tbody>
             </table>
           )}
-
-          <section className="paybox">
-            <h2>
-              {t("record_payment")} — {t("down_payment")}
-            </h2>
-            <form className="toolbar" key={`part-${remaining}`} onSubmit={addPart}>
-              <DateInput name="part_paid_on" defaultValue={todayIso()} required />
-              <input
-                name="part_amount"
-                placeholder={t("amount")}
-                defaultValue={remaining > 0 ? formatBaht(remaining) : ""}
-                required
-              />
-              <input name="part_note" placeholder={t("note")} />
-              <button type="submit" disabled={busy}>
-                {t("record_payment")}
-              </button>
-            </form>
-          </section>
         </>
       )}
     </>

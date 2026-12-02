@@ -1954,3 +1954,14 @@ p.ask .ask-head {
 }
 .pay-history .pay-day:hover { border-color: var(--accent); background: var(--accent-wash); }
 .pay-history dialog table { width: 100%; }
+/* A page opened as a dialog (the down payment, a late fee) keeps its figures
+   on one line, the way they read on the page, with room made for them. */
+dialog.modal:has(dl.facts) { width: min(64rem, calc(100vw - var(--s8))); }
+dialog.modal dl.facts,
+:root.drawer-open dialog.modal dl.facts {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  /* Never narrower than what a card holds: the due dates, each beside its
+     sum, ran out past the edge of an even share. */
+  grid-auto-columns: minmax(max-content, 1fr);
+}

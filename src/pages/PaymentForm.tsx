@@ -112,7 +112,7 @@ export default function PaymentForm({
       <div className="pagehead">
         {!onDone && <BackButton />}
         <h1>
-          {t("record_payment")} — {t("seq")} {installment.seq}
+          {t("seq")} {installment.seq}
           <span className="pair inline">
             <span className="party">
               <span className="role">{t("client")}</span>
@@ -190,39 +190,41 @@ export default function PaymentForm({
         </>
       )}
 
-      <section className="paybox">
-        <h2>
-          {editing ? t("edit") : t("record_payment")} — {t("seq")} {installment.seq}
-        </h2>
-        <form className="stack" key={editing?.id ?? "new"} onSubmit={onSubmit}>
-          <label>
-            {t("payment_date")}
-            <DateInput name="paid_on" defaultValue={paidOn} onChange={setPaidOn} required />
-          </label>
-          <label>
-            {t("amount")}
-            <input
-              name="amount"
-              defaultValue={formatBaht(editing ? editing.amount : balance)}
-              required
-            />
-          </label>
-          <label>
-            {t("note")}
-            <input name="note" defaultValue={editing?.note ?? ""} />
-          </label>
-          <div className="toolbar">
-            <button type="submit" disabled={busy}>
-              {t("save")}
-            </button>
-            {editing && (
+      {/* New money is recorded from the contract page's drawer; this form
+          only corrects a payment already made. */}
+      {editing && (
+        <section className="paybox">
+          <h2>
+            {t("edit")} — {t("seq")} {installment.seq}
+          </h2>
+          <form className="stack" key={editing?.id ?? "new"} onSubmit={onSubmit}>
+            <label>
+              {t("payment_date")}
+              <DateInput name="paid_on" defaultValue={paidOn} onChange={setPaidOn} required />
+            </label>
+            <label>
+              {t("amount")}
+              <input
+                name="amount"
+                defaultValue={formatBaht(editing ? editing.amount : balance)}
+                required
+              />
+            </label>
+            <label>
+              {t("note")}
+              <input name="note" defaultValue={editing?.note ?? ""} />
+            </label>
+            <div className="toolbar">
+              <button type="submit" disabled={busy}>
+                {t("save")}
+              </button>
               <button type="button" className="ghost" onClick={() => setEditing(null)}>
                 {t("cancel")}
               </button>
-            )}
-          </div>
-        </form>
-      </section>
+            </div>
+          </form>
+        </section>
+      )}
 
       {/* This one month only: the client sometimes agrees another day or
           amount for it, and the rest of the schedule stays as it was. */}
