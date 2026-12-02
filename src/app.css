@@ -1751,18 +1751,33 @@ form.stack > .field { display: grid; gap: var(--s1); min-width: 0; }
   color: var(--ink-soft);
 }
 .field-head button.edit { padding: 0 var(--s2); font-size: 0.75rem; line-height: 1.6; }
+/* A row of its own under the figures, the four rules side by side on one
+   line as tall as an input, not a tall box beside them. */
+form.stack > .field:has(.rules-box) { grid-column: 1 / -1; }
+/* The contract's figures: three to the first line, the count and first due
+   date sharing the second, so neither line ends in a gap. */
+@media (min-width: 48rem) {
+  form.stack.terms { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  form.stack.terms > label { grid-column: span 2; }
+  form.stack.terms > label.half { grid-column: span 3; }
+}
 .rules-box {
   display: grid;
-  grid-template-columns: auto auto;
-  justify-content: space-between;
+  /* Each rule's name, then its figure pushed to the right of its share. */
+  grid-template-columns: repeat(4, auto 1fr);
+  align-items: center;
   gap: 0.15rem var(--s3);
-  padding: var(--s2) var(--s3);
+  min-height: 2.625rem;
+  box-sizing: border-box;
+  padding: var(--s1) var(--s4);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
   font-size: 0.9rem;
 }
 .rules-box span { color: var(--ink-soft); }
+/* A rule between one rule and the next on the shared line. */
+.rules-box b:not(:last-child) { padding-right: var(--s3); border-right: 1px solid var(--line); }
 .rules-box b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ---------- Update notes ---------- */

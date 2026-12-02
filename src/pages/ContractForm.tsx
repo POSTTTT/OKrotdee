@@ -177,7 +177,7 @@ export default function ContractForm() {
         </>
       )}
       <ConfirmForm
-        className="stack"
+        className="stack terms"
         id="contract-form"
         onSubmit={onSubmit}
         // A preview only draws the schedule; it saves nothing.
@@ -258,11 +258,11 @@ export default function ContractForm() {
           {t("installment_amount")}
           <input name="installment_amount" required />
         </label>
-        <label>
+        <label className="half">
           {t("installment_count")}
           <input name="installment_count" type="number" required />
         </label>
-        <label>
+        <label className="half">
           {t("first_due_date")}
           <DateInput name="first_due_date" required />
         </label>
