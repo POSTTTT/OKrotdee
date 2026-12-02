@@ -123,7 +123,7 @@ export default function LateFees({
         db,
         contractId,
         kind,
-        { paid_on: paidOn, amount, note: text("note") || null },
+        { paid_on: paidOn, amount, note: editing?.note ?? null },
         editing?.id ?? null,
       );
       setEditingId(null);
@@ -201,7 +201,6 @@ export default function LateFees({
               <tr>
                 <th>{t("payment_date")}</th>
                 <th className="num">{t("amount")}</th>
-                <th>{t("note")}</th>
                 <th />
               </tr>
             </thead>
@@ -210,7 +209,6 @@ export default function LateFees({
                 <tr key={r.id} className="clickable" onClick={() => setEditingId(r.id)}>
                   <td>{formatDate(r.paid_on)}</td>
                   <td className="num">{formatBaht(r.amount)}</td>
-                  <td>{r.note ?? ""}</td>
                   <td className="num">
                     <button type="button" className="button" onClick={() => setEditingId(r.id)}>
                       {t("edit")}
@@ -260,10 +258,6 @@ export default function LateFees({
                 defaultValue={formatBaht(editing ? editing.amount : Math.max(0, remaining))}
                 required
               />
-            </label>
-            <label>
-              {t("note")}
-              <input name="note" defaultValue={editing?.note ?? ""} />
             </label>
             <div className="toolbar">
               <button type="submit" disabled={busy}>

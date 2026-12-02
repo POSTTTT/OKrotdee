@@ -93,7 +93,8 @@ export default function PaymentForm({
       const amount = toSatang(text("amount"));
       validatePayment(amount, paidOn, todayIso());
 
-      const note = text("note") || null;
+      // Notes are kept in the contract's notes drawer now; an old one stays.
+      const note = editing?.note ?? null;
       if (editing) {
         await updatePayment(db, editing.id, paidOn, amount, null, note);
       } else {
@@ -140,7 +141,6 @@ export default function PaymentForm({
               <tr>
                 <th>{t("payment_date")}</th>
                 <th className="num">{t("amount")}</th>
-                <th>{t("note")}</th>
                 <th />
               </tr>
             </thead>
@@ -149,7 +149,6 @@ export default function PaymentForm({
                 <tr key={p.id}>
                   <td>{formatDate(p.paid_on)}</td>
                   <td className="num">{formatBaht(p.amount)}</td>
-                  <td>{p.note ?? ""}</td>
                   <td className="row-actions">
                     <button
                       className="button"
@@ -210,10 +209,6 @@ export default function PaymentForm({
                 defaultValue={formatBaht(editing ? editing.amount : balance)}
                 required
               />
-            </label>
-            <label>
-              {t("note")}
-              <input name="note" defaultValue={editing?.note ?? ""} />
             </label>
             <div className="toolbar">
               <button type="submit" disabled={busy}>

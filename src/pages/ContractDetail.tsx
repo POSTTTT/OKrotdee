@@ -319,12 +319,6 @@ export default function ContractDetail() {
             <b>{t("rule_installments").replace("{n}", String(rules.repossessAfter))}</b>
           </dd>
         </div>
-        {contract.note && (
-          <div>
-            <dt>{t("note")}</dt>
-            <dd className="text">{contract.note}</dd>
-          </div>
-        )}
       </dl>
 
       <h2 className="with-action">
@@ -346,7 +340,6 @@ export default function ContractDetail() {
                 <th>{t("due_date")}</th>
                 <th className="num">{t("insurance_fee")}</th>
                 <th className="num">{t("officer_fee")}</th>
-                <th>{t("note")}</th>
                 <th />
               </tr>
             </thead>
@@ -390,7 +383,6 @@ export default function ContractDetail() {
                       </>
                     )}
                   </td>
-                  <td>{f.note ?? ""}</td>
                   <td className="row-actions">
                     <Link
                       className="button"

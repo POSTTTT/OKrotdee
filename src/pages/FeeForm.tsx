@@ -164,7 +164,8 @@ export default function FeeForm({
           officer_amount: officerAmount,
           officer_paid_on: officerPaidOn,
           officer_due_on: officerAmount && !sameDue ? text("officer_due_on") || null : null,
-          note: text("note") || null,
+          // Notes are kept in the contract's notes drawer now; an old one stays.
+          note: fee?.note ?? null,
         },
         fee?.id ?? null,
       );
@@ -335,10 +336,6 @@ export default function FeeForm({
       ) : (
         amountField
       )}
-      <label className="wide">
-        {t("note")}
-        <input name="note" defaultValue={fee?.note ?? ""} />
-      </label>
       <div className="toolbar">
         <button type="submit" disabled={busy}>
           {t("save")}
@@ -562,7 +559,6 @@ export default function FeeForm({
                 <tr>
                   <th>{t("payment_date")}</th>
                   <th className="num">{t("amount")}</th>
-                  <th>{t("note")}</th>
                   <th />
                 </tr>
               </thead>
@@ -571,7 +567,6 @@ export default function FeeForm({
                   <tr key={p.id}>
                     <td>{formatDate(p.paid_on)}</td>
                     <td className="num">{formatBaht(p.amount)}</td>
-                    <td>{p.note ?? ""}</td>
                     <td className="num">
                       <ConfirmButton
                         question={t("confirm_delete_payment")}
