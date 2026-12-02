@@ -360,19 +360,25 @@ p { margin: 0.5rem 0; }
 /* ---------- Fact strip ---------- */
 
 /* The contract figures used to run together in one sentence. One cell per
-   number, ruled apart, so a glance lands on the figure and not the prose. */
+   number, set apart, so a glance lands on the figure and not the prose. */
 dl.facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 1px;
+  gap: var(--s3);
   margin: 0 0 var(--s5);
-  background: var(--line);
+}
+/* With a drawer beside the page, three and three: the six figures fit two
+   even rows, where the free fit left four over two. */
+:root.drawer-open dl.facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* A card per figure, apart from the next: a short last row (a drawer open
+   beside the page) just ends early, with nothing to fill in. */
+dl.facts > div {
+  padding: var(--s3) var(--s4);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  overflow: hidden;
   box-shadow: var(--shadow);
 }
-dl.facts > div { background: var(--surface); padding: var(--s3) var(--s4); }
 dl.facts dt {
   font-size: 0.8rem;
   font-weight: 500;
@@ -1848,9 +1854,21 @@ article.update img {
 /* Over the page, so the quiet button needs a ground of its own to be read. */
 .fab > button.ghost { background: var(--surface); border: 1px solid var(--line-strong); }
 /* The same dialog, held against the right edge at full height. */
+/* Beside the page, not over it: the page gives up the drawer's width. */
+:root { --drawer-width: min(28rem, 100vw); }
+@media (prefers-reduced-motion: no-preference) {
+  body { transition: padding-right 240ms var(--ease-out); }
+}
+:root.drawer-open body { padding-right: var(--drawer-width); }
+/* The buttons that open a drawer have nothing to do while one is open. */
+:root.drawer-open .fab { display: none; }
 dialog.modal.drawer {
-  margin: 0 0 0 auto;
-  width: min(28rem, 100vw);
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 50;
+  margin: 0;
+  box-sizing: border-box;
+  width: var(--drawer-width);
   height: 100vh;
   max-height: 100vh;
   border-width: 0 0 0 1px;

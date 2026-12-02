@@ -13,15 +13,37 @@ export default function Modal({
 }: {
   onClose: () => void;
   children: ReactNode;
-  /** "drawer" slides it in from the window's right edge instead. */
+  /** "drawer" slides it in from the window's right edge, beside the page. */
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
+  const side = className.split(" ").includes("drawer");
+
   useEffect(() => {
-    // showModal, not the open attribute: only showModal gives the top layer,
-    // the backdrop, and Escape.
-    ref.current?.showModal();
+    if (!side) {
+      // showModal, not the open attribute: only showModal gives the top layer,
+      // the backdrop, and Escape.
+      ref.current?.showModal();
+      return;
+    }
+    // A drawer sits beside the page rather than over it: the page narrows to
+    // make room and stays in use. So no showModal, and Escape is ours to keep;
+    // a question dialog open over it takes its own Escape first.
+    ref.current?.show();
+    document.documentElement.classList.add("drawer-open");
+    const escape = (event: KeyboardEvent) => {
+      // Any other open dialog is a question over the drawer; :modal would say
+      // so directly, but older Macs' web views do not know it.
+      const above = [...document.querySelectorAll("dialog[open]")].some((d) => d !== ref.current);
+      if (event.key === "Escape" && !above) onClose();
+    };
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.documentElement.classList.remove("drawer-open");
+      document.removeEventListener("keydown", escape);
+    };
+    // Set up once, when it opens: onClose is a new function every render.
   }, []);
 
   return (
