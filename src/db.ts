@@ -1422,10 +1422,11 @@ export interface ContractNote {
   id: number;
   contract_id: number;
   noted_on: string;
+  title: string | null;
   /** Null on a free note. */
   action: NoteAction | null;
   subject: string | null;
-  times: number | null;
+  seq: number | null;
   on_date: string | null;
   for_what: string | null;
   note: string | null;
@@ -1448,9 +1449,21 @@ export async function addContractNote(
   f: ContractNoteFields,
 ): Promise<void> {
   await db.execute(
-    "INSERT INTO contract_notes (contract_id, noted_on, action, subject, times, on_date," +
-      " for_what, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [contractId, f.noted_on, f.action, f.subject, f.times, f.on_date, f.for_what, f.note, nowIso()],
+    "INSERT INTO contract_notes (contract_id, noted_on, title, action, subject, seq, on_date," +
+      " for_what, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [contractId, f.noted_on, f.title, f.action, f.subject, f.seq, f.on_date, f.for_what, f.note, nowIso()],
+  );
+}
+
+export async function updateContractNote(
+  db: Db,
+  id: number,
+  f: ContractNoteFields,
+): Promise<void> {
+  await db.execute(
+    "UPDATE contract_notes SET noted_on = ?, title = ?, action = ?, subject = ?, seq = ?," +
+      " on_date = ?, for_what = ?, note = ? WHERE id = ?",
+    [f.noted_on, f.title, f.action, f.subject, f.seq, f.on_date, f.for_what, f.note, id],
   );
 }
 

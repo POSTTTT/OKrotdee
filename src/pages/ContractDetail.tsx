@@ -569,7 +569,17 @@ export default function ContractDetail() {
       )}
       {notesOpen && (
         <Modal className="drawer" onClose={() => setNotesOpen(false)}>
-          <ContractNotes contractId={contract.id} />
+          <ContractNotes
+            contractId={contract.id}
+            seqs={installments.map((i) => i.seq)}
+            downDates={
+              downSchedule.length > 0
+                ? downSchedule.map((p) => p.due_on)
+                : downFee
+                  ? [downFee.due_on]
+                  : []
+            }
+          />
         </Modal>
       )}
       {history && (

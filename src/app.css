@@ -1998,6 +1998,7 @@ dl.facts > div.rules dd .part-late { color: var(--alarm); }
 .note-list li {
   display: grid;
   grid-template-columns: auto 1fr auto;
+  min-height: 2.75rem;
   gap: var(--s3);
   align-items: center;
   padding: var(--s2) var(--s3);
@@ -2007,9 +2008,39 @@ dl.facts > div.rules dd .part-late { color: var(--alarm); }
 }
 .note-list .note-date { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .note-list .note-fixed { font-weight: 600; }
-.note-list li > span:nth-child(2) { white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-list .note-open {
+  all: unset;
+  cursor: pointer;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-list .note-open:hover { color: var(--accent); }
+.note-list .note-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.note-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* A drawer is too narrow for fields side by side: one under another. */
 dialog.modal.drawer form.stack { grid-template-columns: minmax(0, 1fr); }
 /* The notes heading, with the write / history switch beside it. */
-.note-head { display: flex; align-items: center; gap: var(--s2); padding-right: 2.25rem; }
+.note-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 2.25rem var(--s4) 0;
+  border-bottom: 1px solid var(--line);
+}
+.note-head .note-edit { margin-left: auto; }
 .note-head h1 { margin: 0 var(--s2) 0 0; padding-right: 0; }
+/* Between a note's item and the field that pins it down: the arrow sits in
+   the gap, taking no row of its own. */
+.note-link {
+  justify-self: start;
+  padding-left: var(--s3);
+  /* Less pulled up than down: the label below carries its own space above
+     its text, so this reads as the same gap on both sides. */
+  margin: calc(-1 * var(--s1)) 0 calc(-1 * var(--s4));
+  line-height: 1;
+  color: var(--accent);
+  font-size: 1.1rem;
+}
+.note-toggles { display: flex; flex-wrap: wrap; gap: var(--s2); }

@@ -209,15 +209,16 @@ CREATE INDEX IF NOT EXISTS idx_late_fee_payments_contract
   ON late_fee_payments(contract_id);
 
 -- Notes kept on a contract in one place. A fixed note names what was done
--- (action), to what (subject), and optionally how many times, on what date
+-- (action), to what (subject), and optionally which installment, on what date
 -- and what for; a free note has no action, only its text.
 CREATE TABLE IF NOT EXISTS contract_notes (
   id          INTEGER PRIMARY KEY,
   contract_id INTEGER NOT NULL REFERENCES contracts(id),
   noted_on    TEXT NOT NULL,
+  title       TEXT,
   action      TEXT CHECK (action IN ('add','edit','delete')),
   subject     TEXT,
-  times       INTEGER,
+  seq         INTEGER,
   on_date     TEXT,
   for_what    TEXT,
   note        TEXT,
@@ -286,6 +287,9 @@ export const MIGRATIONS = [
   // The police fine got a due date of its own. NULL on rows written before,
   // which keeps it due with the insurance, as it was.
   "ALTER TABLE fees ADD COLUMN officer_due_on TEXT",
+  // Notes from before: a note's number is which installment, not how many times.
+  "ALTER TABLE contract_notes RENAME COLUMN times TO seq",
+  "ALTER TABLE contract_notes ADD COLUMN title TEXT",
 ];
 
 /**

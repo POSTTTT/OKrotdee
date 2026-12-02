@@ -728,3 +728,18 @@
 :root[data-style="atelier"] .pay-history .pay-day:hover { background: var(--accent-wash); border-color: var(--accent); }
 /* Over the page, the quiet button needs a ground of its own. */
 :root[data-style="atelier"] .fab > button.ghost { background: var(--surface); }
+/* A note's title in the list reads as text that opens, not as a button. */
+:root[data-style="atelier"] .note-list .note-open,
+:root[data-style="atelier"] .note-list .note-open:hover,
+:root[data-style="atelier"] .note-list .note-open:active {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  color: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+  font: inherit;
+  font-weight: 600;
+}
+:root[data-style="atelier"] .note-list .note-open:hover { color: var(--accent); }

@@ -4,11 +4,13 @@ import ConfirmButton from "../ConfirmButton";
 import ConfirmForm from "../ConfirmForm";
 import { useApp } from "../context";
 import DateInput from "../DateInput";
+import Modal from "../Modal";
 import { formatDate } from "../dates";
 import {
   addContractNote,
   contractNotes,
   deleteContractNote,
+  updateContractNote,
   type ContractNote,
   type NoteAction,
 } from "../db";
@@ -26,6 +28,16 @@ const SUBJECTS: Record<string, string> = {
   officer: "officer_fee",
   late_installment: "late_fee_installments",
   late_down: "late_fee_down",
+  other: "note_other",
+};
+
+// What each add-a-field button reads; the date one names the installment
+// number instead when the item is an installment.
+const TOGGLE_LABEL = {
+  action: "note_action",
+  subject: "note_subject",
+  date: "note_of_date",
+  seq: "seq",
 };
 
 /**
@@ -33,15 +45,39 @@ const SUBJECTS: Record<string, string> = {
  * dropdowns, so the same kind of change always reads the same way; a free
  * note is plain text.
  */
-export default function ContractNotes({ contractId }: { contractId: number }) {
+export default function ContractNotes({
+  contractId,
+  seqs,
+  downDates,
+}: {
+  contractId: number;
+  /** The contract's installments, by number, for a note about one of them. */
+  seqs: number[];
+  /** The days the down payment falls due, for a note about one of them. */
+  downDates: string[];
+}) {
   const { db, t } = useApp();
   const [notes, setNotes] = useState<ContractNote[] | undefined>();
-  const [kind, setKind] = useState<"fixed" | "free">("fixed");
   // Bumped after a save, to give the next note an empty form.
   const [formKey, setFormKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  // What the note is about decides how it is pinned down: an installment by
+  // its number, the down payment by the day that part falls due.
+  const [action, setAction] = useState("");
+  const [subject, setSubject] = useState("");
+  // The action, item and date fields, shown on request.
+  // Each of these fields is added on request, most notes being words only.
+  const [shown, setShown] = useState({ action: false, subject: false, date: false });
+  const bySeq = subject === "installment" || subject === "late_installment";
+  const byDownDate = subject === "down" || subject === "late_down";
   // Writing a note and reading the ones kept are two views of the drawer.
   const [view, setView] = useState<"write" | "history">("write");
+  // Delete stays out of reach until staff choose to change the list.
+  const [editing, setEditing] = useState(false);
+  // The note opened from the list, read in full in a pop-up.
+  const [openId, setOpenId] = useState<number | null>(null);
+  // The note being corrected in the write form, or null for a new one.
+  const [edit, setEdit] = useState<ContractNote | null>(null);
 
   const load = useCallback(async () => setNotes(await contractNotes(db, contractId)), [db, contractId]);
 
@@ -49,25 +85,37 @@ export default function ContractNotes({ contractId }: { contractId: number }) {
     load();
   }, [load]);
 
+  // Back to an empty form for a new note.
+  const clearForm = () => {
+    setEdit(null);
+    setAction("");
+    setSubject("");
+    setShown({ action: false, subject: false, date: false });
+    setFormKey((k) => k + 1);
+  };
+
   if (!notes) return <p>{t("loading")}</p>;
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const text = (key: string) => ((form.get(key) as string | null) ?? "").trim() || null;
-    const fixed = kind === "fixed";
     setBusy(true);
     try {
-      await addContractNote(db, contractId, {
+      const fields = {
         noted_on: text("noted_on") ?? todayIso(),
-        action: fixed ? (text("action") as NoteAction) : null,
-        subject: fixed ? text("subject") : null,
-        times: fixed && text("times") ? Number(text("times")) : null,
-        on_date: fixed ? text("on_date") : null,
-        for_what: fixed ? text("for_what") : null,
-        note: fixed ? null : text("note"),
-      });
-      setFormKey((k) => k + 1);
+        title: text("title"),
+        action: text("action") as NoteAction | null,
+        subject: text("subject"),
+        seq: bySeq && text("seq") ? Number(text("seq")) : null,
+        on_date: text("on_date"),
+        // No longer asked for; older notes keep theirs and still show it.
+        for_what: edit?.for_what ?? null,
+        note: text("note"),
+      };
+      if (edit) await updateContractNote(db, edit.id, fields);
+      else await addContractNote(db, contractId, fields);
+      clearForm();
       await load();
       setView("history");
     } finally {
@@ -77,17 +125,30 @@ export default function ContractNotes({ contractId }: { contractId: number }) {
 
   // e.g. "เพิ่ม - การชำระ - 4/10/2026 - สำหรับ - ค่าธรรมเนียม"
   const line = (n: ContractNote) =>
-    n.action
+    n.action || n.subject || n.seq || n.on_date
       ? [
-          t(ACTIONS[n.action]),
+          n.action && t(ACTIONS[n.action]),
           n.subject && t(SUBJECTS[n.subject] ?? n.subject),
-          n.times && `${n.times} ${t("times_unit")}`,
+          n.seq && `${t("seq")} ${n.seq}`,
           n.on_date && formatDate(n.on_date),
           ...(n.for_what ? [t("note_for"), n.for_what] : []),
         ]
           .filter(Boolean)
           .join(" - ")
-      : n.note;
+      : null;
+  const opened = notes.find((n) => n.id === openId);
+  // A note picked while editing the list opens in the write form, filled in.
+  const startEdit = (n: ContractNote) => {
+    setEdit(n);
+    setAction(n.action ?? "");
+    setSubject(n.subject ?? "");
+    setShown({ action: !!n.action, subject: !!n.subject, date: !!(n.seq || n.on_date) });
+    setFormKey((k) => k + 1);
+    setEditing(false);
+    setView("write");
+  };
+  // A note needs something to say: what was done to what, words, or both.
+  const fixedPart = !!(action || subject);
 
   return (
     <div className="pay-history">
@@ -99,73 +160,141 @@ export default function ContractNotes({ contractId }: { contractId: number }) {
             type="button"
             className={view === v ? "" : "ghost"}
             aria-pressed={view === v}
-            onClick={() => setView(v)}
+            onClick={() => {
+              setView(v);
+              setEditing(false);
+              if (edit) clearForm();
+            }}
           >
             {t(v === "write" ? "note_write" : "note_history")}
           </button>
         ))}
+        {view === "history" && notes.length > 0 && (
+          <button
+            type="button"
+            className="ghost note-edit"
+            aria-pressed={editing}
+            onClick={() => setEditing(!editing)}
+          >
+            {t(editing ? "done" : "edit")}
+          </button>
+        )}
       </div>
       {view === "write" && (
         <ConfirmForm className="stack" key={formKey} onSubmit={onSubmit}>
           <label>
-            {t("note_kind")}
-            <Select
-              value={kind}
-              onChange={(v) => setKind(v as "fixed" | "free")}
-              options={[
-                { value: "fixed", label: t("note_fixed") },
-                { value: "free", label: t("note_free") },
-              ]}
-            />
+            {t("note_written_on")}
+            <DateInput name="noted_on" defaultValue={edit?.noted_on ?? todayIso()} required />
           </label>
           <label>
-            {t("note_on_date")}
-            <DateInput name="noted_on" defaultValue={todayIso()} required />
+            {t("note_title")}
+            <input name="title" defaultValue={edit?.title ?? ""} />
           </label>
-          {kind === "fixed" ? (
-            <>
-              <label>
-                {t("note_action")}
-                <Select
-                  name="action"
-                  required
-                  options={(Object.keys(ACTIONS) as NoteAction[]).map((a) => ({
+          {/* What was done, to what, and which one: each added on its own. */}
+          <div className="note-toggles">
+            {(["action", "subject", "date"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                className="ghost"
+                aria-expanded={shown[f]}
+                onClick={() => {
+                  setShown({ ...shown, [f]: !shown[f] });
+                  if (f === "action") setAction("");
+                  if (f === "subject") setSubject("");
+                }}
+              >
+                {shown[f] ? "− " : "+ "}
+                {t(TOGGLE_LABEL[f === "date" && bySeq ? "seq" : f])}
+              </button>
+            ))}
+          </div>
+          {shown.action && (
+            <label>
+              {t("note_action")}
+              <Select
+                name="action"
+                value={action}
+                onChange={setAction}
+                // A blank first, so a note can go back to words only.
+                options={[
+                  { value: "", label: "—" },
+                  ...(Object.keys(ACTIONS) as NoteAction[]).map((a) => ({
                     value: a,
                     label: t(ACTIONS[a]),
-                  }))}
-                />
-              </label>
-              <label>
-                {t("note_subject")}
-                <Select
-                  name="subject"
-                  required
-                  options={Object.keys(SUBJECTS).map((s) => ({ value: s, label: t(SUBJECTS[s]) }))}
-                />
-              </label>
-              <label>
-                {t("note_times")}
-                <input name="times" type="number" min={1} step={1} />
-              </label>
-              <label>
-                {t("note_on_date")}
-                <DateInput name="on_date" />
-              </label>
-              <label>
-                {t("note_for")}
-                <input name="for_what" />
-              </label>
-            </>
-          ) : (
-            <label>
-              {t("note")}
-              <textarea name="note" rows={3} required />
+                  })),
+                ]}
+              />
             </label>
           )}
+          {shown.subject && (
+            <label>
+              {t("note_subject")}
+              <Select
+                name="subject"
+                value={subject}
+                onChange={setSubject}
+                options={[
+                  { value: "", label: "—" },
+                  ...Object.keys(SUBJECTS).map((s) => ({ value: s, label: t(SUBJECTS[s]) })),
+                ]}
+              />
+            </label>
+          )}
+          {/* The field below belongs to the item above it. */}
+          {shown.subject && shown.date && (
+            <span className="note-link" aria-hidden="true">
+              ↓
+            </span>
+          )}
+          {shown.date && (
+            <>
+              {bySeq ? (
+                <label>
+                  {t("seq")}
+                  <Select
+                    name="seq"
+                    defaultValue={edit?.seq ? String(edit.seq) : undefined}
+                    options={seqs.map((n) => ({ value: String(n), label: String(n) }))}
+                  />
+                </label>
+              ) : byDownDate && downDates.length > 0 ? (
+                <label>
+                  {t("note_of_date")}
+                  <Select
+                    name="on_date"
+                    defaultValue={edit?.on_date ?? undefined}
+                    options={downDates.map((d) => ({ value: d, label: formatDate(d) }))}
+                  />
+                </label>
+              ) : (
+                <label>
+                  {t("note_of_date")}
+                  <DateInput name="on_date" defaultValue={edit?.on_date ?? ""} />
+                </label>
+              )}
+            </>
+          )}
+          <label>
+            {t("note")}
+            <textarea name="note" rows={3} required={!fixedPart} defaultValue={edit?.note ?? ""} />
+          </label>
           <div className="toolbar">
             <button type="submit" disabled={busy}>
               {t("save")}
             </button>
+            {edit && (
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  clearForm();
+                  setView("history");
+                }}
+              >
+                {t("cancel")}
+              </button>
+            )}
           </div>
         </ConfirmForm>
       )}
@@ -176,20 +305,34 @@ export default function ContractNotes({ contractId }: { contractId: number }) {
           {notes.map((n) => (
             <li key={n.id}>
               <span className="note-date">{formatDate(n.noted_on)}</span>
-              <span className={n.action ? "note-fixed" : undefined}>{line(n)}</span>
-              <ConfirmButton
-                question={t("confirm_delete_note")}
-                disabled={busy}
-                onConfirm={async () => {
-                  await deleteContractNote(db, n.id);
-                  await load();
-                }}
-              >
-                {t("delete")}
-              </ConfirmButton>
+              {/* The list shows titles only; the rest opens on a click. A note
+                  without a title goes by its first line instead. */}
+              <button type="button" className="note-open" onClick={() => (editing ? startEdit(n) : setOpenId(n.id))}>
+                {n.title ?? line(n) ?? n.note}
+              </button>
+              {editing && (
+                <ConfirmButton
+                  question={t("confirm_delete_note")}
+                  disabled={busy}
+                  onConfirm={async () => {
+                    await deleteContractNote(db, n.id);
+                    await load();
+                  }}
+                >
+                  {t("delete")}
+                </ConfirmButton>
+              )}
             </li>
           ))}
         </ul>
+      )}
+      {opened && (
+        <Modal onClose={() => setOpenId(null)}>
+          <h2>{opened.title ?? t("notes")}</h2>
+          <p className="note-date">{formatDate(opened.noted_on)}</p>
+          {line(opened) && <p className="note-fixed">{line(opened)}</p>}
+          {opened.note && <p className="note-body">{opened.note}</p>}
+        </Modal>
       )}
     </div>
   );
