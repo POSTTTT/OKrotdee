@@ -51,7 +51,7 @@ export default function RulesForm({
   };
 
   return (
-    <ConfirmForm className="stack" onSubmit={onSubmit}>
+    <ConfirmForm className="stack rules-form" onSubmit={onSubmit}>
       {intro && <p className="intro">{intro}</p>}
       {error ? <p className="flash">{error}</p> : notice && <p className="flash">{notice}</p>}
       <label>

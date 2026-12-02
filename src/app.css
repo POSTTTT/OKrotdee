@@ -2064,3 +2064,11 @@ dialog.modal.drawer form.stack { grid-template-columns: minmax(0, 1fr); }
   grid-template-columns: minmax(0, 16rem) minmax(0, 1fr) auto;
 }
 .toolbar.log-add input[name="note"] { width: 100%; }
+/* The rules in a pop-up: the four figures side by side on one line, the
+   dialog wide enough to hold them; inputs line up when a label wraps. */
+dialog.modal:has(form.rules-form) { width: min(64rem, calc(100vw - var(--s8))); }
+dialog.modal form.rules-form {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+}
+dialog.modal form.rules-form > div:last-child { grid-column: 1 / -1; }

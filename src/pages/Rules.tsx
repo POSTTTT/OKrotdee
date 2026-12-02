@@ -6,7 +6,7 @@ import type { Rules as RuleValues } from "../money";
 import RulesForm from "../RulesForm";
 
 /** The shop's late-fee rules, copied onto every contract written from now on. */
-export default function Rules() {
+export default function Rules({ onDone }: { onDone?: () => void } = {}) {
   const { db, t } = useApp();
   const [rules, setRules] = useState<RuleValues | null>(null);
   const [saved, setSaved] = useState(false);
@@ -30,6 +30,7 @@ export default function Rules() {
             await setShopRules(db, next);
             setRules(next);
             setSaved(true);
+            onDone?.();
           }}
         />
       )}
