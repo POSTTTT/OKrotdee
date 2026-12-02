@@ -138,12 +138,17 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         </>
       )}
       {shown === "data" && (
-        <>
+        <div className="settings-data">
           <h2>{t("data")}</h2>
           <dl className="facts">
             <div>
               <dt>{t("data_folder")}</dt>
               <dd className="text">{folder || "…"}</dd>
+            </div>
+            {/* The one file every screen reads and writes, named in full. */}
+            <div>
+              <dt>{t("data_file")}</dt>
+              <dd className="text">{folder ? `${folder}${folder.includes("\\") ? "\\" : "/"}okrotdee.db` : "…"}</dd>
             </div>
           </dl>
           <div className="toolbar">
@@ -235,7 +240,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
               {t("open_log_folder")}
             </button>
           </div>
-        </>
+        </div>
       )}
     </Modal>
   );
