@@ -48,6 +48,9 @@ import {
   deletePayment,
   paymentsFor,
   paymentHistory,
+  addContractNote,
+  contractNotes,
+  deleteContractNote,
   syncContractStatus,
   updatePayment,
   refinanceContract,
@@ -1490,5 +1493,31 @@ describe("officer fee due date", () => {
     await saveFee(db, contractId, fee);
     const rows = (await contractFees(db, contractId)).filter((f) => f.type === "insurance");
     expect(rows.map((f) => f.officer_due_on)).toEqual(["2026-12-20", null]);
+  });
+});
+
+describe("contract notes", () => {
+  it("keeps fixed and free notes newest first, and goes with the contract", async () => {
+    const db = await seeded();
+    const contractId = await createContract(db, CONTRACT);
+    const blank = { action: null, subject: null, times: null, on_date: null, for_what: null, note: null };
+    await addContractNote(db, contractId, { ...blank, noted_on: "2026-10-01", note: "called" });
+    await addContractNote(db, contractId, {
+      ...blank,
+      noted_on: "2026-10-04",
+      action: "edit",
+      subject: "installment",
+      times: 4,
+    });
+
+    const notes = await contractNotes(db, contractId);
+    expect(notes.map((n) => [n.action, n.subject, n.times, n.note])).toEqual([
+      ["edit", "installment", 4, null],
+      [null, null, null, "called"],
+    ]);
+    await deleteContractNote(db, notes[1].id);
+    expect(await contractNotes(db, contractId)).toHaveLength(1);
+    await deleteContract(db, contractId);
+    expect(await contractNotes(db, contractId)).toEqual([]);
   });
 });

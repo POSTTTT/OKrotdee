@@ -1139,6 +1139,7 @@ export async function deleteContract(db: Db, contractId: number): Promise<void> 
   );
   await db.execute("DELETE FROM fees WHERE contract_id = ?", [contractId]);
   await db.execute("DELETE FROM late_fee_payments WHERE contract_id = ?", [contractId]);
+  await db.execute("DELETE FROM contract_notes WHERE contract_id = ?", [contractId]);
   await db.execute("DELETE FROM contract_rule_changes WHERE contract_id = ?", [contractId]);
   // Everyone who signed alongside the client is listed against the contract,
   // and those rows hold it in place as surely as a payment does.
@@ -1413,6 +1414,48 @@ export async function saveLateFeePayment(
 
 export async function deleteLateFeePayment(db: Db, id: number): Promise<void> {
   await db.execute("DELETE FROM late_fee_payments WHERE id = ?", [id]);
+}
+
+export type NoteAction = "add" | "edit" | "delete";
+
+export interface ContractNote {
+  id: number;
+  contract_id: number;
+  noted_on: string;
+  /** Null on a free note. */
+  action: NoteAction | null;
+  subject: string | null;
+  times: number | null;
+  on_date: string | null;
+  for_what: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+export type ContractNoteFields = Omit<ContractNote, "id" | "contract_id" | "created_at">;
+
+/** A contract's notes, newest first. */
+export async function contractNotes(db: Db, contractId: number): Promise<ContractNote[]> {
+  return db.select<ContractNote>(
+    "SELECT * FROM contract_notes WHERE contract_id = ? ORDER BY noted_on DESC, id DESC",
+    [contractId],
+  );
+}
+
+export async function addContractNote(
+  db: Db,
+  contractId: number,
+  f: ContractNoteFields,
+): Promise<void> {
+  await db.execute(
+    "INSERT INTO contract_notes (contract_id, noted_on, action, subject, times, on_date," +
+      " for_what, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [contractId, f.noted_on, f.action, f.subject, f.times, f.on_date, f.for_what, f.note, nowIso()],
+  );
+}
+
+export async function deleteContractNote(db: Db, id: number): Promise<void> {
+  await db.execute("DELETE FROM contract_notes WHERE id = ?", [id]);
 }
 
 /** What one piece of money on a contract went to. */

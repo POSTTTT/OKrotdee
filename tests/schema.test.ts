@@ -40,6 +40,7 @@ describe("applying the schema the way the app does", () => {
         "fee_schedule",
         "fee_payments",
         "late_fee_payments",
+        "contract_notes",
       ]),
     );
   });

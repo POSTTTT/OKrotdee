@@ -5,6 +5,7 @@ import BackButton from "../BackButton";
 import Modal from "../Modal";
 import PaymentForm from "./PaymentForm";
 import PaymentDrawer from "./PaymentDrawer";
+import ContractNotes from "./ContractNotes";
 import PaymentHistory from "./PaymentHistory";
 import FeeForm from "./FeeForm";
 import LateFees from "./LateFees";
@@ -61,6 +62,7 @@ export default function ContractDetail() {
   const [paying, setPaying] = useState<number | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [history, setHistory] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   // The down payment and the two late fees open over the contract, like a
   // payment does, rather than as pages of their own.
   const [panel, setPanel] = useState<"down" | "installment" | "late-down" | null>(null);
@@ -511,6 +513,9 @@ export default function ContractDetail() {
       )}
 
       <div className="fab">
+        <button className="ghost" onClick={() => setNotesOpen(true)}>
+          {t("notes")}
+        </button>
         <button className="ghost" onClick={() => setHistory(true)}>
           {t("payment_history")}
         </button>
@@ -560,6 +565,11 @@ export default function ContractDetail() {
               }}
             />
           )}
+        </Modal>
+      )}
+      {notesOpen && (
+        <Modal className="drawer" onClose={() => setNotesOpen(false)}>
+          <ContractNotes contractId={contract.id} />
         </Modal>
       )}
       {history && (

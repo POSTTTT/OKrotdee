@@ -1992,3 +1992,24 @@ dialog.modal dl.facts,
 /* A promised part of the down payment: paid, or late and still short. */
 dl.facts > div.rules dd .part-paid { color: var(--good); }
 dl.facts > div.rules dd .part-late { color: var(--alarm); }
+
+/* Contract notes: date, the note, and its delete on one line each. */
+.note-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.note-list li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--s3);
+  align-items: center;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius, 8px);
+  background: var(--surface);
+}
+.note-list .note-date { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.note-list .note-fixed { font-weight: 600; }
+.note-list li > span:nth-child(2) { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A drawer is too narrow for fields side by side: one under another. */
+dialog.modal.drawer form.stack { grid-template-columns: minmax(0, 1fr); }
+/* The notes heading, with the write / history switch beside it. */
+.note-head { display: flex; align-items: center; gap: var(--s2); padding-right: 2.25rem; }
+.note-head h1 { margin: 0 var(--s2) 0 0; padding-right: 0; }
