@@ -4,6 +4,7 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 
 import Modal from "./Modal";
+import { backupTo } from "./backup";
 import { useApp } from "./context";
 
 /**
@@ -12,10 +13,14 @@ import { useApp } from "./context";
  * with the copy they have.
  */
 export default function UpdatePrompt() {
-  const { t } = useApp();
+  const { db, t } = useApp();
   const [update, setUpdate] = useState<Update | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Update now leads to a second step: a backup of the data, which the
+  // update waits for. Where it was saved, once it is.
+  const [backingUp, setBackingUp] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
 
   useEffect(() => {
     check().then(setUpdate, () => {});
@@ -34,6 +39,50 @@ export default function UpdatePrompt() {
     }
   };
 
+  const backup = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setSaved(await backupTo(db));
+    } catch (e) {
+      setError(errorMessage(e, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (backingUp) {
+    return (
+      <Modal onClose={() => setUpdate(null)}>
+        <div className="flash alarm update-backup" role="alert">
+          <h2>{t("update_backup_title")}</h2>
+          <p>{t("update_backup_body")}</p>
+          {saved && (
+            <p>
+              <strong>{t("backup_done")}:</strong> {saved}
+            </p>
+          )}
+        </div>
+        {busy && saved && <p className="ask">{t("updating")}</p>}
+        {error && <p className="ask">{`${t("err_update_failed")}: ${error}`}</p>}
+        <div className="toolbar">
+          {saved ? (
+            <button type="button" disabled={busy} onClick={install}>
+              {t("update_now")}
+            </button>
+          ) : (
+            <button type="button" className="danger" disabled={busy} onClick={backup}>
+              {t("update_backup_save")}
+            </button>
+          )}
+          <button type="button" className="ghost" disabled={busy} onClick={() => setUpdate(null)}>
+            {t("later")}
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <Modal onClose={() => setUpdate(null)}>
       <p className="ask">
@@ -44,7 +93,7 @@ export default function UpdatePrompt() {
             : `${t("update_available")} ${update.version}`}
       </p>
       <div className="toolbar">
-        <button type="button" disabled={busy} onClick={install}>
+        <button type="button" disabled={busy} onClick={() => setBackingUp(true)}>
           {t("update_now")}
         </button>
         <button type="button" className="ghost" disabled={busy} onClick={() => setUpdate(null)}>
