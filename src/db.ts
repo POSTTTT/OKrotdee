@@ -136,6 +136,10 @@ async function openOnce(): Promise<Db> {
     // A rebuild drops the old table, which the tables pointing at it would
     // otherwise refuse. Nothing is deleted: every row is copied first.
     await database.execute("PRAGMA foreign_keys = OFF");
+    // Columns a later rebuild copies by name have to be there before it.
+    for (const statement of MIGRATIONS) {
+      await database.execute(statement).catch(() => {});
+    }
     for (const version of REBUILDS.slice(user_version)) {
       for (const statement of version) await database.execute(statement);
     }
@@ -566,6 +570,8 @@ async function logNotes(db: Db, log: NoteLog, ownerId: number) {
       // What staff wrote by hand: words of their own, on no contract (a
       // contract writes its own entries).
       ` WHERE ${log.owner} = ? AND contract_id IS NULL AND (note IS NOT NULL OR title IS NOT NULL)` +
+      // The car form writes a status change with words of its own; not a note.
+      " AND type <> 'status_changed'" +
       " ORDER BY event_date DESC, id DESC",
     [ownerId],
   );
@@ -1139,6 +1145,12 @@ export async function syncContractStatus(db: Db, contractId: number): Promise<vo
   // again and the car is not sold after all.
   await db.execute("UPDATE contracts SET status = 'active' WHERE id = ?", [contractId]);
   await setCarStatus(db, contract.car_id, "on_contract");
+  // Nor was it completed: both logs lose the entry, as undoRefinance does.
+  for (const table of ["car_events", "client_events"]) {
+    await db.execute(`DELETE FROM ${table} WHERE contract_id = ? AND type = 'contract_completed'`, [
+      contractId,
+    ]);
+  }
 }
 
 /** Close the contract and take the car back. Staff-initiated only. */
@@ -1235,6 +1247,8 @@ export async function cancelContract(db: Db, contractId: number): Promise<void> 
   if (contract.status !== "active") return;
   await db.execute("UPDATE contracts SET status = 'cancelled' WHERE id = ?", [contractId]);
   await setCarStatus(db, contract.car_id, "available");
+  await addCarEvent(db, contract.car_id, todayIso(), "cancelled", contractId);
+  await addClientEvent(db, contract.client_id, todayIso(), "cancelled", contractId);
 }
 
 /**

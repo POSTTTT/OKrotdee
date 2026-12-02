@@ -52,7 +52,7 @@ function beforeRefinancing(): Database.Database {
   old.exec(
     SCHEMA.replace("'cancelled','refinanced'", "'cancelled'")
       .replace("'refinanced','sold','status_changed',", "'sold',")
-      .replace("'repossessed','refinanced','note'", "'repossessed','note'")
+      .replace("'repossessed','refinanced','cancelled','note'", "'repossessed','note'")
       .replace("  refinanced_from    INTEGER REFERENCES contracts(id),\n", ""),
   );
   old.prepare(
@@ -92,6 +92,13 @@ describe("the rebuilds refinancing needed", () => {
     // The same switch openDatabase throws: dropping a table is what the
     // tables pointing at it would otherwise refuse.
     old.pragma("foreign_keys = OFF");
+    for (const statement of MIGRATIONS) {
+      try {
+        old.exec(statement);
+      } catch {
+        // Already there.
+      }
+    }
     for (const version of REBUILDS.slice(1)) {
       for (const statement of version) old.exec(statement);
     }
@@ -269,5 +276,52 @@ describe("SCHEMA", () => {
     );
     insert.run();
     expect(() => insert.run()).toThrow();
+  });
+});
+
+describe("the rebuild cancelling needed", () => {
+  it("keeps titled notes and takes a cancelled contract in both logs", () => {
+    const old = new Database(":memory:");
+    old.exec(
+      SCHEMA.replace("'status_changed',\n                              'cancelled','note'", "'status_changed',\n                              'note'")
+        .replace("'refinanced','cancelled','note'", "'refinanced','note'"),
+    );
+    old.prepare("INSERT INTO cars (id, brand, status, created_at) VALUES (1, 'Toyota', 'available', 'x')").run();
+    old.prepare("INSERT INTO clients (id, first_name, last_name, created_at) VALUES (1, 'A', 'B', 'x')").run();
+    old.prepare(
+      "INSERT INTO car_events (id, car_id, event_date, type, title, label, general)" +
+        " VALUES (5, 1, '2026-11-01', 'note', 'Tyres', 'Service', 1)",
+    ).run();
+    expect(() =>
+      old.prepare("INSERT INTO car_events (car_id, event_date, type) VALUES (1, 'd', 'cancelled')").run(),
+    ).toThrow();
+    old.prepare(
+      "INSERT INTO contracts (id, client_id, car_id, car_price, installment_amount," +
+        " installment_count, due_day, first_due_date, status, created_at)" +
+        " VALUES (9, 1, 1, 100, 10, 10, 1, '2026-12-01', 'cancelled', '2026-11-28T01:00:00')",
+    ).run();
+
+    old.pragma("foreign_keys = OFF");
+    for (const version of REBUILDS.slice(4)) {
+      for (const statement of version) old.exec(statement);
+    }
+    old.pragma("foreign_keys = ON");
+
+    expect(old.prepare("SELECT title, label, general FROM car_events WHERE id = 5").get()).toEqual({
+      title: "Tyres",
+      label: "Service",
+      general: 1,
+    });
+    // The cancellation from before it was logged is backfilled, once.
+    for (const table of ["car_events", "client_events"]) {
+      expect(
+        old.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE contract_id = 9 AND type = 'cancelled'`).get(),
+      ).toEqual({ n: 1 });
+    }
+    for (const [table, owner] of [["car_events", "car_id"], ["client_events", "client_id"]]) {
+      expect(() =>
+        old.prepare(`INSERT INTO ${table} (${owner}, event_date, type) VALUES (1, 'd', 'cancelled')`).run(),
+      ).not.toThrow();
+    }
   });
 });

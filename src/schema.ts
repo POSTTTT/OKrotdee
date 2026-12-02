@@ -123,7 +123,7 @@ CREATE TABLE IF NOT EXISTS car_events (
   type        TEXT NOT NULL
               CHECK (type IN ('acquired','contract_started','contract_completed',
                               'repossessed','refinanced','sold','status_changed',
-                              'note')),
+                              'cancelled','note')),
   contract_id INTEGER REFERENCES contracts(id),
   note        TEXT,
   title       TEXT,
@@ -138,7 +138,7 @@ CREATE TABLE IF NOT EXISTS client_events (
   event_date  TEXT NOT NULL,
   type        TEXT NOT NULL
               CHECK (type IN ('contract_started','contract_completed',
-                              'repossessed','refinanced','note')),
+                              'repossessed','refinanced','cancelled','note')),
   contract_id INTEGER REFERENCES contracts(id),
   note        TEXT,
   title       TEXT,
@@ -273,15 +273,6 @@ export const MIGRATIONS = [
   "ALTER TABLE cars ADD COLUMN mileage_unit TEXT NOT NULL DEFAULT 'km'",
   // Runs after the v2 rebuild, which recreates contracts without it.
   "ALTER TABLE contracts ADD COLUMN refinanced_from INTEGER REFERENCES contracts(id)",
-  // Clients kept no history until now; the turning points of their contracts
-  // were already written to the car's log, so they are copied across. Guarded,
-  // so a later start does not copy them twice.
-  "INSERT INTO client_events (client_id, event_date, type, contract_id, note)" +
-    " SELECT c.client_id, e.event_date, e.type, e.contract_id, e.note" +
-    " FROM car_events e JOIN contracts c ON c.id = e.contract_id" +
-    " WHERE e.type IN ('contract_started','contract_completed','repossessed')" +
-    " AND NOT EXISTS (SELECT 1 FROM client_events x" +
-    " WHERE x.contract_id = e.contract_id AND x.type = e.type)",
   // Late-fee rules became editable. Existing contracts keep the rules they
   // were charged under: 3 days' grace, 15%, flagged at 2 overdue.
   "ALTER TABLE contracts ADD COLUMN grace_days INTEGER NOT NULL DEFAULT 3",
@@ -363,6 +354,8 @@ export const REBUILDS = [
     "CREATE INDEX IF NOT EXISTS idx_contracts_client ON contracts(client_id)",
     "CREATE INDEX IF NOT EXISTS idx_contracts_car ON contracts(car_id)",
   ],
+  // v3 and v4 copy title, label and general too: the migrations that add
+  // them run before the rebuilds.
   // v3: refinancing is a turn in the history of both the car and the client,
   // and neither log would take the word until now.
   [
@@ -374,10 +367,13 @@ export const REBUILDS = [
                    CHECK (type IN ('acquired','contract_started','contract_completed',
                                    'repossessed','refinanced','sold','note')),
        contract_id INTEGER REFERENCES contracts(id),
-       note        TEXT
+       note        TEXT,
+       title       TEXT,
+       label       TEXT,
+       general     INTEGER NOT NULL DEFAULT 0
      )`,
     "INSERT INTO car_events_rebuilt SELECT id, car_id, event_date, type," +
-      " contract_id, note FROM car_events",
+      " contract_id, note, title, label, general FROM car_events",
     "DROP TABLE car_events",
     "ALTER TABLE car_events_rebuilt RENAME TO car_events",
     "CREATE INDEX IF NOT EXISTS idx_car_events_car ON car_events(car_id)",
@@ -389,10 +385,13 @@ export const REBUILDS = [
                    CHECK (type IN ('contract_started','contract_completed',
                                    'repossessed','refinanced','note')),
        contract_id INTEGER REFERENCES contracts(id),
-       note        TEXT
+       note        TEXT,
+       title       TEXT,
+       label       TEXT,
+       general     INTEGER NOT NULL DEFAULT 0
      )`,
     "INSERT INTO client_events_rebuilt SELECT id, client_id, event_date, type," +
-      " contract_id, note FROM client_events",
+      " contract_id, note, title, label, general FROM client_events",
     "DROP TABLE client_events",
     "ALTER TABLE client_events_rebuilt RENAME TO client_events",
     "CREATE INDEX IF NOT EXISTS idx_client_events_client ON client_events(client_id)",
@@ -408,13 +407,81 @@ export const REBUILDS = [
                                    'repossessed','refinanced','sold','status_changed',
                                    'note')),
        contract_id INTEGER REFERENCES contracts(id),
-       note        TEXT
+       note        TEXT,
+       title       TEXT,
+       label       TEXT,
+       general     INTEGER NOT NULL DEFAULT 0
      )`,
     "INSERT INTO car_events_rebuilt SELECT id, car_id, event_date, type," +
-      " contract_id, note FROM car_events",
+      " contract_id, note, title, label, general FROM car_events",
     "DROP TABLE car_events",
     "ALTER TABLE car_events_rebuilt RENAME TO car_events",
     "CREATE INDEX IF NOT EXISTS idx_car_events_car ON car_events(car_id)",
+  ],
+  // v5: a cancelled contract is a turn in both logs too. The columns added
+  // since v4 exist here: the migrations run once before the rebuilds as well.
+  [
+    `CREATE TABLE car_events_rebuilt (
+       id          INTEGER PRIMARY KEY,
+       car_id      INTEGER NOT NULL REFERENCES cars(id),
+       event_date  TEXT NOT NULL,
+       type        TEXT NOT NULL
+                   CHECK (type IN ('acquired','contract_started','contract_completed',
+                                   'repossessed','refinanced','sold','status_changed',
+                                   'cancelled','note')),
+       contract_id INTEGER REFERENCES contracts(id),
+       note        TEXT,
+       title       TEXT,
+       label       TEXT,
+       general     INTEGER NOT NULL DEFAULT 0
+     )`,
+    "INSERT INTO car_events_rebuilt (id, car_id, event_date, type, contract_id, note, title, label, general)" +
+      " SELECT id, car_id, event_date, type, contract_id, note, title, label, general FROM car_events",
+    "DROP TABLE car_events",
+    "ALTER TABLE car_events_rebuilt RENAME TO car_events",
+    "CREATE INDEX IF NOT EXISTS idx_car_events_car ON car_events(car_id)",
+    `CREATE TABLE client_events_rebuilt (
+       id          INTEGER PRIMARY KEY,
+       client_id   INTEGER NOT NULL REFERENCES clients(id),
+       event_date  TEXT NOT NULL,
+       type        TEXT NOT NULL
+                   CHECK (type IN ('contract_started','contract_completed',
+                                   'repossessed','refinanced','cancelled','note')),
+       contract_id INTEGER REFERENCES contracts(id),
+       note        TEXT,
+       title       TEXT,
+       label       TEXT,
+       general     INTEGER NOT NULL DEFAULT 0
+     )`,
+    "INSERT INTO client_events_rebuilt (id, client_id, event_date, type, contract_id, note, title, label, general)" +
+      " SELECT id, client_id, event_date, type, contract_id, note, title, label, general FROM client_events",
+    "DROP TABLE client_events",
+    "ALTER TABLE client_events_rebuilt RENAME TO client_events",
+    "CREATE INDEX IF NOT EXISTS idx_client_events_client ON client_events(client_id)",
+  ],
+  // v6: contracts cancelled before cancelling was logged get their entry. The
+  // day it happened was never kept, so the contract's own start date stands in.
+  [
+    "INSERT INTO car_events (car_id, event_date, type, contract_id)" +
+      " SELECT car_id, date(created_at, 'localtime'), 'cancelled', id FROM contracts c" +
+      " WHERE status = 'cancelled' AND NOT EXISTS" +
+      " (SELECT 1 FROM car_events e WHERE e.contract_id = c.id AND e.type = 'cancelled')",
+    "INSERT INTO client_events (client_id, event_date, type, contract_id)" +
+      " SELECT client_id, date(created_at, 'localtime'), 'cancelled', id FROM contracts c" +
+      " WHERE status = 'cancelled' AND NOT EXISTS" +
+      " (SELECT 1 FROM client_events e WHERE e.contract_id = c.id AND e.type = 'cancelled')",
+  ],
+  // v7: clients kept no history until v3; the turning points of their
+  // contracts were already in the car's log, so they are copied across. Once
+  // only: it used to run on every start and brought back entries staff had
+  // deleted from the client's log.
+  [
+    "INSERT INTO client_events (client_id, event_date, type, contract_id, note)" +
+      " SELECT c.client_id, e.event_date, e.type, e.contract_id, e.note" +
+      " FROM car_events e JOIN contracts c ON c.id = e.contract_id" +
+      " WHERE e.type IN ('contract_started','contract_completed','repossessed')" +
+      " AND NOT EXISTS (SELECT 1 FROM client_events x" +
+      " WHERE x.contract_id = e.contract_id AND x.type = e.type)",
   ],
 ];
 

@@ -9,6 +9,7 @@ import {
   updateInstallment,
   activeInstallments,
   addCarEvent,
+  carNotes,
   addPayment,
   availableCars,
   cancelContract,
@@ -85,7 +86,7 @@ import {
   normalizePlate,
 } from "../src/db";
 import { contractFlag, outstanding, overdueCount, todayIso } from "../src/money";
-import { MIGRATIONS } from "../src/schema";
+import { MIGRATIONS, REBUILDS } from "../src/schema";
 import { memoryDb } from "./helpers";
 
 describe("toDollarPlaceholders", () => {
@@ -247,6 +248,14 @@ describe("cars", () => {
     expect(events[0].type).toBe("acquired");
   });
 
+  it("keeps a status change out of the car's notes", async () => {
+    const db = memoryDb();
+    const id = await createCar(db, CAR);
+    await addCarEvent(db, id, "2026-11-01", "status_changed", null, "Available → Sold");
+    await addCarEvent(db, id, "2026-11-02", "note", null, "Tyres");
+    expect((await carNotes(db, id)).map((n) => n.note)).toEqual(["Tyres"]);
+  });
+
   it("rejects a duplicate plate number", async () => {
     const db = memoryDb();
     await createCar(db, CAR);
@@ -375,14 +384,16 @@ describe("client history", () => {
     // A database from before the log: only the car remembers what happened.
     await db.execute("DELETE FROM client_events");
 
-    for (const statement of MIGRATIONS) await db.execute(statement).catch(() => {});
+    for (const statement of REBUILDS[6]) await db.execute(statement);
 
     const log = await clientEvents(db, 1);
     expect(log.map((e) => [e.type, e.contract_id])).toEqual([["contract_started", contractId]]);
 
-    // Running them again does not double the entries up.
+    // Deleted again by staff, it stays gone: what runs on every start no
+    // longer copies it back.
+    await db.execute("DELETE FROM client_events");
     for (const statement of MIGRATIONS) await db.execute(statement).catch(() => {});
-    expect(await clientEvents(db, 1)).toHaveLength(1);
+    expect(await clientEvents(db, 1)).toHaveLength(0);
   });
 
   it("takes a client's history with the contract it belongs to", async () => {
@@ -550,6 +561,25 @@ describe("payments", () => {
     expect(await carEvents(db, 1)).toHaveLength(3);
   });
 
+  it("takes the completed entries back out when a payment is removed", async () => {
+    const { db, id } = await contracted();
+    for (const installment of await installmentsFor(db, id)) {
+      await addPayment(db, installment.id, "2026-09-15", 1540000, "cash", null);
+    }
+    await syncContractStatus(db, id);
+    const [first] = await installmentsFor(db, id);
+    const [payment] = await paymentsFor(db, first.id);
+    await deletePayment(db, payment.id);
+    await syncContractStatus(db, id);
+
+    expect((await getContract(db, id))?.status).toBe("active");
+    for (const table of ["car_events", "client_events"]) {
+      expect(
+        await db.select(`SELECT id FROM ${table} WHERE contract_id = ? AND type = 'contract_completed'`, [id]),
+      ).toHaveLength(0);
+    }
+  });
+
   it("credits an overpayment to the next installments, keeping it as entered", async () => {
     const { db, id } = await contracted();
     const [first, second] = await installmentsFor(db, id);
@@ -615,6 +645,8 @@ describe("repossession", () => {
     await cancelContract(db, id);
     expect((await getContract(db, id))?.status).toBe("cancelled");
     expect((await getCar(db, 1))?.status).toBe("available");
+    expect((await carEvents(db, 1)).map((e) => e.type)).toContain("cancelled");
+    expect((await clientEvents(db, 1)).map((e) => e.type)).toContain("cancelled");
   });
 
   it("does not touch a contract that is already closed", async () => {
