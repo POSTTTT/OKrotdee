@@ -994,9 +994,12 @@ ul.timeline li {
   border-radius: var(--radius);
 }
 .timeline .card .meta { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+/* Correcting an entry: the date takes only the room it needs. */
+.timeline .card .meta .date-input { flex: none; width: 15rem; }
 .timeline .card .what { margin: 0; font-size: 1rem; font-weight: 600; }
 /* A card's own buttons stay quiet: the entry matters, not the way to remove it. */
-.timeline .card button { padding: 0.32rem 0.7rem; font-size: 0.86rem; }
+/* The card's own small buttons, not the dropdowns inside its edit row. */
+.timeline .card button:not(.select-button) { padding: 0.32rem 0.7rem; font-size: 0.86rem; }
 .timeline .card button.danger {
   background: transparent;
   color: var(--alarm);
@@ -2072,3 +2075,7 @@ dialog.modal form.rules-form {
   align-items: end;
 }
 dialog.modal form.rules-form > div:last-child { grid-column: 1 / -1; }
+/* The kind dropdown stands as tall as the date beside it. */
+.timeline .card .meta .select { flex: none; }
+.timeline .card .meta .select-button { min-height: 2.625rem; }
+.timeline .card .meta .log-label { width: 10rem; min-height: 2.625rem; }

@@ -1,21 +1,14 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
-import ConfirmButton from "../ConfirmButton";
-import ConfirmForm from "../ConfirmForm";
-import { useApp } from "../context";
-import DateInput from "../DateInput";
-import Modal from "../Modal";
-import { formatDate } from "../dates";
-import {
-  addContractNote,
-  contractNotes,
-  deleteContractNote,
-  updateContractNote,
-  type ContractNote,
-  type NoteAction,
-} from "../db";
-import { todayIso } from "../money";
-import Select from "../Select";
+import ConfirmButton from "./ConfirmButton";
+import ConfirmForm from "./ConfirmForm";
+import { useApp } from "./context";
+import DateInput from "./DateInput";
+import Modal from "./Modal";
+import { formatDate } from "./dates";
+import type { ContractNoteFields, NoteAction } from "./db";
+import { todayIso } from "./money";
+import Select from "./Select";
 
 const ACTIONS: Record<NoteAction, string> = { add: "note_add", edit: "edit", delete: "delete" };
 
@@ -40,24 +33,33 @@ const TOGGLE_LABEL = {
   seq: "seq",
 };
 
+/** A note as the drawer reads and writes it, wherever it is kept. */
+export type NoteEntry = ContractNoteFields & { id: number };
+
 /**
- * A contract's notes in one place. A fixed note is put together from
- * dropdowns, so the same kind of change always reads the same way; a free
- * note is plain text.
+ * Notes in one place: a form to write one, and the ones kept. A contract's
+ * notes can also name what was done to what, from dropdowns, so the same
+ * kind of change always reads the same way; elsewhere a note is a title and
+ * words.
  */
-export default function ContractNotes({
-  contractId,
-  seqs,
-  downDates,
+export default function NotesDrawer({
+  load: read,
+  save,
+  remove,
+  pins,
 }: {
-  contractId: number;
-  /** The contract's installments, by number, for a note about one of them. */
-  seqs: number[];
-  /** The days the down payment falls due, for a note about one of them. */
-  downDates: string[];
+  load: () => Promise<NoteEntry[]>;
+  /** Writes a new note (id null) or corrects one. */
+  save: (fields: ContractNoteFields, id: number | null) => Promise<void>;
+  remove: (id: number) => Promise<void>;
+  /** A contract's installments by number and down payment due dates: given,
+   *  the form also offers action, item and date. */
+  pins?: { seqs: number[]; downDates: string[] };
 }) {
-  const { db, t } = useApp();
-  const [notes, setNotes] = useState<ContractNote[] | undefined>();
+  const { t } = useApp();
+  const seqs = pins?.seqs ?? [];
+  const downDates = pins?.downDates ?? [];
+  const [notes, setNotes] = useState<NoteEntry[] | undefined>();
   // Bumped after a save, to give the next note an empty form.
   const [formKey, setFormKey] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -77,9 +79,13 @@ export default function ContractNotes({
   // The note opened from the list, read in full in a pop-up.
   const [openId, setOpenId] = useState<number | null>(null);
   // The note being corrected in the write form, or null for a new one.
-  const [edit, setEdit] = useState<ContractNote | null>(null);
+  const [edit, setEdit] = useState<NoteEntry | null>(null);
 
-  const load = useCallback(async () => setNotes(await contractNotes(db, contractId)), [db, contractId]);
+  // Held, not depended on: the caller hands a new function every render,
+  // and reading on each would never stop.
+  const reader = useRef(read);
+  reader.current = read;
+  const load = useCallback(async () => setNotes(await reader.current()), []);
 
   useEffect(() => {
     load();
@@ -113,8 +119,7 @@ export default function ContractNotes({
         for_what: edit?.for_what ?? null,
         note: text("note"),
       };
-      if (edit) await updateContractNote(db, edit.id, fields);
-      else await addContractNote(db, contractId, fields);
+      await save(fields, edit?.id ?? null);
       clearForm();
       await load();
       setView("history");
@@ -124,7 +129,7 @@ export default function ContractNotes({
   };
 
   // e.g. "เพิ่ม - การชำระ - 4/10/2026 - สำหรับ - ค่าธรรมเนียม"
-  const line = (n: ContractNote) =>
+  const line = (n: NoteEntry) =>
     n.action || n.subject || n.seq || n.on_date
       ? [
           n.action && t(ACTIONS[n.action]),
@@ -138,7 +143,7 @@ export default function ContractNotes({
       : null;
   const opened = notes.find((n) => n.id === openId);
   // A note picked while editing the list opens in the write form, filled in.
-  const startEdit = (n: ContractNote) => {
+  const startEdit = (n: NoteEntry) => {
     setEdit(n);
     setAction(n.action ?? "");
     setSubject(n.subject ?? "");
@@ -191,24 +196,26 @@ export default function ContractNotes({
             <input name="title" defaultValue={edit?.title ?? ""} />
           </label>
           {/* What was done, to what, and which one: each added on its own. */}
-          <div className="note-toggles">
-            {(["action", "subject", "date"] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                className="ghost"
-                aria-expanded={shown[f]}
-                onClick={() => {
-                  setShown({ ...shown, [f]: !shown[f] });
-                  if (f === "action") setAction("");
-                  if (f === "subject") setSubject("");
-                }}
-              >
-                {shown[f] ? "− " : "+ "}
-                {t(TOGGLE_LABEL[f === "date" && bySeq ? "seq" : f])}
-              </button>
-            ))}
-          </div>
+          {pins && (
+            <div className="note-toggles">
+              {(["action", "subject", "date"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className="ghost"
+                  aria-expanded={shown[f]}
+                  onClick={() => {
+                    setShown({ ...shown, [f]: !shown[f] });
+                    if (f === "action") setAction("");
+                    if (f === "subject") setSubject("");
+                  }}
+                >
+                  {shown[f] ? "− " : "+ "}
+                  {t(TOGGLE_LABEL[f === "date" && bySeq ? "seq" : f])}
+                </button>
+              ))}
+            </div>
+          )}
           {shown.action && (
             <label>
               {t("note_action")}
@@ -315,7 +322,7 @@ export default function ContractNotes({
                   question={t("confirm_delete_note")}
                   disabled={busy}
                   onConfirm={async () => {
-                    await deleteContractNote(db, n.id);
+                    await remove(n.id);
                     await load();
                   }}
                 >

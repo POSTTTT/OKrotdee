@@ -5,8 +5,8 @@ import BackButton from "../BackButton";
 import Modal from "../Modal";
 import PaymentForm from "./PaymentForm";
 import PaymentDrawer from "./PaymentDrawer";
-import ContractNotes from "./ContractNotes";
 import PaymentHistory from "./PaymentHistory";
+import NotesDrawer from "../NotesDrawer";
 import FeeForm from "./FeeForm";
 import LateFees from "./LateFees";
 import { phoneList } from "../phone";
@@ -16,6 +16,10 @@ import Menu from "../Menu";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
 import {
+  addContractNote,
+  contractNotes,
+  deleteContractNote,
+  updateContractNote,
   cancelContract,
   chainPosition,
   contractCoClients,
@@ -561,16 +565,21 @@ export default function ContractDetail() {
       )}
       {notesOpen && (
         <Modal className="drawer" onClose={() => setNotesOpen(false)}>
-          <ContractNotes
-            contractId={contract.id}
-            seqs={installments.map((i) => i.seq)}
-            downDates={
-              downSchedule.length > 0
-                ? downSchedule.map((p) => p.due_on)
-                : downFee
-                  ? [downFee.due_on]
-                  : []
+          <NotesDrawer
+            load={() => contractNotes(db, contract.id)}
+            save={(fields, id) =>
+              id ? updateContractNote(db, id, fields) : addContractNote(db, contract.id, fields)
             }
+            remove={(id) => deleteContractNote(db, id)}
+            pins={{
+              seqs: installments.map((i) => i.seq),
+              downDates:
+                downSchedule.length > 0
+                  ? downSchedule.map((p) => p.due_on)
+                  : downFee
+                    ? [downFee.due_on]
+                    : [],
+            }}
           />
         </Modal>
       )}

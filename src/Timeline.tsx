@@ -5,6 +5,7 @@ import ConfirmForm from "./ConfirmForm";
 import ConfirmButton from "./ConfirmButton";
 import DateInput from "./DateInput";
 import Modal from "./Modal";
+import Select from "./Select";
 import { useApp } from "./context";
 import { monthYear, parts } from "./dates";
 import { todayIso } from "./money";
@@ -16,7 +17,12 @@ export interface LogEntry {
   type: string;
   contract_id: number | null;
   note: string | null;
+  title?: string | null;
+  label?: string | null;
 }
+
+// A kind staff name themselves: kept as a note under their own word.
+const CUSTOM = "custom";
 
 /**
  * A history log: the day down the left, a rail of dots, and a card for what
@@ -30,14 +36,29 @@ export default function Timeline({
   onAdd,
   onSave,
   onDelete,
+  addTypes = ["note"],
 }: {
   /** The heading over the log, repeated on the larger view of it. */
   title: string;
   entries: LogEntry[];
   /** What to call the contract an entry belongs to — the client, or the car. */
   contractLabel: (contractId: number) => string | null;
-  onAdd: (eventDate: string, note: string) => Promise<void>;
-  onSave: (id: number, eventDate: string, note: string | null) => Promise<void>;
+  /** Left out where notes are written elsewhere, such as a notes drawer. */
+  onAdd?: (
+    eventDate: string,
+    note: string | null,
+    type: string,
+    label: string | null,
+  ) => Promise<void>;
+  /** The kinds of entry staff may add by hand; a plain note when left out. */
+  addTypes?: string[];
+  onSave: (
+    id: number,
+    eventDate: string,
+    note: string | null,
+    type: string,
+    label: string | null,
+  ) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
 }) {
   const { lang, t, newestFirst } = useApp();
@@ -45,9 +66,14 @@ export default function Timeline({
   // The entry open for correction, and what it is being changed to.
   const [editing, setEditing] = useState<number | null>(null);
   const [editDate, setEditDate] = useState("");
+  const [editType, setEditType] = useState("");
+  const [editLabel, setEditLabel] = useState("");
   const [editNote, setEditNote] = useState("");
   // The same log in a dialog nearly the size of the window, for a long history.
   const [expanded, setExpanded] = useState(false);
+  // Adding an entry by hand, in a pop-up opened from the heading.
+  const [adding, setAdding] = useState(false);
+  const [addType, setAddType] = useState(addTypes[0]);
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true);
@@ -64,11 +90,16 @@ export default function Timeline({
     // form itself; reading it after the await would throw.
     const element = event.currentTarget;
     const form = new FormData(element);
-    const note = ((form.get("note") as string) ?? "").trim();
-    if (!note) return;
+    const note = ((form.get("note") as string) ?? "").trim() || null;
+    const picked = (form.get("type") as string) || addType;
+    const label = picked === CUSTOM ? ((form.get("label") as string) ?? "").trim() || null : null;
+    const type = picked === CUSTOM ? "note" : picked;
+    // A note is its words; any other entry may go without.
+    if (!onAdd || (picked === "note" && !note) || (picked === CUSTOM && !label)) return;
     await run(async () => {
-      await onAdd((form.get("event_date") as string) || todayIso(), note);
+      await onAdd((form.get("event_date") as string) || todayIso(), note, type, label);
       element.reset();
+      setAdding(false);
     });
   };
 
@@ -96,6 +127,25 @@ export default function Timeline({
                 {editing === e.id ? (
                   <>
                     <div className="meta">
+                      {/* The kind of entry can be put right too; one not
+                          offered for adding still keeps its own place. */}
+                      <Select
+                        aria-label={t("note_kind")}
+                        value={editType}
+                        onChange={setEditType}
+                        options={[...new Set([e.type, ...addTypes, CUSTOM])].map((v) => ({
+                          value: v,
+                          label: t(v === CUSTOM ? "type_custom" : v),
+                        }))}
+                      />
+                      {editType === CUSTOM && (
+                        <input
+                          className="log-label"
+                          aria-label={t("type_custom")}
+                          value={editLabel}
+                          onChange={(event) => setEditLabel(event.target.value)}
+                        />
+                      )}
                       <DateInput
                         name="event_date_edit"
                         defaultValue={e.event_date}
@@ -106,10 +156,16 @@ export default function Timeline({
                         <ConfirmButton
                           question={t("confirm_save")}
                           className=""
-                          disabled={busy || !editDate}
+                          disabled={busy || !editDate || (editType === CUSTOM && !editLabel.trim())}
                           onConfirm={() =>
                             run(async () => {
-                              await onSave(e.id, editDate, editNote.trim() || null);
+                              await onSave(
+                                e.id,
+                                editDate,
+                                editNote.trim() || null,
+                                editType === CUSTOM ? "note" : editType,
+                                editType === CUSTOM ? editLabel.trim() : null,
+                              );
                               setEditing(null);
                             })
                           }
@@ -130,7 +186,7 @@ export default function Timeline({
                 ) : (
                   <>
                     <div className="meta">
-                      <span className={`tag ${e.type}`}>{t(e.type)}</span>
+                      <span className={`tag ${e.type}`}>{e.label ?? t(e.type)}</span>
                       {e.contract_id && (
                         <Link to={`/contracts/${e.contract_id}`}>
                           {contractLabel(e.contract_id) ?? `#${e.contract_id}`}
@@ -143,6 +199,8 @@ export default function Timeline({
                           onClick={() => {
                             setEditing(e.id);
                             setEditDate(e.event_date);
+                            setEditType(e.label ? CUSTOM : e.type);
+                            setEditLabel(e.label ?? "");
                             setEditNote(e.note ?? "");
                           }}
                         >
@@ -157,6 +215,7 @@ export default function Timeline({
                         </ConfirmButton>
                       </span>
                     </div>
+                    {e.title && <p className="what"><strong>{e.title}</strong></p>}
                     {e.note && <p className="what">{e.note}</p>}
                   </>
                 )}
@@ -167,13 +226,6 @@ export default function Timeline({
         {entries.length > 0 && <p className="log-end">{bottom}</p>}
         {entries.length === 0 && <p className="empty">{t("none_yet")}</p>}
       </div>
-      <ConfirmForm className="toolbar log-add" onSubmit={add}>
-        <DateInput name="event_date" defaultValue={todayIso()} required />
-        <input name="note" placeholder={t("add_note")} required />
-        <button type="submit" disabled={busy}>
-          {t("add_note")}
-        </button>
-      </ConfirmForm>
     </>
   );
 
@@ -200,7 +252,50 @@ export default function Timeline({
             />
           </svg>
         </button>
+        {onAdd && (
+          <button type="button" className="add" onClick={() => setAdding(true)}>
+            + {t("new")}
+          </button>
+        )}
       </h2>
+      {adding && (
+        <Modal onClose={() => setAdding(false)}>
+          <h2>{title}</h2>
+          <ConfirmForm className="stack" onSubmit={add}>
+            <label>
+              {t("note_kind")}
+              <Select
+                name="type"
+                value={addType}
+                onChange={setAddType}
+                options={[...addTypes, CUSTOM].map((v) => ({
+                  value: v,
+                  label: t(v === CUSTOM ? "type_custom" : v),
+                }))}
+              />
+            </label>
+            {addType === CUSTOM && (
+              <label>
+                {t("type_custom_name")}
+                <input name="label" required />
+              </label>
+            )}
+            <label>
+              {t("day")}
+              <DateInput name="event_date" defaultValue={todayIso()} required />
+            </label>
+            <label>
+              {t("note")}
+              <textarea name="note" rows={3} required={addType === "note"} />
+            </label>
+            <div className="form-end">
+              <button type="submit" disabled={busy}>
+                {t("save")}
+              </button>
+            </div>
+          </ConfirmForm>
+        </Modal>
+      )}
       {expanded ? (
         <Modal onClose={() => setExpanded(false)}>
           <div className="pagehead">

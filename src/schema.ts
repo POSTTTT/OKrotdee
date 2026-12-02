@@ -125,7 +125,9 @@ CREATE TABLE IF NOT EXISTS car_events (
                               'repossessed','refinanced','sold','status_changed',
                               'note')),
   contract_id INTEGER REFERENCES contracts(id),
-  note        TEXT
+  note        TEXT,
+  title       TEXT,
+  label       TEXT
 );
 
 CREATE TABLE IF NOT EXISTS client_events (
@@ -136,7 +138,9 @@ CREATE TABLE IF NOT EXISTS client_events (
               CHECK (type IN ('contract_started','contract_completed',
                               'repossessed','refinanced','note')),
   contract_id INTEGER REFERENCES contracts(id),
-  note        TEXT
+  note        TEXT,
+  title       TEXT,
+  label       TEXT
 );
 
 -- Money taken outside the installment schedule: the down payment, and the
@@ -290,6 +294,12 @@ export const MIGRATIONS = [
   // Notes from before: a note's number is which installment, not how many times.
   "ALTER TABLE contract_notes RENAME COLUMN times TO seq",
   "ALTER TABLE contract_notes ADD COLUMN title TEXT",
+  // A note written on a client can carry a title, as a contract's does.
+  "ALTER TABLE client_events ADD COLUMN title TEXT",
+  "ALTER TABLE car_events ADD COLUMN title TEXT",
+  // A history entry staff named themselves reads under that name, not "note".
+  "ALTER TABLE client_events ADD COLUMN label TEXT",
+  "ALTER TABLE car_events ADD COLUMN label TEXT",
 ];
 
 /**

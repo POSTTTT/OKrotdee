@@ -469,6 +469,8 @@ export interface ClientEvent {
   type: string;
   contract_id: number | null;
   note: string | null;
+  title: string | null;
+  label: string | null;
 }
 
 export async function clientEvents(db: Db, clientId: number): Promise<ClientEvent[]> {
@@ -488,11 +490,13 @@ export async function addClientEvent(
   type: string,
   contractId: number | null = null,
   note: string | null = null,
+  /** A name staff gave the entry, shown in place of its kind. */
+  label: string | null = null,
 ): Promise<void> {
   await db.execute(
-    "INSERT INTO client_events (client_id, event_date, type, contract_id, note)" +
-      " VALUES (?, ?, ?, ?, ?)",
-    [clientId, eventDate, type, contractId, note],
+    "INSERT INTO client_events (client_id, event_date, type, contract_id, note, label)" +
+      " VALUES (?, ?, ?, ?, ?, ?)",
+    [clientId, eventDate, type, contractId, note, label],
   );
 }
 
@@ -502,14 +506,73 @@ export async function setClientEvent(
   id: number,
   eventDate: string,
   note: string | null,
+  // Left out, the kind of entry stays as it was.
+  type?: string,
+  label: string | null = null,
 ): Promise<void> {
-  await db.execute("UPDATE client_events SET event_date = ?, note = ? WHERE id = ?", [
-    eventDate,
-    note,
-    id,
-  ]);
+  await db.execute(
+    "UPDATE client_events SET event_date = ?, note = ?, type = COALESCE(?, type), label = ? WHERE id = ?",
+    [eventDate, note, type ?? null, label, id],
+  );
   await syncRefinancedDate(db, "client_events", "car_events", id, eventDate);
 }
+
+// A client's and a car's history both hold the notes staff write on them;
+// these read and write those notes in the notes drawer's shape.
+type NoteLog = { table: "client_events"; owner: "client_id" } | { table: "car_events"; owner: "car_id" };
+
+async function logNotes(db: Db, log: NoteLog, ownerId: number) {
+  const rows = await db.select<{ id: number; event_date: string; title: string | null; note: string | null }>(
+    `SELECT id, event_date, title, note FROM ${log.table} WHERE ${log.owner} = ? AND type = 'note'` +
+      // An entry staff gave a kind of their own is history, not a note.
+      " AND label IS NULL" +
+      " ORDER BY event_date DESC, id DESC",
+    [ownerId],
+  );
+  return rows.map((e) => ({
+    id: e.id,
+    noted_on: e.event_date,
+    title: e.title,
+    note: e.note,
+    action: null,
+    subject: null,
+    seq: null,
+    on_date: null,
+    for_what: null,
+  }));
+}
+
+type LogNoteFields = { noted_on: string; title: string | null; note: string | null };
+
+async function saveLogNote(db: Db, log: NoteLog, ownerId: number, f: LogNoteFields, id: number | null) {
+  if (id) {
+    await db.execute(`UPDATE ${log.table} SET event_date = ?, title = ?, note = ? WHERE id = ?`, [
+      f.noted_on,
+      f.title,
+      f.note,
+      id,
+    ]);
+    return;
+  }
+  await db.execute(
+    `INSERT INTO ${log.table} (${log.owner}, event_date, type, note, title) VALUES (?, ?, 'note', ?, ?)`,
+    [ownerId, f.noted_on, f.note, f.title],
+  );
+}
+
+const CLIENT_LOG = { table: "client_events", owner: "client_id" } as const;
+const CAR_LOG = { table: "car_events", owner: "car_id" } as const;
+
+/** The notes staff wrote on a client, newest first. */
+export const clientNotes = (db: Db, clientId: number) => logNotes(db, CLIENT_LOG, clientId);
+/** Writes a note on a client (id null) or corrects one. */
+export const saveClientNote = (db: Db, clientId: number, f: LogNoteFields, id: number | null) =>
+  saveLogNote(db, CLIENT_LOG, clientId, f, id);
+/** The notes staff wrote on a car, newest first. */
+export const carNotes = (db: Db, carId: number) => logNotes(db, CAR_LOG, carId);
+/** Writes a note on a car (id null) or corrects one. */
+export const saveCarNote = (db: Db, carId: number, f: LogNoteFields, id: number | null) =>
+  saveLogNote(db, CAR_LOG, carId, f, id);
 
 export async function deleteClientEvent(db: Db, id: number): Promise<void> {
   await db.execute("DELETE FROM client_events WHERE id = ?", [id]);
@@ -547,6 +610,8 @@ export interface CarEvent {
   type: string;
   contract_id: number | null;
   note: string | null;
+  title: string | null;
+  label: string | null;
 }
 
 /**
@@ -599,11 +664,13 @@ export async function addCarEvent(
   type: string,
   contractId: number | null = null,
   note: string | null = null,
+  /** A name staff gave the entry, shown in place of its kind. */
+  label: string | null = null,
 ): Promise<void> {
   await db.execute(
-    "INSERT INTO car_events (car_id, event_date, type, contract_id, note)" +
-      " VALUES (?, ?, ?, ?, ?)",
-    [carId, eventDate, type, contractId, note],
+    "INSERT INTO car_events (car_id, event_date, type, contract_id, note, label)" +
+      " VALUES (?, ?, ?, ?, ?, ?)",
+    [carId, eventDate, type, contractId, note, label],
   );
 }
 
@@ -649,12 +716,14 @@ export async function setCarEvent(
   id: number,
   eventDate: string,
   note: string | null,
+  // Left out, the kind of entry stays as it was.
+  type?: string,
+  label: string | null = null,
 ): Promise<void> {
-  await db.execute("UPDATE car_events SET event_date = ?, note = ? WHERE id = ?", [
-    eventDate,
-    note,
-    id,
-  ]);
+  await db.execute(
+    "UPDATE car_events SET event_date = ?, note = ?, type = COALESCE(?, type), label = ? WHERE id = ?",
+    [eventDate, note, type ?? null, label, id],
+  );
   await syncRefinancedDate(db, "car_events", "client_events", id, eventDate);
 }
 

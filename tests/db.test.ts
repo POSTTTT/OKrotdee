@@ -52,6 +52,8 @@ import {
   contractNotes,
   deleteContractNote,
   updateContractNote,
+  clientNotes,
+  saveClientNote,
   syncContractStatus,
   updatePayment,
   refinanceContract,
@@ -1525,5 +1527,19 @@ describe("contract notes", () => {
     expect(await contractNotes(db, contractId)).toHaveLength(1);
     await deleteContract(db, contractId);
     expect(await contractNotes(db, contractId)).toEqual([]);
+  });
+});
+
+describe("client notes", () => {
+  it("writes, titles and corrects notes on a client, newest first", async () => {
+    const db = memoryDb();
+    const clientId = await createClient(db, CLIENT);
+    await saveClientNote(db, clientId, { noted_on: "2026-10-01", title: "Call", note: "no answer" }, null);
+    await saveClientNote(db, clientId, { noted_on: "2026-10-05", title: null, note: "paid cash" }, null);
+
+    const [newest, older] = await clientNotes(db, clientId);
+    expect([newest.note, older.title]).toEqual(["paid cash", "Call"]);
+    await saveClientNote(db, clientId, { noted_on: "2026-10-01", title: "Call", note: "answered" }, older.id);
+    expect((await clientNotes(db, clientId))[1].note).toBe("answered");
   });
 });

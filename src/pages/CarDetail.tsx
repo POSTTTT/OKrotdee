@@ -6,12 +6,16 @@ import BackButton from "../BackButton";
 import RowLink from "../RowLink";
 import { useChains } from "../chains";
 import Timeline from "../Timeline";
+import Modal from "../Modal";
+import NotesDrawer from "../NotesDrawer";
 import ConfirmButton from "../ConfirmButton";
 import CarForm from "./CarForm";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
 import {
   addCarEvent,
+  carNotes,
+  saveCarNote,
   carContracts,
   carEvents,
   deleteCar,
@@ -35,6 +39,7 @@ export default function CarDetail() {
   const { rows, toggle } = useChains(contracts);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
 
   const load = useCallback(async () => {
     setCar((await getCar(db, carId)) ?? null);
@@ -161,12 +166,15 @@ export default function CarDetail() {
         title={t("timeline")}
         entries={events}
         contractLabel={signer}
-        onAdd={async (date, note) => {
-          await addCarEvent(db, carId, date, "note", null, note);
+        // What happens to a car outside a contract can be logged by hand;
+        // contract events are written by the contract itself.
+        addTypes={["note", "acquired", "sold", "repossessed"]}
+        onAdd={async (date, note, type, label) => {
+          await addCarEvent(db, carId, date, type, null, note, label);
           await load();
         }}
-        onSave={async (id, date, note) => {
-          await setCarEvent(db, id, date, note);
+        onSave={async (id, date, note, type, label) => {
+          await setCarEvent(db, id, date, note, type, label);
           await load();
         }}
         onDelete={async (id) => {
@@ -174,6 +182,29 @@ export default function CarDetail() {
           await load();
         }}
       />
+
+      {/* Notes are written in the drawer, as on a contract; they still show
+          in the history above. */}
+      <div className="fab">
+        <button className="ghost" onClick={() => setNotesOpen(true)}>
+          {t("notes")}
+        </button>
+      </div>
+      {notesOpen && (
+        <Modal
+          className="drawer"
+          onClose={() => {
+            setNotesOpen(false);
+            load();
+          }}
+        >
+          <NotesDrawer
+            load={() => carNotes(db, carId)}
+            save={(f, id) => saveCarNote(db, carId, f, id)}
+            remove={(id) => deleteCarEvent(db, id)}
+          />
+        </Modal>
+      )}
     </>
   );
 }

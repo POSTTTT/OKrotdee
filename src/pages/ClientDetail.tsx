@@ -6,12 +6,16 @@ import BackButton from "../BackButton";
 import RowLink from "../RowLink";
 import { useChains } from "../chains";
 import Timeline from "../Timeline";
+import Modal from "../Modal";
+import NotesDrawer from "../NotesDrawer";
 import ConfirmButton from "../ConfirmButton";
 import ClientForm from "./ClientForm";
 import { useApp } from "../context";
 import { phoneList } from "../phone";
 import {
   addClientEvent,
+  clientNotes,
+  saveClientNote,
   clientContracts,
   clientEvents,
   deleteClient,
@@ -35,6 +39,7 @@ export default function ClientDetail() {
   const [events, setEvents] = useState<ClientEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
 
   const load = useCallback(async () => {
     setClient((await getClient(db, clientId)) ?? null);
@@ -167,12 +172,15 @@ export default function ClientDetail() {
         title={t("history")}
         entries={events}
         contractLabel={subject}
-        onAdd={async (date, note) => {
-          await addClientEvent(db, clientId, date, "note", null, note);
+        // The same kinds of entry a contract writes, for what happened
+        // outside the app or before it was used.
+        addTypes={["note", "contract_started", "contract_completed", "repossessed", "refinanced"]}
+        onAdd={async (date, note, type, label) => {
+          await addClientEvent(db, clientId, date, type, null, note, label);
           await load();
         }}
-        onSave={async (id, date, note) => {
-          await setClientEvent(db, id, date, note);
+        onSave={async (id, date, note, type, label) => {
+          await setClientEvent(db, id, date, note, type, label);
           await load();
         }}
         onDelete={async (id) => {
@@ -180,6 +188,29 @@ export default function ClientDetail() {
           await load();
         }}
       />
+
+      {/* Notes are written in the drawer, as on a contract; they still show
+          in the history above. */}
+      <div className="fab">
+        <button className="ghost" onClick={() => setNotesOpen(true)}>
+          {t("notes")}
+        </button>
+      </div>
+      {notesOpen && (
+        <Modal
+          className="drawer"
+          onClose={() => {
+            setNotesOpen(false);
+            load();
+          }}
+        >
+          <NotesDrawer
+            load={() => clientNotes(db, clientId)}
+            save={(f, id) => saveClientNote(db, clientId, f, id)}
+            remove={(id) => deleteClientEvent(db, id)}
+          />
+        </Modal>
+      )}
     </>
   );
 }
