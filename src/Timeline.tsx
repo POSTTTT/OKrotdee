@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
+import ConfirmForm from "./ConfirmForm";
 import ConfirmButton from "./ConfirmButton";
 import DateInput from "./DateInput";
 import Modal from "./Modal";
@@ -102,10 +103,11 @@ export default function Timeline({
                         onChange={setEditDate}
                       />
                       <span className="row-end">
-                        <button
-                          type="button"
+                        <ConfirmButton
+                          question={t("confirm_save")}
+                          className=""
                           disabled={busy || !editDate}
-                          onClick={() =>
+                          onConfirm={() =>
                             run(async () => {
                               await onSave(e.id, editDate, editNote.trim() || null);
                               setEditing(null);
@@ -113,7 +115,7 @@ export default function Timeline({
                           }
                         >
                           {t("save")}
-                        </button>
+                        </ConfirmButton>
                         <button type="button" className="ghost" onClick={() => setEditing(null)}>
                           {t("cancel")}
                         </button>
@@ -165,13 +167,13 @@ export default function Timeline({
         {entries.length > 0 && <p className="log-end">{bottom}</p>}
         {entries.length === 0 && <p className="empty">{t("none_yet")}</p>}
       </div>
-      <form className="toolbar" onSubmit={add}>
+      <ConfirmForm className="toolbar" onSubmit={add}>
         <DateInput name="event_date" defaultValue={todayIso()} required />
         <input name="note" placeholder={t("add_note")} required />
         <button type="submit" disabled={busy}>
           {t("add_note")}
         </button>
-      </form>
+      </ConfirmForm>
     </>
   );
 

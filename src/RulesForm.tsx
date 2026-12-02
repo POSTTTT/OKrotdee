@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 
+import ConfirmForm from "./ConfirmForm";
 import { errorMessage } from "./errors";
 import { useApp } from "./context";
 import DateInput from "./DateInput";
@@ -50,7 +51,7 @@ export default function RulesForm({
   };
 
   return (
-    <form className="stack" onSubmit={onSubmit}>
+    <ConfirmForm className="stack" onSubmit={onSubmit}>
       {intro && <p className="intro">{intro}</p>}
       {error ? <p className="flash">{error}</p> : notice && <p className="flash">{notice}</p>}
       <label>
@@ -116,6 +117,6 @@ export default function RulesForm({
           {t("save")}
         </button>
       </div>
-    </form>
+    </ConfirmForm>
   );
 }

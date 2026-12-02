@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import ConfirmForm from "../ConfirmForm";
 import { errorMessage } from "../errors";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -260,7 +261,7 @@ export default function FeeForm({
   );
 
   const feeForm = (
-    <form className="stack" key={fee?.id ?? "new"} onSubmit={onSubmit}>
+    <ConfirmForm className="stack" key={fee?.id ?? "new"} onSubmit={onSubmit}>
       {/* An insurance fee's due date sits over its own column, beside the fine's. */}
       {type === "down" && !fee && (
         <label>
@@ -351,7 +352,7 @@ export default function FeeForm({
           {t("cancel")}
         </button>
       </div>
-    </form>
+    </ConfirmForm>
   );
 
   return (
@@ -411,7 +412,7 @@ export default function FeeForm({
             <Info>{t("promised_hint")}</Info>
           </div>
           {!split && (
-            <form className="toolbar" key={fee.due_on} ref={dueForm} onSubmit={saveDue}>
+            <ConfirmForm className="toolbar" key={fee.due_on} ref={dueForm} onSubmit={saveDue}>
               <DateInput name="due_on" defaultValue={fee.due_on} required />
               {promised.length > 0 ? (
                 <ConfirmButton
@@ -427,7 +428,7 @@ export default function FeeForm({
                   {t("save")}
                 </button>
               )}
-            </form>
+            </ConfirmForm>
           )}
           {split && (
             <>
@@ -477,7 +478,7 @@ export default function FeeForm({
               )}
               {/* Keyed on what is left, so after each part the amount offered
                   is the new remainder. */}
-              <form className="toolbar" key={`promise-${unpromised}`} onSubmit={addPromised}>
+              <ConfirmForm className="toolbar" key={`promise-${unpromised}`} onSubmit={addPromised}>
                 <DateInput name="promise_due_on" defaultValue={todayIso()} required />
                 <input
                   name="promise_amount"
@@ -488,7 +489,7 @@ export default function FeeForm({
                 <button type="submit" disabled={busy}>
                   {t("add_promise")}
                 </button>
-              </form>
+              </ConfirmForm>
             </>
           )}
         </Modal>

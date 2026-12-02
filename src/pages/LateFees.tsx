@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 
 import BackButton from "../BackButton";
 import ConfirmButton from "../ConfirmButton";
+import ConfirmForm from "../ConfirmForm";
 import { useApp } from "../context";
 import DateInput from "../DateInput";
 import { formatDate } from "../dates";
@@ -247,7 +248,7 @@ export default function LateFees({
             {t("edit")} —{" "}
             {t(kind === "down" ? "late_fee_down" : "late_fee_installments")}
           </h2>
-          <form className="stack" key={editing?.id ?? "new"} onSubmit={onSubmit}>
+          <ConfirmForm className="stack" key={editing?.id ?? "new"} onSubmit={onSubmit}>
             <label>
               {t("payment_date")}
               <DateInput name="paid_on" defaultValue={editing?.paid_on ?? today} required />
@@ -277,7 +278,7 @@ export default function LateFees({
                 </button>
               )}
             </div>
-          </form>
+          </ConfirmForm>
         </section>
       )}
     </>

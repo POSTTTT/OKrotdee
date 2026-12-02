@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import ConfirmForm from "../ConfirmForm";
 import { errorMessage } from "../errors";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -197,7 +198,7 @@ export default function PaymentForm({
           <h2>
             {t("edit")} — {t("seq")} {installment.seq}
           </h2>
-          <form className="stack" key={editing?.id ?? "new"} onSubmit={onSubmit}>
+          <ConfirmForm className="stack" key={editing?.id ?? "new"} onSubmit={onSubmit}>
             <label>
               {t("payment_date")}
               <DateInput name="paid_on" defaultValue={paidOn} onChange={setPaidOn} required />
@@ -222,7 +223,7 @@ export default function PaymentForm({
                 {t("cancel")}
               </button>
             </div>
-          </form>
+          </ConfirmForm>
         </section>
       )}
 
@@ -233,7 +234,7 @@ export default function PaymentForm({
           <h2>
             {t("edit_installment")} — {t("seq")} {installment.seq}
           </h2>
-          <form
+          <ConfirmForm
             className="stack"
             onSubmit={async (event) => {
               event.preventDefault();
@@ -269,7 +270,7 @@ export default function PaymentForm({
                 {t("save")}
               </button>
             </div>
-          </form>
+          </ConfirmForm>
         </section>
       )}
     </>

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import ConfirmForm from "../ConfirmForm";
 import { errorMessage } from "../errors";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -120,7 +121,7 @@ export default function CarForm({
         <h1>{onClose && !carId ? t("add_car") : onClose ? t("edit") : t("cars")}</h1>
       </div>
       {error && <p className="flash">{error}</p>}
-      <form className="stack" key={car?.id ?? "new"} onSubmit={onSubmit}>
+      <ConfirmForm className="stack" key={car?.id ?? "new"} onSubmit={onSubmit}>
         <label>
           {t("brand")}
           <input name="brand" defaultValue={car?.brand ?? ""} required />
@@ -199,7 +200,7 @@ export default function CarForm({
             {t("save")}
           </button>
         </div>
-      </form>
+      </ConfirmForm>
     </>
   );
   return onClose ? <Modal onClose={onClose}>{body}</Modal> : body;

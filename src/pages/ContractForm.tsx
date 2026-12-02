@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import ConfirmForm from "../ConfirmForm";
 import { errorMessage } from "../errors";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -175,7 +176,13 @@ export default function ContractForm() {
           </dl>
         </>
       )}
-      <form className="stack" id="contract-form" onSubmit={onSubmit}>
+      <ConfirmForm
+        className="stack"
+        id="contract-form"
+        onSubmit={onSubmit}
+        // A preview only draws the schedule; it saves nothing.
+        skip={(event) => ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === "preview"}
+      >
         {/* Who and what the contract ties together, kept apart from the money
             terms below: the client on the left, the car on the right, and
             anyone signing alongside them in a card of the same size beneath. */}
@@ -281,7 +288,7 @@ export default function ContractForm() {
             </div>
           </section>
         )}
-      </form>
+      </ConfirmForm>
       {/* Outside the contract's form: the rules have a form of their own. */}
       {rules && editRules && (
         <Modal onClose={() => setEditRules(false)}>
