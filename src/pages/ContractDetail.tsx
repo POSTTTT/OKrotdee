@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { createPortal } from "react-dom";
 
 import BackButton from "../BackButton";
 import Modal from "../Modal";
 import PaymentForm from "./PaymentForm";
-import RowLink from "../RowLink";
+import PaymentDrawer from "./PaymentDrawer";
+import PaymentHistory from "./PaymentHistory";
+import NotesDrawer from "../NotesDrawer";
+import FeeForm from "./FeeForm";
+import LateFees from "./LateFees";
 import { phoneList } from "../phone";
 import RulesForm from "../RulesForm";
 import ConfirmButton from "../ConfirmButton";
@@ -12,6 +17,10 @@ import Menu from "../Menu";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
 import {
+  addContractNote,
+  contractNotes,
+  deleteContractNote,
+  updateContractNote,
   cancelContract,
   chainPosition,
   contractCoClients,
@@ -21,6 +30,7 @@ import {
   contractRules,
   downFeeFine,
   feePayments,
+  feeSchedule,
   getContract,
   installmentsFor,
   lateFeePayments,
@@ -33,11 +43,13 @@ import {
   setContractRules,
   type Client,
   type Fee,
+  type FeeSchedulePart,
   type ContractRow,
   type InstallmentRow,
 } from "../db";
 import {
   contractFlag,
+  coverParts,
   formatBaht,
   installmentState,
   lateCount,
@@ -53,6 +65,23 @@ export default function ContractDetail() {
   // The installment whose payments are open in the dialog, if any. Recording
   // money should not cost the staff their place in a 72-row schedule.
   const [paying, setPaying] = useState<number | null>(null);
+  const [drawer, setDrawer] = useState(false);
+  const [history, setHistory] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [noteCount, setNoteCount] = useState(0);
+  // The down payment and the two late fees open over the contract, like a
+  // payment does, rather than as pages of their own.
+  const [panel, setPanel] = useState<"down" | "installment" | "late-down" | null>(null);
+  // An insurance fee opens the same way: a new one, or the one at this id.
+  const [insurance, setInsurance] = useState<number | "new" | null>(null);
+  const openInsurance = (which: number | "new") => (event: { preventDefault(): void }) => {
+    event.preventDefault();
+    setInsurance(which);
+  };
+  const open = (which: NonNullable<typeof panel>) => (event: { preventDefault(): void }) => {
+    event.preventDefault();
+    setPanel(which);
+  };
   const { db, t } = useApp();
   const navigate = useNavigate();
   const contractId = Number(useParams().id);
@@ -65,6 +94,8 @@ export default function ContractDetail() {
   const [downFinePaid, setDownFinePaid] = useState(0);
   const [downFine, setDownFine] = useState(0);
   const [downPaid, setDownPaid] = useState(0);
+  // The parts the client promised for the down payment, if it was split.
+  const [downSchedule, setDownSchedule] = useState<FeeSchedulePart[]>([]);
   // Everyone signing alongside the main client, and the pool to add from.
   const [coClients, setCoClients] = useState<Client[]>([]);
   const [showCo, setShowCo] = useState(false);
@@ -77,15 +108,29 @@ export default function ContractDetail() {
   // Which contract of the run this one is, counting from the deal as signed.
   const [place, setPlace] = useState(1);
 
+  // What each row of the schedule held when last read, so the rows a payment
+  // just changed can be shown to the staff for a moment.
+  const seen = useRef<{ contractId: number; rows: Map<number, string> } | null>(null);
+  const [changed, setChanged] = useState<Set<number>>(new Set());
+
   const load = useCallback(async () => {
     setContract((await getContract(db, contractId)) ?? null);
-    setInstallments(await installmentsFor(db, contractId));
+    const rows = await installmentsFor(db, contractId);
+    const sig = (i: (typeof rows)[number]) => `${i.paid_total}|${i.late_fee}|${i.carried_out}`;
+    const before = seen.current?.contractId === contractId ? seen.current.rows : null;
+    if (before) {
+      setChanged(new Set(rows.filter((i) => before.has(i.id) && before.get(i.id) !== sig(i)).map((i) => i.id)));
+    }
+    seen.current = { contractId, rows: new Map(rows.map((i) => [i.id, sig(i)])) };
+    setInstallments(rows);
     const feeRows = await contractFees(db, contractId);
     setFees(feeRows);
     const down = feeRows.find((f) => f.type === "down");
     setDownPaid(
       down ? (await feePayments(db, down.id)).reduce((sum, p) => sum + p.amount, 0) : 0,
     );
+    setDownSchedule(down ? await feeSchedule(db, down.id) : []);
+    setNoteCount((await contractNotes(db, contractId)).length);
     const total = (rows: { amount: number }[]) => rows.reduce((sum, r) => sum + r.amount, 0);
     setLateFeePaid(total(await lateFeePayments(db, contractId, "installment")));
     setDownFinePaid(total(await lateFeePayments(db, contractId, "down")));
@@ -239,7 +284,7 @@ export default function ContractDetail() {
         <div className={downOwing <= 0 ? "settled" : "owing"}>
           <dt>{t("down_payment")}</dt>
           <dd>
-            <Link to={`/contracts/${contract.id}/fees/down`}>{formatBaht(downCharged)}</Link>
+            <Link to={`/contracts/${contract.id}/fees/down`} onClick={open("down")}>{formatBaht(downCharged)}</Link>
           </dd>
           <dd className="sub">
             {downOwing > 0 ? `${t("balance")} ${formatBaht(downOwing)}` : t("PAID")}
@@ -259,7 +304,7 @@ export default function ContractDetail() {
         <div>
           <dt>{t("late_fee_installments")}</dt>
           <dd>
-            <Link to={`/contracts/${contract.id}/late-fees/installment`}>
+            <Link to={`/contracts/${contract.id}/late-fees/installment`} onClick={open("installment")}>
               {formatBaht(lateFeeTotal - lateFeePaid)}
             </Link>{" "}
             {lateFeePaid > 0 && (
@@ -270,7 +315,7 @@ export default function ContractDetail() {
           </dd>
           <dt className="split">{t("late_fee_down")}</dt>
           <dd>
-            <Link to={`/contracts/${contract.id}/late-fees/down`}>
+            <Link to={`/contracts/${contract.id}/late-fees/down`} onClick={open("late-down")}>
               {formatBaht(downFine - downFinePaid)}
             </Link>
           </dd>
@@ -293,12 +338,6 @@ export default function ContractDetail() {
             <b>{t("rule_installments").replace("{n}", String(rules.repossessAfter))}</b>
           </dd>
         </div>
-        {contract.note && (
-          <div>
-            <dt>{t("note")}</dt>
-            <dd className="text">{contract.note}</dd>
-          </div>
-        )}
       </dl>
 
       <h2 className="with-action">
@@ -306,6 +345,7 @@ export default function ContractDetail() {
         <Link
           className="button add"
           to={`/contracts/${contract.id}/fees/insurance`}
+          onClick={openInsurance("new")}
           aria-label={t("insurance_fee")}
         >
           +
@@ -319,14 +359,25 @@ export default function ContractDetail() {
                 <th>{t("due_date")}</th>
                 <th className="num">{t("insurance_fee")}</th>
                 <th className="num">{t("officer_fee")}</th>
-                <th>{t("note")}</th>
                 <th />
               </tr>
             </thead>
             <tbody>
               {insuranceFees.map((f) => (
-                <RowLink key={f.id} to={`/contracts/${contract.id}/fees/${f.type}?fee=${f.id}`}>
-                  <td>{formatDate(f.due_on)}</td>
+                <tr key={f.id} className="clickable" onClick={openInsurance(f.id)}>
+                  {/* An officer fee set to fall due on its own day shows
+                      both dates, each named for the fee it belongs to. */}
+                  <td>
+                    {f.officer_due_on && f.officer_amount != null ? (
+                      <span>
+                        <small>{t("insurance_fee")}</small> {formatDate(f.due_on)}
+                        <br />
+                        <small>{t("officer_fee")}</small> {formatDate(f.officer_due_on)}
+                      </span>
+                    ) : (
+                      formatDate(f.due_on)
+                    )}
+                  </td>
                   {/* The date the money came in sits under the sum it paid,
                       the way the officer fee already reads. */}
                   <td className="num">
@@ -351,9 +402,12 @@ export default function ContractDetail() {
                       </>
                     )}
                   </td>
-                  <td>{f.note ?? ""}</td>
                   <td className="row-actions">
-                    <Link className="button" to={`/contracts/${contract.id}/fees/${f.type}?fee=${f.id}`}>
+                    <Link
+                      className="button"
+                      to={`/contracts/${contract.id}/fees/${f.type}?fee=${f.id}`}
+                      onClick={openInsurance(f.id)}
+                    >
                       {t("edit")}
                     </Link>
                     <ConfirmButton
@@ -367,7 +421,7 @@ export default function ContractDetail() {
                       {t("delete")}
                     </ConfirmButton>
                   </td>
-                </RowLink>
+                </tr>
               ))}
             </tbody>
           </table>
@@ -400,7 +454,13 @@ export default function ContractDetail() {
               today,
             );
             return (
-              <tr key={i.id} className="clickable" onClick={() => setPaying(i.id)}>
+              <tr
+                key={i.id}
+                className={`clickable${changed.has(i.id) ? " just-changed" : ""}`}
+                onClick={() => setPaying(i.id)}
+                // Once seen, gone: the same row changing again shows again.
+                onAnimationEnd={() => changed.size && setChanged(new Set())}
+              >
                 <td>{i.seq}</td>
                 <td>{formatDate(i.due_date)}</td>
                 <td className="num">{formatBaht(i.amount_due)}</td>
@@ -466,6 +526,136 @@ export default function ContractDetail() {
               </li>
             ))}
           </ul>
+        </Modal>
+      )}
+
+      {/* The same bar as the contract form's, on the page itself for the same
+          reason: nothing fixed inside a page that slides in. */}
+      {createPortal(
+        <div className="toolbar action-bar">
+          <button className="ghost" onClick={() => setNotesOpen(true)}>
+            {t("notes")}
+            {noteCount > 0 && <span className="note-count">{noteCount}</span>}
+          </button>
+          <button className="ghost" onClick={() => setHistory(true)}>
+            {t("payment_history")}
+          </button>
+          <button onClick={() => setDrawer(true)}>{t("record_payment")}</button>
+        </div>,
+        document.body,
+      )}
+      {insurance !== null && (
+        <Modal
+          onClose={() => {
+            setInsurance(null);
+            load();
+          }}
+        >
+          <FeeForm
+            contractId={contract.id}
+            type="insurance"
+            feeId={insurance === "new" ? null : insurance}
+            onDone={() => {
+              setInsurance(null);
+              load();
+            }}
+          />
+        </Modal>
+      )}
+      {panel && (
+        <Modal
+          onClose={() => {
+            setPanel(null);
+            load();
+          }}
+        >
+          {panel === "down" ? (
+            <FeeForm
+              contractId={contract.id}
+              type="down"
+              onDone={() => {
+                setPanel(null);
+                load();
+              }}
+            />
+          ) : (
+            <LateFees
+              contractId={contract.id}
+              kind={panel === "late-down" ? "down" : "installment"}
+              onDone={() => {
+                setPanel(null);
+                load();
+              }}
+            />
+          )}
+        </Modal>
+      )}
+      {notesOpen && (
+        <Modal
+          className="drawer"
+          onClose={() => {
+            setNotesOpen(false);
+            load();
+          }}
+        >
+          <NotesDrawer
+            load={() => contractNotes(db, contract.id)}
+            save={(fields, id) =>
+              id ? updateContractNote(db, id, fields) : addContractNote(db, contract.id, fields)
+            }
+            onChange={load}
+            remove={(id) => deleteContractNote(db, id)}
+            pins={{
+              seqs: installments.map((i) => i.seq),
+              downDates:
+                downSchedule.length > 0
+                  ? downSchedule.map((p) => p.due_on)
+                  : downFee
+                    ? [downFee.due_on]
+                    : [],
+            }}
+          />
+        </Modal>
+      )}
+      {history && (
+        <Modal className="drawer" onClose={() => setHistory(false)}>
+          <PaymentHistory contractId={contract.id} />
+        </Modal>
+      )}
+      {drawer && (
+        <Modal
+          className="drawer"
+          onClose={() => {
+            setDrawer(false);
+            load();
+          }}
+        >
+          <PaymentDrawer
+            contractId={contract.id}
+            installments={installments
+              .map((row) => ({
+                row,
+                balance: outstanding(row.amount_due, row.late_fee, row.paid_total) - (row.carried_out ?? 0),
+              }))
+              .filter((i) => i.balance > 0)}
+            fees={fees}
+            downOwing={downOwing}
+            downParts={coverParts<{ due_on: string; amount: number }>(
+              downSchedule.length > 0
+                ? downSchedule
+                : downFee
+                  ? [{ due_on: downFee.due_on, amount: downFee.amount }]
+                  : [],
+              downPaid,
+            ).flatMap((p) =>
+              p.covered < p.amount ? [{ due_on: p.due_on, balance: p.amount - p.covered }] : [],
+            )}
+            lateOwing={{ installment: lateFeeTotal - lateFeePaid, down: downFine - downFinePaid }}
+            onDone={() => {
+              setDrawer(false);
+              load();
+            }}
+          />
         </Modal>
       )}
 

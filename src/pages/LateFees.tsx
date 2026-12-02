@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { errorMessage } from "../errors";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 
 import BackButton from "../BackButton";
 import ConfirmButton from "../ConfirmButton";
+import ConfirmForm from "../ConfirmForm";
 import { useApp } from "../context";
 import DateInput from "../DateInput";
 import { formatDate } from "../dates";
-import RowLink from "../RowLink";
 import {
   deleteLateFeePayment,
   contractRuleChanges,
@@ -34,16 +34,31 @@ import {
 } from "../money";
 import { payment as validatePayment } from "../validate";
 
-/** The late fee owed on a contract, and what has been paid against it. */
-export default function LateFees() {
+/**
+ * The late fee owed on a contract, and what has been paid against it. Opened
+ * as its own page from a link, or handed the contract and a way out, when it
+ * renders as the body of a dialog on the contract page.
+ */
+export default function LateFees({
+  contractId: givenContract,
+  kind: givenKind,
+  onDone,
+}: {
+  contractId?: number;
+  kind?: LateFeeKind;
+  onDone?: () => void;
+} = {}) {
   const { db, t } = useApp();
-  const navigate = useNavigate();
   const params = useParams();
-  const contractId = Number(params.id);
+  const contractId = givenContract ?? Number(params.id);
   // Two late fees, owed on different amounts and paid off separately.
-  const kind = params.kind as LateFeeKind;
-  // Set when correcting an entry already recorded, from ?payment=<id>.
-  const editingId = Number(useSearchParams()[0].get("payment")) || null;
+  const kind = givenKind ?? (params.kind as LateFeeKind);
+  // The entry being corrected: held here, not in the address, so picking one
+  // inside the dialog does not take the staff off the contract page. A link
+  // to ?payment=<id> still opens on it.
+  const [editingId, setEditingId] = useState(
+    Number(useSearchParams()[0].get("payment")) || null,
+  );
 
   // undefined while loading, null when there is no such contract.
   const [contract, setContract] = useState<ContractRow | null | undefined>();
@@ -108,10 +123,10 @@ export default function LateFees() {
         db,
         contractId,
         kind,
-        { paid_on: paidOn, amount, note: text("note") || null },
+        { paid_on: paidOn, amount, note: editing?.note ?? null },
         editing?.id ?? null,
       );
-      navigate(`/contracts/${contractId}/late-fees/${kind}`);
+      setEditingId(null);
       await load();
     } catch (e) {
       setError(errorMessage(e, t));
@@ -123,7 +138,7 @@ export default function LateFees() {
   return (
     <>
       <div className="pagehead">
-        <BackButton />
+        {!onDone && <BackButton />}
         <h1>
           {t(kind === "down" ? "late_fee_down" : "late_fee_installments")}
           <span className="pair inline">
@@ -186,23 +201,18 @@ export default function LateFees() {
               <tr>
                 <th>{t("payment_date")}</th>
                 <th className="num">{t("amount")}</th>
-                <th>{t("note")}</th>
                 <th />
               </tr>
             </thead>
             <tbody>
               {received.map((r) => (
-                <RowLink key={r.id} to={`/contracts/${contractId}/late-fees/${kind}?payment=${r.id}`}>
+                <tr key={r.id} className="clickable" onClick={() => setEditingId(r.id)}>
                   <td>{formatDate(r.paid_on)}</td>
                   <td className="num">{formatBaht(r.amount)}</td>
-                  <td>{r.note ?? ""}</td>
                   <td className="num">
-                    <Link
-                      className="button"
-                      to={`/contracts/${contractId}/late-fees/${kind}?payment=${r.id}`}
-                    >
+                    <button type="button" className="button" onClick={() => setEditingId(r.id)}>
                       {t("edit")}
-                    </Link>{" "}
+                    </button>{" "}
                     <ConfirmButton
                       question={t("confirm_delete_payment")}
                       className="danger"
@@ -211,7 +221,7 @@ export default function LateFees() {
                         setBusy(true);
                         try {
                           await deleteLateFeePayment(db, r.id);
-                          navigate(`/contracts/${contractId}/late-fees/${kind}`);
+                          setEditingId(null);
                           await load();
                         } finally {
                           setBusy(false);
@@ -221,50 +231,50 @@ export default function LateFees() {
                       {t("delete")}
                     </ConfirmButton>
                   </td>
-                </RowLink>
+                </tr>
               ))}
             </tbody>
           </table>
         </>
       )}
 
-      <section className="paybox">
-        <h2>
-          {editing ? t("edit") : t("record_payment")} —{" "}
-          {t(kind === "down" ? "late_fee_down" : "late_fee_installments")}
-        </h2>
-        <form className="stack" key={editing?.id ?? "new"} onSubmit={onSubmit}>
-          <label>
-            {t("payment_date")}
-            <DateInput name="paid_on" defaultValue={editing?.paid_on ?? today} required />
-          </label>
-          <label>
-            {t("amount")}
-            <input
-              name="amount"
-              defaultValue={formatBaht(editing ? editing.amount : Math.max(0, remaining))}
-              required
-            />
-          </label>
-          <label>
-            {t("note")}
-            <input name="note" defaultValue={editing?.note ?? ""} />
-          </label>
-          <div className="toolbar">
-            <button type="submit" disabled={busy}>
-              {t("save")}
-            </button>
-            {editing && (
-              <button
-                type="button"
-                onClick={() => navigate(`/contracts/${contractId}/late-fees/${kind}`)}
-              >
-                {t("cancel")}
+      {/* New money is recorded from the contract page's drawer; this form
+          only corrects an entry already made. */}
+      {editing && (
+        <section className="paybox">
+          <h2>
+            {t("edit")} —{" "}
+            {t(kind === "down" ? "late_fee_down" : "late_fee_installments")}
+          </h2>
+          <ConfirmForm className="stack" key={editing?.id ?? "new"} onSubmit={onSubmit}>
+            <label>
+              {t("payment_date")}
+              <DateInput name="paid_on" defaultValue={editing?.paid_on ?? today} required />
+            </label>
+            <label>
+              {t("amount")}
+              <input
+                name="amount"
+                defaultValue={formatBaht(editing ? editing.amount : Math.max(0, remaining))}
+                required
+              />
+            </label>
+            <div className="toolbar">
+              <button type="submit" disabled={busy}>
+                {t("save")}
               </button>
-            )}
-          </div>
-        </form>
-      </section>
+              {editing && (
+                <button
+                  type="button"
+                  onClick={() => setEditingId(null)}
+                >
+                  {t("cancel")}
+                </button>
+              )}
+            </div>
+          </ConfirmForm>
+        </section>
+      )}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import ConfirmForm from "../ConfirmForm";
 import { errorMessage } from "../errors";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -42,8 +43,14 @@ export default function CarForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // A running contract owns the car's status: shown, but not changed here.
+  const [onContract, setOnContract] = useState(false);
+
   useEffect(() => {
-    if (carId) getCar(db, carId).then((c) => setCar(c ?? null));
+    if (carId) {
+      getCar(db, carId).then((c) => setCar(c ?? null));
+      activeContractForCar(db, carId).then((c) => setOnContract(!!c));
+    }
   }, [db, carId]);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -120,7 +127,7 @@ export default function CarForm({
         <h1>{onClose && !carId ? t("add_car") : onClose ? t("edit") : t("cars")}</h1>
       </div>
       {error && <p className="flash">{error}</p>}
-      <form className="stack" key={car?.id ?? "new"} onSubmit={onSubmit}>
+      <ConfirmForm className="stack" key={car?.id ?? "new"} onSubmit={onSubmit}>
         <label>
           {t("brand")}
           <input name="brand" defaultValue={car?.brand ?? ""} required />
@@ -186,7 +193,9 @@ export default function CarForm({
               aria-label={t("status")}
               defaultValue={car.status}
               options={STATUSES.map((s) => ({ value: s, label: t(s) }))}
+              disabled={onContract}
             />
+            {onContract && <small className="muted">{t("err_car_has_active_contract")}</small>}
           </label>
         )}
         <div className="form-end">
@@ -199,7 +208,7 @@ export default function CarForm({
             {t("save")}
           </button>
         </div>
-      </form>
+      </ConfirmForm>
     </>
   );
   return onClose ? <Modal onClose={onClose}>{body}</Modal> : body;

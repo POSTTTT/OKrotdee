@@ -44,7 +44,9 @@ export default function ConfirmButton({
           <div className="toolbar">
             <button
               type="button"
-              className="danger"
+              // A plain button (a save) answers plainly; anything else
+              // undoes or ends something, so its yes stays red.
+              className={className === "" ? "" : "danger"}
               onClick={async (event) => {
                 event.stopPropagation();
                 setAsking(false);

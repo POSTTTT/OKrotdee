@@ -136,6 +136,10 @@ async function openOnce(): Promise<Db> {
     // A rebuild drops the old table, which the tables pointing at it would
     // otherwise refuse. Nothing is deleted: every row is copied first.
     await database.execute("PRAGMA foreign_keys = OFF");
+    // Columns a later rebuild copies by name have to be there before it.
+    for (const statement of MIGRATIONS) {
+      await database.execute(statement).catch(() => {});
+    }
     for (const version of REBUILDS.slice(user_version)) {
       for (const statement of version) await database.execute(statement);
     }
@@ -437,6 +441,34 @@ export async function addContractCoClient(
   );
 }
 
+/**
+ * The contracts a client co-signed, as history entries on the day they were
+ * added. Read from the co-signer list itself, so one added before this was
+ * shown appears too, and one removed goes from the history with it.
+ */
+export async function coSignedEvents(db: Db, clientId: number): Promise<ClientEvent[]> {
+  const rows = await db.select<{ contract_id: number; created_at: string }>(
+    "SELECT contract_id, created_at FROM contract_clients WHERE client_id = ? ORDER BY created_at, contract_id",
+    [clientId],
+  );
+  return rows.map((r) => {
+    // created_at is UTC; the day it fell on here is the day staff added them.
+    const at = new Date(`${r.created_at}Z`);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return {
+      id: -r.contract_id,
+      client_id: clientId,
+      event_date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
+      type: "co_signed",
+      contract_id: r.contract_id,
+      note: null,
+      title: null,
+      label: null,
+      fixed: true,
+    };
+  });
+}
+
 export async function removeContractCoClient(
   db: Db,
   contractId: number,
@@ -469,6 +501,10 @@ export interface ClientEvent {
   type: string;
   contract_id: number | null;
   note: string | null;
+  title: string | null;
+  label: string | null;
+  /** Read from elsewhere, not kept in the history: shown, never edited. */
+  fixed?: boolean;
 }
 
 export async function clientEvents(db: Db, clientId: number): Promise<ClientEvent[]> {
@@ -476,7 +512,8 @@ export async function clientEvents(db: Db, clientId: number): Promise<ClientEven
     // Same day, same order it was written: a refinancing ends one contract
     // and starts the next within a minute, and only the writing order tells
     // them apart.
-    "SELECT * FROM client_events WHERE client_id = ? ORDER BY event_date, id",
+    // General notes stay in the notes drawer, out of the history.
+    "SELECT * FROM client_events WHERE client_id = ? AND general = 0 ORDER BY event_date, id",
     [clientId],
   );
 }
@@ -488,11 +525,13 @@ export async function addClientEvent(
   type: string,
   contractId: number | null = null,
   note: string | null = null,
+  /** A name staff gave the entry, shown in place of its kind. */
+  label: string | null = null,
 ): Promise<void> {
   await db.execute(
-    "INSERT INTO client_events (client_id, event_date, type, contract_id, note)" +
-      " VALUES (?, ?, ?, ?, ?)",
-    [clientId, eventDate, type, contractId, note],
+    "INSERT INTO client_events (client_id, event_date, type, contract_id, note, label)" +
+      " VALUES (?, ?, ?, ?, ?, ?)",
+    [clientId, eventDate, type, contractId, note, label],
   );
 }
 
@@ -502,14 +541,96 @@ export async function setClientEvent(
   id: number,
   eventDate: string,
   note: string | null,
+  // Left out, the kind of entry stays as it was.
+  type?: string,
+  label: string | null = null,
 ): Promise<void> {
-  await db.execute("UPDATE client_events SET event_date = ?, note = ? WHERE id = ?", [
-    eventDate,
-    note,
-    id,
-  ]);
+  await db.execute(
+    "UPDATE client_events SET event_date = ?, note = ?, type = COALESCE(?, type), label = ? WHERE id = ?",
+    [eventDate, note, type ?? null, label, id],
+  );
   await syncRefinancedDate(db, "client_events", "car_events", id, eventDate);
 }
+
+// A client's and a car's history both hold the notes staff write on them;
+// these read and write those notes in the notes drawer's shape.
+type NoteLog = { table: "client_events"; owner: "client_id" } | { table: "car_events"; owner: "car_id" };
+
+async function logNotes(db: Db, log: NoteLog, ownerId: number) {
+  const rows = await db.select<{
+    id: number;
+    event_date: string;
+    title: string | null;
+    note: string | null;
+    general: number;
+    type: string;
+    label: string | null;
+  }>(
+    `SELECT id, event_date, title, note, general, type, label FROM ${log.table}` +
+      // What staff wrote by hand: words of their own, on no contract (a
+      // contract writes its own entries).
+      ` WHERE ${log.owner} = ? AND contract_id IS NULL AND (note IS NOT NULL OR title IS NOT NULL)` +
+      // The car form writes a status change with words of its own; not a note.
+      " AND type <> 'status_changed'" +
+      " ORDER BY event_date DESC, id DESC",
+    [ownerId],
+  );
+  return rows.map((e) => ({
+    id: e.id,
+    noted_on: e.event_date,
+    title: e.title,
+    note: e.note,
+    action: null,
+    subject: null,
+    seq: null,
+    on_date: null,
+    for_what: null,
+    general: !!e.general,
+    type: e.type,
+    label: e.label,
+  }));
+}
+
+type LogNoteFields = {
+  noted_on: string;
+  title: string | null;
+  note: string | null;
+  /** True keeps the note out of the history, in the notes drawer only. */
+  general?: boolean;
+  /** The kind it reads under in the history; a plain note when left out. */
+  type?: string;
+  label?: string | null;
+};
+
+async function saveLogNote(db: Db, log: NoteLog, ownerId: number, f: LogNoteFields, id: number | null) {
+  if (id) {
+    await db.execute(
+      `UPDATE ${log.table} SET event_date = ?, title = ?, note = ?, general = ?, type = ?,` +
+        " label = ? WHERE id = ?",
+      [f.noted_on, f.title, f.note, f.general ? 1 : 0, f.type ?? "note", f.label ?? null, id],
+    );
+    return;
+  }
+  await db.execute(
+    `INSERT INTO ${log.table} (${log.owner}, event_date, type, note, title, general, label)` +
+      " VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [ownerId, f.noted_on, f.type ?? "note", f.note, f.title, f.general ? 1 : 0, f.label ?? null],
+  );
+}
+
+const CLIENT_LOG = { table: "client_events", owner: "client_id" } as const;
+const CAR_LOG = { table: "car_events", owner: "car_id" } as const;
+
+/** The notes staff wrote on a client, newest first. */
+export const clientNotes = (db: Db, clientId: number) => logNotes(db, CLIENT_LOG, clientId);
+/** Writes a note on a client (id null) or corrects one. */
+export const saveClientNote = (db: Db, clientId: number, f: LogNoteFields, id: number | null) =>
+  saveLogNote(db, CLIENT_LOG, clientId, f, id);
+/** The notes staff wrote on a car, newest first. */
+export const carNotes = (db: Db, carId: number) => logNotes(db, CAR_LOG, carId);
+/** Writes a note on a car (id null) or corrects one. */
+export const saveCarNote = (db: Db, carId: number, f: LogNoteFields, id: number | null) =>
+  saveLogNote(db, CAR_LOG, carId, f, id);
 
 export async function deleteClientEvent(db: Db, id: number): Promise<void> {
   await db.execute("DELETE FROM client_events WHERE id = ?", [id]);
@@ -547,6 +668,8 @@ export interface CarEvent {
   type: string;
   contract_id: number | null;
   note: string | null;
+  title: string | null;
+  label: string | null;
 }
 
 /**
@@ -599,11 +722,13 @@ export async function addCarEvent(
   type: string,
   contractId: number | null = null,
   note: string | null = null,
+  /** A name staff gave the entry, shown in place of its kind. */
+  label: string | null = null,
 ): Promise<void> {
   await db.execute(
-    "INSERT INTO car_events (car_id, event_date, type, contract_id, note)" +
-      " VALUES (?, ?, ?, ?, ?)",
-    [carId, eventDate, type, contractId, note],
+    "INSERT INTO car_events (car_id, event_date, type, contract_id, note, label)" +
+      " VALUES (?, ?, ?, ?, ?, ?)",
+    [carId, eventDate, type, contractId, note, label],
   );
 }
 
@@ -649,12 +774,14 @@ export async function setCarEvent(
   id: number,
   eventDate: string,
   note: string | null,
+  // Left out, the kind of entry stays as it was.
+  type?: string,
+  label: string | null = null,
 ): Promise<void> {
-  await db.execute("UPDATE car_events SET event_date = ?, note = ? WHERE id = ?", [
-    eventDate,
-    note,
-    id,
-  ]);
+  await db.execute(
+    "UPDATE car_events SET event_date = ?, note = ?, type = COALESCE(?, type), label = ? WHERE id = ?",
+    [eventDate, note, type ?? null, label, id],
+  );
   await syncRefinancedDate(db, "car_events", "client_events", id, eventDate);
 }
 
@@ -686,7 +813,7 @@ export async function deleteCarEvent(db: Db, id: number): Promise<void> {
 export async function carEvents(db: Db, carId: number): Promise<CarEvent[]> {
   return db.select<CarEvent>(
     // Ordered like the client's log: see clientEvents.
-    "SELECT * FROM car_events WHERE car_id = ? ORDER BY event_date, id",
+    "SELECT * FROM car_events WHERE car_id = ? AND general = 0 ORDER BY event_date, id",
     [carId],
   );
 }
@@ -1018,6 +1145,12 @@ export async function syncContractStatus(db: Db, contractId: number): Promise<vo
   // again and the car is not sold after all.
   await db.execute("UPDATE contracts SET status = 'active' WHERE id = ?", [contractId]);
   await setCarStatus(db, contract.car_id, "on_contract");
+  // Nor was it completed: both logs lose the entry, as undoRefinance does.
+  for (const table of ["car_events", "client_events"]) {
+    await db.execute(`DELETE FROM ${table} WHERE contract_id = ? AND type = 'contract_completed'`, [
+      contractId,
+    ]);
+  }
 }
 
 /** Close the contract and take the car back. Staff-initiated only. */
@@ -1114,6 +1247,8 @@ export async function cancelContract(db: Db, contractId: number): Promise<void> 
   if (contract.status !== "active") return;
   await db.execute("UPDATE contracts SET status = 'cancelled' WHERE id = ?", [contractId]);
   await setCarStatus(db, contract.car_id, "available");
+  await addCarEvent(db, contract.car_id, todayIso(), "cancelled", contractId);
+  await addClientEvent(db, contract.client_id, todayIso(), "cancelled", contractId);
 }
 
 /**
@@ -1139,6 +1274,7 @@ export async function deleteContract(db: Db, contractId: number): Promise<void> 
   );
   await db.execute("DELETE FROM fees WHERE contract_id = ?", [contractId]);
   await db.execute("DELETE FROM late_fee_payments WHERE contract_id = ?", [contractId]);
+  await db.execute("DELETE FROM contract_notes WHERE contract_id = ?", [contractId]);
   await db.execute("DELETE FROM contract_rule_changes WHERE contract_id = ?", [contractId]);
   // Everyone who signed alongside the client is listed against the contract,
   // and those rows hold it in place as surely as a payment does.
@@ -1168,11 +1304,15 @@ export interface Fee {
   officer_amount: number | null;
   /** The fine is often paid on its own day, so it keeps its own date. */
   officer_paid_on: string | null;
+  /** When the fine falls due, if not with the insurance. */
+  officer_due_on: string | null;
   note: string | null;
   created_at: string;
 }
 
-export type FeeFields = Omit<Fee, "id" | "contract_id" | "created_at">;
+export type FeeFields = Omit<Fee, "id" | "contract_id" | "created_at" | "officer_due_on"> & {
+  officer_due_on?: string | null;
+};
 
 /** Every fee recorded against a contract, oldest first. */
 export async function contractFees(db: Db, contractId: number): Promise<Fee[]> {
@@ -1213,7 +1353,7 @@ export async function saveFee(
   if (id) {
     await db.execute(
       "UPDATE fees SET type = ?, due_on = ?, paid_on = ?, amount = ?," +
-        " officer_amount = ?, officer_paid_on = ?, note = ? WHERE id = ?",
+        " officer_amount = ?, officer_paid_on = ?, officer_due_on = ?, note = ? WHERE id = ?",
       [
         fields.type,
         fields.due_on,
@@ -1221,6 +1361,7 @@ export async function saveFee(
         fields.amount,
         fields.officer_amount,
         fields.officer_paid_on,
+        fields.officer_due_on ?? null,
         fields.note,
         id,
       ],
@@ -1229,7 +1370,7 @@ export async function saveFee(
   }
   await db.execute(
     "INSERT INTO fees (contract_id, type, due_on, paid_on, amount, officer_amount," +
-      " officer_paid_on, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      " officer_paid_on, officer_due_on, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     [
       contractId,
       fields.type,
@@ -1238,6 +1379,7 @@ export async function saveFee(
       fields.amount,
       fields.officer_amount,
       fields.officer_paid_on,
+      fields.officer_due_on ?? null,
       fields.note,
       nowIso(),
     ],
@@ -1409,6 +1551,100 @@ export async function deleteLateFeePayment(db: Db, id: number): Promise<void> {
   await db.execute("DELETE FROM late_fee_payments WHERE id = ?", [id]);
 }
 
+export type NoteAction = "add" | "edit" | "delete";
+
+export interface ContractNote {
+  id: number;
+  contract_id: number;
+  noted_on: string;
+  title: string | null;
+  /** Null on a free note. */
+  action: NoteAction | null;
+  subject: string | null;
+  seq: number | null;
+  on_date: string | null;
+  for_what: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+export type ContractNoteFields = Omit<ContractNote, "id" | "contract_id" | "created_at">;
+
+/** A contract's notes, newest first. */
+export async function contractNotes(db: Db, contractId: number): Promise<ContractNote[]> {
+  return db.select<ContractNote>(
+    "SELECT * FROM contract_notes WHERE contract_id = ? ORDER BY noted_on DESC, id DESC",
+    [contractId],
+  );
+}
+
+export async function addContractNote(
+  db: Db,
+  contractId: number,
+  f: ContractNoteFields,
+): Promise<void> {
+  await db.execute(
+    "INSERT INTO contract_notes (contract_id, noted_on, title, action, subject, seq, on_date," +
+      " for_what, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [contractId, f.noted_on, f.title, f.action, f.subject, f.seq, f.on_date, f.for_what, f.note, nowIso()],
+  );
+}
+
+export async function updateContractNote(
+  db: Db,
+  id: number,
+  f: ContractNoteFields,
+): Promise<void> {
+  await db.execute(
+    "UPDATE contract_notes SET noted_on = ?, title = ?, action = ?, subject = ?, seq = ?," +
+      " on_date = ?, for_what = ?, note = ? WHERE id = ?",
+    [f.noted_on, f.title, f.action, f.subject, f.seq, f.on_date, f.for_what, f.note, id],
+  );
+}
+
+export async function deleteContractNote(db: Db, id: number): Promise<void> {
+  await db.execute("DELETE FROM contract_notes WHERE id = ?", [id]);
+}
+
+/** What one piece of money on a contract went to. */
+export type PaidKind =
+  | "installment"
+  | "down"
+  | "insurance"
+  | "officer"
+  | "late_installment"
+  | "late_down";
+
+export interface PaidEntry {
+  paid_on: string;
+  kind: PaidKind;
+  /** The installment's number, for money against one. */
+  seq: number | null;
+  amount: number;
+}
+
+/**
+ * Every payment on a contract, newest day first, whatever it paid: the
+ * months, the down payment, insurance and officer fees, and both late fees.
+ * They are kept in separate tables, so this is where they are read together.
+ */
+export async function paymentHistory(db: Db, contractId: number): Promise<PaidEntry[]> {
+  return db.select<PaidEntry>(
+    "SELECT p.paid_on, 'installment' AS kind, i.seq, p.amount FROM payments p" +
+      " JOIN installments i ON i.id = p.installment_id WHERE i.contract_id = ?" +
+      " UNION ALL SELECT fp.paid_on, 'down', NULL, fp.amount FROM fee_payments fp" +
+      " JOIN fees f ON f.id = fp.fee_id WHERE f.contract_id = ? AND f.type = 'down'" +
+      " UNION ALL SELECT paid_on, 'insurance', NULL, amount FROM fees" +
+      " WHERE contract_id = ? AND type = 'insurance' AND paid_on IS NOT NULL" +
+      " UNION ALL SELECT officer_paid_on, 'officer', NULL, officer_amount FROM fees" +
+      " WHERE contract_id = ? AND officer_paid_on IS NOT NULL AND officer_amount IS NOT NULL" +
+      " UNION ALL SELECT paid_on, 'late_' || kind, NULL, amount FROM late_fee_payments" +
+      " WHERE contract_id = ?" +
+      " ORDER BY paid_on DESC, kind, seq",
+    [contractId, contractId, contractId, contractId, contractId],
+  );
+}
+
 export interface DashboardRow extends InstallmentRow {
   first_name: string;
   last_name: string;
@@ -1512,7 +1748,7 @@ export async function activeFeeDues(db: Db): Promise<DashboardRow[]> {
       due(f, "insurance", f.due_on, f.amount, f.paid_on ? f.amount : 0, f.paid_on);
       if (f.officer_amount) {
         const paidOn = f.officer_paid_on;
-        due(f, "officer", f.due_on, f.officer_amount, paidOn ? f.officer_amount : 0, paidOn);
+        due(f, "officer", f.officer_due_on ?? f.due_on, f.officer_amount, paidOn ? f.officer_amount : 0, paidOn);
       }
     }
   }

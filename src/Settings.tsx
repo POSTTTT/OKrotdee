@@ -19,7 +19,8 @@ const TABS = ["general", "visual", "data"] as const;
  * doing, because none of it is a place you go to.
  */
 export default function Settings({ onClose }: { onClose: () => void }) {
-  const { db, t, lang, setLang, newestFirst, setNewestFirst, theme, setTheme } = useApp();
+  const { db, t, lang, setLang, newestFirst, setNewestFirst, theme, setTheme } =
+    useApp();
   const [version, setVersion] = useState("");
   const [folder, setFolder] = useState("");
   const [backups, setBackups] = useState("");
@@ -126,6 +127,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             {(["light", "dark", "system"] as const).map((choice) => (
               <button
                 key={choice}
+                type="button"
                 className={theme === choice ? undefined : "ghost"}
                 onClick={() => setTheme(choice)}
               >

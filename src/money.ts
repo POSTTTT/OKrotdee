@@ -249,3 +249,35 @@ export function todayIso(): string {
   const now = new Date();
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+
+/**
+ * One payment spread over several installments, oldest first: each is filled
+ * to its balance before the next gets any, and whatever is left over goes on
+ * the last, where the schedule already carries an overpayment forward.
+ */
+export function splitPayment(amount: number, balances: number[]): number[] {
+  let left = amount;
+  const parts = balances.map((balance) => {
+    const part = Math.min(left, Math.max(balance, 0));
+    left -= part;
+    return part;
+  });
+  if (parts.length > 0) parts[parts.length - 1] += left;
+  return parts;
+}
+
+/**
+ * How far the money paid reaches down a list of promised parts: it fills
+ * them in date order, so each part has what it is owed and what covers it.
+ */
+export function coverParts<T extends { amount: number }>(
+  parts: T[],
+  paid: number,
+): (T & { covered: number })[] {
+  let left = paid;
+  return parts.map((part) => {
+    const covered = Math.max(0, Math.min(left, part.amount));
+    left -= covered;
+    return { ...part, covered };
+  });
+}

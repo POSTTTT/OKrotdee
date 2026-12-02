@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import ConfirmForm from "../ConfirmForm";
 import { errorMessage } from "../errors";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -10,7 +11,6 @@ import DateInput from "../DateInput";
 import Info from "../Info";
 import Modal from "../Modal";
 import {
-  addFeePayment,
   addFeeSchedulePart,
   ensureDownFee,
   deleteFeePayment,
@@ -29,6 +29,7 @@ import {
   type FeeType,
 } from "../db";
 import {
+  coverParts,
   downRules,
   formatBaht,
   rulesOn,
@@ -39,14 +40,33 @@ import {
 } from "../money";
 import { payment as validatePayment } from "../validate";
 
-export default function FeeForm() {
+/**
+ * A fee on a contract. Opened as its own page from a link, or handed the
+ * contract, the fee type and a way out, when it renders as the body of a
+ * dialog on the contract page.
+ */
+export default function FeeForm({
+  contractId: givenContract,
+  type: givenType,
+  feeId,
+  onDone,
+}: {
+  contractId?: number;
+  type?: FeeType;
+  /** The fee to correct, or null for a new one; read from ?fee= when absent. */
+  feeId?: number | null;
+  onDone?: () => void;
+} = {}) {
   const { db, t } = useApp();
   const navigate = useNavigate();
   const params = useParams();
-  const contractId = Number(params.id);
-  const type = params.type as FeeType;
+  const contractId = givenContract ?? Number(params.id);
+  const type = givenType ?? (params.type as FeeType);
+  /** Back to the contract: the page it came from, or out of the dialog. */
+  const done = () => (onDone ? onDone() : navigate(`/contracts/${contractId}`));
   // Present when correcting a fee already recorded.
-  const editingId = Number(useSearchParams()[0].get("fee")) || null;
+  const fromLink = Number(useSearchParams()[0].get("fee")) || null;
+  const editingId = feeId === undefined ? fromLink : feeId;
 
   // undefined while loading, null when there is no such contract.
   const [contract, setContract] = useState<ContractRow | null | undefined>();
@@ -64,6 +84,10 @@ export default function FeeForm() {
   // An existing down payment is corrected from its amount tile, in a dialog,
   // so the page opens on the money owed rather than on a form.
   const [editingDown, setEditingDown] = useState(false);
+  // Whether the fine is due with the insurance, once the staff have said; and
+  // the insurance date as typed, which a locked fine shows.
+  const [sameDueChoice, setSameDueChoice] = useState<boolean | null>(null);
+  const [dueTyped, setDueTyped] = useState<string | null>(null);
   // The due date and the promised parts that replace it are set together.
   const [editingDue, setEditingDue] = useState(false);
   // Paid in one sum on one date, or split into promised parts: one at a time.
@@ -117,16 +141,17 @@ export default function FeeForm() {
     try {
       const today = todayIso();
       const amount = toSatang(text("amount"));
-      // Blank means the client has not paid this fee yet.
-      // A down payment records its dates on the payments below instead.
-      const paidOn = type === "insurance" ? text("paid_on") || null : null;
-      validatePayment(amount, paidOn ?? today, today);
+      // When the money came in is recorded from the payment drawer, not here:
+      // correcting a fee keeps the dates it was paid. A down payment records
+      // its dates on the payments below instead.
+      const paidOn = type === "insurance" ? (fee?.paid_on ?? null) : null;
+      validatePayment(amount, today, today);
       // Only an insurance fee carries the police fine, and it may be blank.
       // The client often settles it on a different day, so it has its own date.
       const officerAmount =
         type === "insurance" && text("officer_amount") ? toSatang(text("officer_amount")) : null;
-      const officerPaidOn = officerAmount ? text("officer_paid_on") || null : null;
-      if (officerAmount) validatePayment(officerAmount, officerPaidOn ?? today, today);
+      const officerPaidOn = officerAmount ? (fee?.officer_paid_on ?? null) : null;
+      if (officerAmount) validatePayment(officerAmount, today, today);
       await saveFee(
         db,
         contractId,
@@ -138,7 +163,9 @@ export default function FeeForm() {
           amount,
           officer_amount: officerAmount,
           officer_paid_on: officerPaidOn,
-          note: text("note") || null,
+          officer_due_on: officerAmount && !sameDue ? text("officer_due_on") || null : null,
+          // Notes are kept in the contract's notes drawer now; an old one stays.
+          note: fee?.note ?? null,
         },
         fee?.id ?? null,
       );
@@ -146,7 +173,7 @@ export default function FeeForm() {
         setFee((await getFee(db, fee.id)) ?? null);
         setEditingDown(false);
       } else {
-        navigate(`/contracts/${contractId}`);
+        done();
       }
     } catch (e) {
       setError(errorMessage(e, t));
@@ -195,28 +222,6 @@ export default function FeeForm() {
     }
   };
 
-  const addPart = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!fee) return;
-    const element = event.currentTarget;
-    const form = new FormData(element);
-    const text = (key: string) => ((form.get(key) as string) ?? "").trim();
-    setError(null);
-    setBusy(true);
-    try {
-      const amount = toSatang(text("part_amount"));
-      const paidOn = text("part_paid_on");
-      validatePayment(amount, paidOn, todayIso());
-      await addFeePayment(db, fee.id, paidOn, amount, text("part_note") || null);
-      element.reset();
-      await loadParts(fee.id);
-    } catch (e) {
-      setError(errorMessage(e, t));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   // Paying in full on one date: any promised parts would still decide
   // lateness, so they go once the staff confirm.
   const saveDue = async (event?: FormEvent<HTMLFormElement>) => {
@@ -237,6 +242,11 @@ export default function FeeForm() {
     }
   };
 
+  // The fine is due with the insurance unless unlocked: locked, it shows the
+  // insurance's date and stores none of its own.
+  const sameDue = sameDueChoice ?? !fee?.officer_due_on;
+  const insuranceDue = dueTyped ?? fee?.due_on ?? todayIso();
+
   const amountField = (
     <label>
       {/* Beside the police fine, "amount" did not say which of the two it was. */}
@@ -252,28 +262,68 @@ export default function FeeForm() {
   );
 
   const feeForm = (
-    <form className="stack" key={fee?.id ?? "new"} onSubmit={onSubmit}>
-      {!(type === "down" && fee) && (
+    <ConfirmForm className="stack" key={fee?.id ?? "new"} onSubmit={onSubmit}>
+      {/* An insurance fee's due date sits over its own column, beside the fine's. */}
+      {type === "down" && !fee && (
         <label>
           {t("due_date")}
-          <DateInput name="due_on" defaultValue={fee?.due_on ?? todayIso()} required />
+          <DateInput name="due_on" defaultValue={todayIso()} required />
         </label>
       )}
       {type === "insurance" ? (
         /* Two fees paid on their own days: each amount keeps the date it was
              paid directly under it, and the two stand side by side. */
         <div className="fees">
+          <button
+            type="button"
+            className={`ghost link-due${sameDue ? " on" : ""}`}
+            aria-pressed={sameDue}
+            title={t(sameDue ? "officer_due_unlock" : "officer_due_lock")}
+            aria-label={t(sameDue ? "officer_due_unlock" : "officer_due_lock")}
+            onClick={() => setSameDueChoice(!sameDue)}
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
+              <path
+                d={sameDue ? "M5 7V5a3 3 0 0 1 6 0v2" : "M5 7V5a3 3 0 0 1 5.8-1"}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              />
+            </svg>
+          </button>
           <div>
-            {amountField}
             <label>
-              <span className="with-info">
-                {t("insurance_paid_on")}
-                <Info>{t("unpaid_hint")}</Info>
-              </span>
-              <DateInput name="paid_on" defaultValue={fee?.paid_on ?? ""} />
+              {t("due_date")}
+              <DateInput
+                name="due_on"
+                defaultValue={fee?.due_on ?? todayIso()}
+                onChange={setDueTyped}
+                required
+              />
             </label>
+            {amountField}
           </div>
           <div>
+            <label>
+              {t("officer_due_on")}
+              {sameDue ? (
+                /* The same three-part field as beside it, showing the
+                   insurance's date and closed to input while locked. Not
+                   named, so the form does not send it. */
+                <span className="locked-date" inert>
+                  <DateInput key={insuranceDue} name="" defaultValue={insuranceDue} required />
+                </span>
+              ) : (
+                /* Required, so no "clear": an officer fee due with the
+                   insurance is what the lock is for. */
+                <DateInput
+                  name="officer_due_on"
+                  defaultValue={fee?.officer_due_on ?? insuranceDue}
+                  required
+                />
+              )}
+            </label>
             <label>
               {t("officer_fee")}
               <input
@@ -281,19 +331,11 @@ export default function FeeForm() {
                 defaultValue={fee?.officer_amount != null ? formatBaht(fee.officer_amount) : ""}
               />
             </label>
-            <label>
-              {t("officer_paid_on")}
-              <DateInput name="officer_paid_on" defaultValue={fee?.officer_paid_on ?? ""} />
-            </label>
           </div>
         </div>
       ) : (
         amountField
       )}
-      <label className="wide">
-        {t("note")}
-        <input name="note" defaultValue={fee?.note ?? ""} />
-      </label>
       <div className="toolbar">
         <button type="submit" disabled={busy}>
           {t("save")}
@@ -301,19 +343,19 @@ export default function FeeForm() {
         <button
           type="button"
           onClick={() =>
-            editingDown ? close(setEditingDown) : navigate(`/contracts/${contractId}`)
+            editingDown ? close(setEditingDown) : done()
           }
         >
           {t("cancel")}
         </button>
       </div>
-    </form>
+    </ConfirmForm>
   );
 
   return (
     <>
       <div className="pagehead">
-        <BackButton />
+        {!onDone && <BackButton />}
         <h1>
           {t(type === "down" ? "down_fee" : "insurance_fee")}
           <span className="pair inline">
@@ -367,7 +409,7 @@ export default function FeeForm() {
             <Info>{t("promised_hint")}</Info>
           </div>
           {!split && (
-            <form className="toolbar" key={fee.due_on} ref={dueForm} onSubmit={saveDue}>
+            <ConfirmForm className="toolbar" key={fee.due_on} ref={dueForm} onSubmit={saveDue}>
               <DateInput name="due_on" defaultValue={fee.due_on} required />
               {promised.length > 0 ? (
                 <ConfirmButton
@@ -383,7 +425,7 @@ export default function FeeForm() {
                   {t("save")}
                 </button>
               )}
-            </form>
+            </ConfirmForm>
           )}
           {split && (
             <>
@@ -433,7 +475,7 @@ export default function FeeForm() {
               )}
               {/* Keyed on what is left, so after each part the amount offered
                   is the new remainder. */}
-              <form className="toolbar" key={`promise-${unpromised}`} onSubmit={addPromised}>
+              <ConfirmForm className="toolbar" key={`promise-${unpromised}`} onSubmit={addPromised}>
                 <DateInput name="promise_due_on" defaultValue={todayIso()} required />
                 <input
                   name="promise_amount"
@@ -444,7 +486,7 @@ export default function FeeForm() {
                 <button type="submit" disabled={busy}>
                   {t("add_promise")}
                 </button>
-              </form>
+              </ConfirmForm>
             </>
           )}
         </Modal>
@@ -492,12 +534,18 @@ export default function FeeForm() {
               </dt>
               {promised.length > 0 ? (
                 <dd>
-                  {promised.map((p) => (
-                    <Fragment key={p.id}>
-                      <span>{formatDate(p.due_on)}</span>
-                      <b>{formatBaht(p.amount)}</b>
-                    </Fragment>
-                  ))}
+                  {/* Read like the schedule: green once the money paid reaches
+                      a part, red while one past its date is still short. */}
+                  {coverParts(promised, paid).map((p) => {
+                    const state =
+                      p.covered >= p.amount ? "part-paid" : p.due_on < todayIso() ? "part-late" : "";
+                    return (
+                      <Fragment key={p.id}>
+                        <span className={state}>{formatDate(p.due_on)}</span>
+                        <b className={state}>{formatBaht(p.amount)}</b>
+                      </Fragment>
+                    );
+                  })}
                 </dd>
               ) : (
                 <dd>{formatDate(fee.due_on)}</dd>
@@ -511,7 +559,6 @@ export default function FeeForm() {
                 <tr>
                   <th>{t("payment_date")}</th>
                   <th className="num">{t("amount")}</th>
-                  <th>{t("note")}</th>
                   <th />
                 </tr>
               </thead>
@@ -520,7 +567,6 @@ export default function FeeForm() {
                   <tr key={p.id}>
                     <td>{formatDate(p.paid_on)}</td>
                     <td className="num">{formatBaht(p.amount)}</td>
-                    <td>{p.note ?? ""}</td>
                     <td className="num">
                       <ConfirmButton
                         question={t("confirm_delete_payment")}
@@ -544,25 +590,6 @@ export default function FeeForm() {
               </tbody>
             </table>
           )}
-
-          <section className="paybox">
-            <h2>
-              {t("record_payment")} — {t("down_payment")}
-            </h2>
-            <form className="toolbar" key={`part-${remaining}`} onSubmit={addPart}>
-              <DateInput name="part_paid_on" defaultValue={todayIso()} required />
-              <input
-                name="part_amount"
-                placeholder={t("amount")}
-                defaultValue={remaining > 0 ? formatBaht(remaining) : ""}
-                required
-              />
-              <input name="part_note" placeholder={t("note")} />
-              <button type="submit" disabled={busy}>
-                {t("record_payment")}
-              </button>
-            </form>
-          </section>
         </>
       )}
     </>

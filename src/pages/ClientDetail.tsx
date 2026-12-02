@@ -6,12 +6,16 @@ import BackButton from "../BackButton";
 import RowLink from "../RowLink";
 import { useChains } from "../chains";
 import Timeline from "../Timeline";
+import Modal from "../Modal";
+import NotesDrawer from "../NotesDrawer";
 import ConfirmButton from "../ConfirmButton";
 import ClientForm from "./ClientForm";
 import { useApp } from "../context";
 import { phoneList } from "../phone";
 import {
-  addClientEvent,
+  clientNotes,
+  coSignedEvents,
+  saveClientNote,
   clientContracts,
   clientEvents,
   deleteClient,
@@ -24,6 +28,10 @@ import {
 } from "../db";
 import { formatBaht } from "../money";
 
+// The kinds of history entry staff can write by hand, from the notes drawer,
+// or change an entry to in the history.
+const CLIENT_KINDS = ["note", "contract_started", "contract_completed", "repossessed", "refinanced"];
+
 export default function ClientDetail() {
   const { db, t } = useApp();
   const navigate = useNavigate();
@@ -35,11 +43,22 @@ export default function ClientDetail() {
   const [events, setEvents] = useState<ClientEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  // The same count the drawer lists, general notes included.
+  const [noteCount, setNoteCount] = useState(0);
+  // Bumped when the history beside the notes drawer changes, so it reads again.
+  const [notesStamp, setNotesStamp] = useState(0);
 
   const load = useCallback(async () => {
     setClient((await getClient(db, clientId)) ?? null);
     setContracts(await clientContracts(db, clientId));
-    setEvents(await clientEvents(db, clientId));
+    // Co-signing is kept on the contract, not in the history; it is read in
+    // beside it, in date order. History entries carry no time of day, so on
+    // the same day the signing goes first: it comes before what is noted
+    // about it (a stable sort keeps the history's own order).
+    const both = [...(await coSignedEvents(db, clientId)), ...(await clientEvents(db, clientId))];
+    setEvents(both.sort((a, b) => a.event_date.localeCompare(b.event_date)));
+    setNoteCount((await clientNotes(db, clientId)).length);
   }, [db, clientId]);
 
   useEffect(() => {
@@ -167,19 +186,47 @@ export default function ClientDetail() {
         title={t("history")}
         entries={events}
         contractLabel={subject}
-        onAdd={async (date, note) => {
-          await addClientEvent(db, clientId, date, "note", null, note);
+        // The same kinds of entry a contract writes, for what happened
+        // outside the app or before it was used.
+        addTypes={CLIENT_KINDS}
+        onSave={async (id, date, note, type, label) => {
+          await setClientEvent(db, id, date, note, type, label);
           await load();
-        }}
-        onSave={async (id, date, note) => {
-          await setClientEvent(db, id, date, note);
-          await load();
+          setNotesStamp((n) => n + 1);
         }}
         onDelete={async (id) => {
           await deleteClientEvent(db, id);
           await load();
+          setNotesStamp((n) => n + 1);
         }}
       />
+
+      {/* Notes are written in the drawer, as on a contract; they still show
+          in the history above. */}
+      <div className="fab">
+        <button className="ghost" onClick={() => setNotesOpen(true)}>
+          {t("notes")}
+          {noteCount > 0 && <span className="note-count">{noteCount}</span>}
+        </button>
+      </div>
+      {notesOpen && (
+        <Modal
+          className="drawer"
+          onClose={() => {
+            setNotesOpen(false);
+            load();
+          }}
+        >
+          <NotesDrawer
+            load={() => clientNotes(db, clientId)}
+            save={(f, id) => saveClientNote(db, clientId, f, id)}
+            kinds={CLIENT_KINDS}
+            onChange={load}
+            stamp={notesStamp}
+            remove={(id) => deleteClientEvent(db, id)}
+          />
+        </Modal>
+      )}
     </>
   );
 }

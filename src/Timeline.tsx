@@ -1,12 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import ConfirmButton from "./ConfirmButton";
 import DateInput from "./DateInput";
 import Modal from "./Modal";
+import Select from "./Select";
 import { useApp } from "./context";
 import { monthYear, parts } from "./dates";
-import { todayIso } from "./money";
 
 /** What a history log needs of an entry, whether a car's or a client's. */
 export interface LogEntry {
@@ -15,7 +15,14 @@ export interface LogEntry {
   type: string;
   contract_id: number | null;
   note: string | null;
+  title?: string | null;
+  label?: string | null;
+  /** Shown from elsewhere: no edit or delete here. */
+  fixed?: boolean;
 }
+
+// A kind staff name themselves: kept as a note under their own word.
+const CUSTOM = "custom";
 
 /**
  * A history log: the day down the left, a rail of dots, and a card for what
@@ -26,17 +33,24 @@ export default function Timeline({
   title,
   entries,
   contractLabel,
-  onAdd,
   onSave,
   onDelete,
+  addTypes = ["note"],
 }: {
   /** The heading over the log, repeated on the larger view of it. */
   title: string;
   entries: LogEntry[];
   /** What to call the contract an entry belongs to — the client, or the car. */
   contractLabel: (contractId: number) => string | null;
-  onAdd: (eventDate: string, note: string) => Promise<void>;
-  onSave: (id: number, eventDate: string, note: string | null) => Promise<void>;
+  /** The kinds an entry can be changed to when edited; a plain note when left out. */
+  addTypes?: string[];
+  onSave: (
+    id: number,
+    eventDate: string,
+    note: string | null,
+    type: string,
+    label: string | null,
+  ) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
 }) {
   const { lang, t, newestFirst } = useApp();
@@ -44,6 +58,8 @@ export default function Timeline({
   // The entry open for correction, and what it is being changed to.
   const [editing, setEditing] = useState<number | null>(null);
   const [editDate, setEditDate] = useState("");
+  const [editType, setEditType] = useState("");
+  const [editLabel, setEditLabel] = useState("");
   const [editNote, setEditNote] = useState("");
   // The same log in a dialog nearly the size of the window, for a long history.
   const [expanded, setExpanded] = useState(false);
@@ -57,19 +73,13 @@ export default function Timeline({
     }
   };
 
-  const add = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    // React clears currentTarget once the handler returns, so hold on to the
-    // form itself; reading it after the await would throw.
-    const element = event.currentTarget;
-    const form = new FormData(element);
-    const note = ((form.get("note") as string) ?? "").trim();
-    if (!note) return;
-    await run(async () => {
-      await onAdd((form.get("event_date") as string) || todayIso(), note);
-      element.reset();
-    });
-  };
+  // Entries that arrived since the log was first drawn, to bring them in.
+  const known = useRef<Set<number> | null>(null);
+  const [fresh, setFresh] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    if (known.current) setFresh(new Set(entries.filter((e) => !known.current!.has(e.id)).map((e) => e.id)));
+    known.current = new Set(entries.map((e) => e.id));
+  }, [entries]);
 
   // Stored oldest first; turned round when the staff chose newest on top.
   const shown = newestFirst ? [...entries].reverse() : entries;
@@ -83,7 +93,7 @@ export default function Timeline({
         {entries.length > 0 && <p className="log-end">{top}</p>}
         <ul className="timeline">
           {shown.map((e) => (
-            <li key={e.id}>
+            <li key={e.id} className={fresh.has(e.id) ? "fresh" : undefined}>
               <span className="when">
                 <strong>{parts(e.event_date)?.day ?? ""}</strong>
                 <small>{monthYear(e.event_date, lang)}</small>
@@ -95,66 +105,111 @@ export default function Timeline({
                 {editing === e.id ? (
                   <>
                     <div className="meta">
+                      {/* The kind of entry can be put right too; one not
+                          offered for adding still keeps its own place. A
+                          contract's own entries keep theirs: the contract and
+                          the other log read them by kind. */}
+                      <Select
+                        aria-label={t("note_kind")}
+                        value={editType}
+                        onChange={setEditType}
+                        options={(e.contract_id ? [e.type] : [...new Set([e.type, ...addTypes, CUSTOM])]).map((v) => ({
+                          value: v,
+                          label: t(v === CUSTOM ? "type_custom" : v),
+                        }))}
+                      />
+                      {editType === CUSTOM && (
+                        <input
+                          className="log-label"
+                          aria-label={t("type_custom")}
+                          value={editLabel}
+                          onChange={(event) => setEditLabel(event.target.value)}
+                        />
+                      )}
                       <DateInput
                         name="event_date_edit"
-                        defaultValue={e.event_date}
+                        // The edit outlives the log moving into or out of the
+                        // larger view, which mounts this afresh.
+                        defaultValue={editDate}
                         required
                         onChange={setEditDate}
                       />
                       <span className="row-end">
-                        <button
-                          type="button"
-                          disabled={busy || !editDate}
-                          onClick={() =>
+                        <ConfirmButton
+                          question={t("confirm_save")}
+                          className=""
+                          disabled={
+                            busy ||
+                            !editDate ||
+                            (editType === CUSTOM && !editLabel.trim()) ||
+                            // A note with no words left is no note: delete it instead.
+                            ((editType === "note" || editType === CUSTOM) && !e.title && !editNote.trim())
+                          }
+                          onConfirm={() =>
                             run(async () => {
-                              await onSave(e.id, editDate, editNote.trim() || null);
+                              await onSave(
+                                e.id,
+                                editDate,
+                                editNote.trim() || null,
+                                editType === CUSTOM ? "note" : editType,
+                                editType === CUSTOM ? editLabel.trim() : null,
+                              );
                               setEditing(null);
                             })
                           }
                         >
                           {t("save")}
-                        </button>
+                        </ConfirmButton>
                         <button type="button" className="ghost" onClick={() => setEditing(null)}>
                           {t("cancel")}
                         </button>
                       </span>
                     </div>
-                    <input
+                    <textarea
                       value={editNote}
                       placeholder={t("note")}
+                      rows={2}
                       onChange={(event) => setEditNote(event.target.value)}
                     />
                   </>
                 ) : (
                   <>
                     <div className="meta">
-                      <span className={`tag ${e.type}`}>{t(e.type)}</span>
+                      <span className={`tag ${e.type}`}>{e.label ?? t(e.type)}</span>
                       {e.contract_id && (
                         <Link to={`/contracts/${e.contract_id}`}>
                           {contractLabel(e.contract_id) ?? `#${e.contract_id}`}
                         </Link>
                       )}
-                      <span className="row-end">
-                        <button
-                          type="button"
-                          className="ghost"
-                          onClick={() => {
-                            setEditing(e.id);
-                            setEditDate(e.event_date);
-                            setEditNote(e.note ?? "");
-                          }}
-                        >
-                          {t("edit")}
-                        </button>
-                        <ConfirmButton
-                          question={t("confirm_delete_event")}
-                          disabled={busy}
-                          onConfirm={() => run(() => onDelete(e.id))}
-                        >
-                          {t("delete")}
-                        </ConfirmButton>
-                      </span>
+                      {!e.fixed && (
+                        <span className="row-end">
+                          <button
+                            type="button"
+                            className="ghost"
+                            onClick={() => {
+                              setEditing(e.id);
+                              setEditDate(e.event_date);
+                              setEditType(e.label ? CUSTOM : e.type);
+                              setEditLabel(e.label ?? "");
+                              setEditNote(e.note ?? "");
+                            }}
+                          >
+                            {t("edit")}
+                          </button>
+                          {/* A contract's own entries go with the contract. */}
+                          {!e.contract_id && (
+                            <ConfirmButton
+                              question={t("confirm_delete_event")}
+                              disabled={busy}
+                              onConfirm={() => run(() => onDelete(e.id))}
+                            >
+                              {t("delete")}
+                            </ConfirmButton>
+                          )}
+                        </span>
+                      )}
                     </div>
+                    {e.title && <p className="what"><strong>{e.title}</strong></p>}
                     {e.note && <p className="what">{e.note}</p>}
                   </>
                 )}
@@ -165,13 +220,6 @@ export default function Timeline({
         {entries.length > 0 && <p className="log-end">{bottom}</p>}
         {entries.length === 0 && <p className="empty">{t("none_yet")}</p>}
       </div>
-      <form className="toolbar" onSubmit={add}>
-        <DateInput name="event_date" defaultValue={todayIso()} required />
-        <input name="note" placeholder={t("add_note")} required />
-        <button type="submit" disabled={busy}>
-          {t("add_note")}
-        </button>
-      </form>
     </>
   );
 

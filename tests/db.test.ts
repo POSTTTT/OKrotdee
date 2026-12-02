@@ -9,6 +9,7 @@ import {
   updateInstallment,
   activeInstallments,
   addCarEvent,
+  carNotes,
   addPayment,
   availableCars,
   cancelContract,
@@ -47,6 +48,14 @@ import {
   overdueRow,
   deletePayment,
   paymentsFor,
+  paymentHistory,
+  addContractNote,
+  contractNotes,
+  deleteContractNote,
+  updateContractNote,
+  clientNotes,
+  coSignedEvents,
+  saveClientNote,
   syncContractStatus,
   updatePayment,
   refinanceContract,
@@ -77,7 +86,7 @@ import {
   normalizePlate,
 } from "../src/db";
 import { contractFlag, outstanding, overdueCount, todayIso } from "../src/money";
-import { MIGRATIONS } from "../src/schema";
+import { MIGRATIONS, REBUILDS } from "../src/schema";
 import { memoryDb } from "./helpers";
 
 describe("toDollarPlaceholders", () => {
@@ -239,6 +248,14 @@ describe("cars", () => {
     expect(events[0].type).toBe("acquired");
   });
 
+  it("keeps a status change out of the car's notes", async () => {
+    const db = memoryDb();
+    const id = await createCar(db, CAR);
+    await addCarEvent(db, id, "2026-11-01", "status_changed", null, "Available → Sold");
+    await addCarEvent(db, id, "2026-11-02", "note", null, "Tyres");
+    expect((await carNotes(db, id)).map((n) => n.note)).toEqual(["Tyres"]);
+  });
+
   it("rejects a duplicate plate number", async () => {
     const db = memoryDb();
     await createCar(db, CAR);
@@ -367,14 +384,16 @@ describe("client history", () => {
     // A database from before the log: only the car remembers what happened.
     await db.execute("DELETE FROM client_events");
 
-    for (const statement of MIGRATIONS) await db.execute(statement).catch(() => {});
+    for (const statement of REBUILDS[6]) await db.execute(statement);
 
     const log = await clientEvents(db, 1);
     expect(log.map((e) => [e.type, e.contract_id])).toEqual([["contract_started", contractId]]);
 
-    // Running them again does not double the entries up.
+    // Deleted again by staff, it stays gone: what runs on every start no
+    // longer copies it back.
+    await db.execute("DELETE FROM client_events");
     for (const statement of MIGRATIONS) await db.execute(statement).catch(() => {});
-    expect(await clientEvents(db, 1)).toHaveLength(1);
+    expect(await clientEvents(db, 1)).toHaveLength(0);
   });
 
   it("takes a client's history with the contract it belongs to", async () => {
@@ -542,6 +561,25 @@ describe("payments", () => {
     expect(await carEvents(db, 1)).toHaveLength(3);
   });
 
+  it("takes the completed entries back out when a payment is removed", async () => {
+    const { db, id } = await contracted();
+    for (const installment of await installmentsFor(db, id)) {
+      await addPayment(db, installment.id, "2026-09-15", 1540000, "cash", null);
+    }
+    await syncContractStatus(db, id);
+    const [first] = await installmentsFor(db, id);
+    const [payment] = await paymentsFor(db, first.id);
+    await deletePayment(db, payment.id);
+    await syncContractStatus(db, id);
+
+    expect((await getContract(db, id))?.status).toBe("active");
+    for (const table of ["car_events", "client_events"]) {
+      expect(
+        await db.select(`SELECT id FROM ${table} WHERE contract_id = ? AND type = 'contract_completed'`, [id]),
+      ).toHaveLength(0);
+    }
+  });
+
   it("credits an overpayment to the next installments, keeping it as entered", async () => {
     const { db, id } = await contracted();
     const [first, second] = await installmentsFor(db, id);
@@ -607,6 +645,8 @@ describe("repossession", () => {
     await cancelContract(db, id);
     expect((await getContract(db, id))?.status).toBe("cancelled");
     expect((await getCar(db, 1))?.status).toBe("available");
+    expect((await carEvents(db, 1)).map((e) => e.type)).toContain("cancelled");
+    expect((await clientEvents(db, 1)).map((e) => e.type)).toContain("cancelled");
   });
 
   it("does not touch a contract that is already closed", async () => {
@@ -1316,8 +1356,13 @@ describe("co-signers", () => {
     // The contract shows on the co-signer's page too, so deleting them is refused.
     expect(await clientContracts(db, 2)).toHaveLength(1);
     await expect(deleteClient(db, 2)).rejects.toThrow(/err_client_has_contracts/);
+    // Their history shows the signing, and only while they stay on.
+    expect(await coSignedEvents(db, 2)).toMatchObject([
+      { type: "co_signed", contract_id: id, event_date: todayIso(), fixed: true },
+    ]);
 
     await removeContractCoClient(db, id, 2);
+    expect(await coSignedEvents(db, 2)).toEqual([]);
     expect(await contractCoClients(db, id)).toHaveLength(0);
     expect(await clientContracts(db, 2)).toHaveLength(0);
   });
@@ -1451,5 +1496,100 @@ describe("updateInstallment", () => {
     await expect(updateInstallment(db, first.id, "2026-09-20", 0)).rejects.toThrow(
       "err_installment_amount_positive",
     );
+  });
+});
+
+describe("paymentHistory", () => {
+  it("reads every kind of payment on a contract together, newest first", async () => {
+    const db = await seeded();
+    const contractId = await createContract(db, CONTRACT);
+    const [first] = await installmentsFor(db, contractId);
+    await addPayment(db, first.id, "2026-09-15", 1540000, null, null);
+    const down = (await ensureDownFee(db, contractId))!;
+    await addFeePayment(db, down.id, "2026-09-15", 500000);
+    await saveLateFeePayment(db, contractId, "down", { paid_on: "2026-10-01", amount: 20000, note: null });
+
+    expect(await paymentHistory(db, contractId)).toEqual([
+      { paid_on: "2026-10-01", kind: "late_down", seq: null, amount: 20000 },
+      { paid_on: "2026-09-15", kind: "down", seq: null, amount: 500000 },
+      { paid_on: "2026-09-15", kind: "installment", seq: 1, amount: 1540000 },
+    ]);
+  });
+});
+
+describe("officer fee due date", () => {
+  it("keeps its own due date, or none to fall due with the insurance", async () => {
+    const db = await seeded();
+    const contractId = await createContract(db, CONTRACT);
+    const fee = {
+      type: "insurance" as const,
+      due_on: "2026-12-01",
+      paid_on: null,
+      amount: 100000,
+      officer_amount: 200000,
+      officer_paid_on: null,
+      note: null,
+    };
+    await saveFee(db, contractId, { ...fee, officer_due_on: "2026-12-20" });
+    await saveFee(db, contractId, fee);
+    const rows = (await contractFees(db, contractId)).filter((f) => f.type === "insurance");
+    expect(rows.map((f) => f.officer_due_on)).toEqual(["2026-12-20", null]);
+  });
+});
+
+describe("contract notes", () => {
+  it("keeps fixed and free notes newest first, and goes with the contract", async () => {
+    const db = await seeded();
+    const contractId = await createContract(db, CONTRACT);
+    const blank = { title: null, action: null, subject: null, seq: null, on_date: null, for_what: null, note: null };
+    await addContractNote(db, contractId, { ...blank, noted_on: "2026-10-01", note: "called" });
+    await addContractNote(db, contractId, {
+      ...blank,
+      noted_on: "2026-10-04",
+      action: "edit",
+      subject: "installment",
+      seq: 4,
+    });
+
+    const notes = await contractNotes(db, contractId);
+    expect(notes.map((n) => [n.action, n.subject, n.seq, n.note])).toEqual([
+      ["edit", "installment", 4, null],
+      [null, null, null, "called"],
+    ]);
+    await updateContractNote(db, notes[1].id, { ...blank, noted_on: "2026-10-02", note: "called back" });
+    expect((await contractNotes(db, contractId))[1]).toMatchObject({
+      noted_on: "2026-10-02",
+      note: "called back",
+    });
+    await deleteContractNote(db, notes[1].id);
+    expect(await contractNotes(db, contractId)).toHaveLength(1);
+    await deleteContract(db, contractId);
+    expect(await contractNotes(db, contractId)).toEqual([]);
+  });
+});
+
+describe("client notes", () => {
+  it("writes, titles and corrects notes on a client, newest first", async () => {
+    const db = memoryDb();
+    const clientId = await createClient(db, CLIENT);
+    await saveClientNote(db, clientId, { noted_on: "2026-10-01", title: "Call", note: "no answer" }, null);
+    await saveClientNote(db, clientId, { noted_on: "2026-10-05", title: null, note: "paid cash" }, null);
+
+    const [newest, older] = await clientNotes(db, clientId);
+    expect([newest.note, older.title]).toEqual(["paid cash", "Call"]);
+    await saveClientNote(db, clientId, { noted_on: "2026-10-01", title: "Call", note: "answered" }, older.id);
+    expect((await clientNotes(db, clientId))[1].note).toBe("answered");
+    // A general note is in the drawer's list but not in the history.
+    await saveClientNote(db, clientId, { noted_on: "2026-10-06", title: null, note: "likes calls", general: true }, null);
+    expect((await clientNotes(db, clientId))[0]).toMatchObject({ note: "likes calls", general: true });
+    expect((await clientEvents(db, clientId)).map((e) => e.note)).not.toContain("likes calls");
+    // Into the history under a kind, or a name staff gave it.
+    await saveClientNote(db, clientId, { noted_on: "2026-10-07", title: null, note: "deal", type: "contract_started" }, null);
+    await saveClientNote(db, clientId, { noted_on: "2026-10-08", title: null, note: "fixed", label: "repair" }, null);
+    expect((await clientEvents(db, clientId)).slice(-2)).toMatchObject([
+      { type: "contract_started", note: "deal" },
+      { type: "note", label: "repair" },
+    ]);
+    expect(await clientNotes(db, clientId)).toHaveLength(5);
   });
 });

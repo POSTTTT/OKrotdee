@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import ConfirmForm from "../ConfirmForm";
 import { errorMessage } from "../errors";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -92,7 +93,8 @@ export default function PaymentForm({
       const amount = toSatang(text("amount"));
       validatePayment(amount, paidOn, todayIso());
 
-      const note = text("note") || null;
+      // Notes are kept in the contract's notes drawer now; an old one stays.
+      const note = editing?.note ?? null;
       if (editing) {
         await updatePayment(db, editing.id, paidOn, amount, null, note);
       } else {
@@ -112,7 +114,7 @@ export default function PaymentForm({
       <div className="pagehead">
         {!onDone && <BackButton />}
         <h1>
-          {t("record_payment")} — {t("seq")} {installment.seq}
+          {t("seq")} {installment.seq}
           <span className="pair inline">
             <span className="party">
               <span className="role">{t("client")}</span>
@@ -139,7 +141,6 @@ export default function PaymentForm({
               <tr>
                 <th>{t("payment_date")}</th>
                 <th className="num">{t("amount")}</th>
-                <th>{t("note")}</th>
                 <th />
               </tr>
             </thead>
@@ -148,7 +149,6 @@ export default function PaymentForm({
                 <tr key={p.id}>
                   <td>{formatDate(p.paid_on)}</td>
                   <td className="num">{formatBaht(p.amount)}</td>
-                  <td>{p.note ?? ""}</td>
                   <td className="row-actions">
                     <button
                       className="button"
@@ -190,39 +190,37 @@ export default function PaymentForm({
         </>
       )}
 
-      <section className="paybox">
-        <h2>
-          {editing ? t("edit") : t("record_payment")} — {t("seq")} {installment.seq}
-        </h2>
-        <form className="stack" key={editing?.id ?? "new"} onSubmit={onSubmit}>
-          <label>
-            {t("payment_date")}
-            <DateInput name="paid_on" defaultValue={paidOn} onChange={setPaidOn} required />
-          </label>
-          <label>
-            {t("amount")}
-            <input
-              name="amount"
-              defaultValue={formatBaht(editing ? editing.amount : balance)}
-              required
-            />
-          </label>
-          <label>
-            {t("note")}
-            <input name="note" defaultValue={editing?.note ?? ""} />
-          </label>
-          <div className="toolbar">
-            <button type="submit" disabled={busy}>
-              {t("save")}
-            </button>
-            {editing && (
+      {/* New money is recorded from the contract page's drawer; this form
+          only corrects a payment already made. */}
+      {editing && (
+        <section className="paybox">
+          <h2>
+            {t("edit")} — {t("seq")} {installment.seq}
+          </h2>
+          <ConfirmForm className="stack" key={editing?.id ?? "new"} onSubmit={onSubmit}>
+            <label>
+              {t("payment_date")}
+              <DateInput name="paid_on" defaultValue={paidOn} onChange={setPaidOn} required />
+            </label>
+            <label>
+              {t("amount")}
+              <input
+                name="amount"
+                defaultValue={formatBaht(editing ? editing.amount : balance)}
+                required
+              />
+            </label>
+            <div className="toolbar">
+              <button type="submit" disabled={busy}>
+                {t("save")}
+              </button>
               <button type="button" className="ghost" onClick={() => setEditing(null)}>
                 {t("cancel")}
               </button>
-            )}
-          </div>
-        </form>
-      </section>
+            </div>
+          </ConfirmForm>
+        </section>
+      )}
 
       {/* This one month only: the client sometimes agrees another day or
           amount for it, and the rest of the schedule stays as it was. */}
@@ -231,7 +229,7 @@ export default function PaymentForm({
           <h2>
             {t("edit_installment")} — {t("seq")} {installment.seq}
           </h2>
-          <form
+          <ConfirmForm
             className="stack"
             onSubmit={async (event) => {
               event.preventDefault();
@@ -267,7 +265,7 @@ export default function PaymentForm({
                 {t("save")}
               </button>
             </div>
-          </form>
+          </ConfirmForm>
         </section>
       )}
     </>

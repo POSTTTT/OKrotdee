@@ -1,11 +1,16 @@
 /** Light, dark, or whatever the Mac is set to. */
 export type ThemeChoice = "system" | "light" | "dark";
 
-const dark = matchMedia("(prefers-color-scheme: dark)");
+const dark =
+  typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
 
 export function savedTheme(): ThemeChoice {
   const saved = localStorage.getItem("theme");
   return saved === "light" || saved === "dark" ? saved : "system";
+}
+
+export function resolvedMode(choice: ThemeChoice): "light" | "dark" {
+  return choice === "dark" || (choice === "system" && Boolean(dark?.matches)) ? "dark" : "light";
 }
 
 /**
@@ -14,13 +19,9 @@ export function savedTheme(): ThemeChoice {
  */
 let following: (() => void) | null = null;
 export function applyTheme(choice: ThemeChoice): void {
-  const set = () =>
-    document.documentElement.setAttribute(
-      "data-theme",
-      choice === "dark" || (choice === "system" && dark.matches) ? "dark" : "light",
-    );
-  if (following) dark.removeEventListener("change", following);
+  const set = () => document.documentElement.setAttribute("data-theme", resolvedMode(choice));
+  if (following && dark) dark.removeEventListener("change", following);
   following = choice === "system" ? set : null;
-  if (following) dark.addEventListener("change", following);
+  if (following && dark) dark.addEventListener("change", following);
   set();
 }

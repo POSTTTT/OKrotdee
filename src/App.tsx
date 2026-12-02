@@ -29,6 +29,7 @@ export default function App() {
   const { t } = useApp();
   const { pathname } = useLocation();
   const [settings, setSettings] = useState(false);
+  const [rules, setRules] = useState(false);
   // The version whose notes pop up on its first open, until closed.
   const [fresh, setFresh] = useState<string | null>(null);
   // An error no screen handled — a failed load, a button whose work threw —
@@ -80,7 +81,16 @@ export default function App() {
           <NavLink to="/contracts" className={navClass}>
             {t("contracts")}
           </NavLink>
-          <NavLink to="/rules" className={navClass}>
+          {/* The rules open over the screen in use, like settings; the link
+              still names the page for anyone who opens it by address. */}
+          <NavLink
+            to="/rules"
+            className={rules ? "on" : ""}
+            onClick={(event) => {
+              event.preventDefault();
+              setRules(true);
+            }}
+          >
             {t("rules")}
           </NavLink>
         </nav>
@@ -131,6 +141,11 @@ export default function App() {
         </div>
       </main>
       {settings && <Settings onClose={() => setSettings(false)} />}
+      {rules && (
+        <Modal onClose={() => setRules(false)}>
+          <Rules onDone={() => setRules(false)} />
+        </Modal>
+      )}
       {fresh && (
         <Modal onClose={() => setFresh(null)}>
           <UpdateNotes version={fresh} />

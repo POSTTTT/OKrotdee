@@ -20,6 +20,9 @@ export default function Select({
   name,
   required = false,
   "aria-label": ariaLabel,
+  arrowOnly = false,
+  anchor,
+  disabled = false,
 }: {
   options: Choice[];
   /** Given, the caller holds the value; otherwise the field keeps its own. */
@@ -29,6 +32,13 @@ export default function Select({
   name?: string;
   required?: boolean;
   "aria-label"?: string;
+  /** Just the ▾ that opens the list, for a field that shows its value itself. */
+  arrowOnly?: boolean;
+  /** Selector of the enclosing element the list opens under, when the button
+   *  is only part of the field. */
+  anchor?: string;
+  /** Shown but not open to change; the form still sends the value. */
+  disabled?: boolean;
 }) {
   const [own, setOwn] = useState(defaultValue);
   const current = value ?? own;
@@ -62,7 +72,7 @@ export default function Select({
   // fits, above when it does not, and the chosen option scrolled into view.
   useLayoutEffect(() => {
     if (!open || !button.current || !list.current) return;
-    const at = button.current.getBoundingClientRect();
+    const at = ((anchor && button.current.closest(anchor)) || button.current).getBoundingClientRect();
     const el = list.current;
     const gap = 4;
     el.style.minWidth = `${at.width}px`;
@@ -73,7 +83,7 @@ export default function Select({
         ? `${at.bottom + gap}px`
         : `${Math.max(gap, at.top - gap - el.offsetHeight)}px`;
     el.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [open]);
+  }, [open, anchor]);
 
   // Closed by a click elsewhere, or by the page moving under it.
   useEffect(() => {
@@ -139,7 +149,8 @@ export default function Select({
       <button
         type="button"
         ref={button}
-        className={`select-button${current === "" ? " empty" : ""}`}
+        className={`select-button${current === "" ? " empty" : ""}${arrowOnly ? " arrow-only" : ""}`}
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -155,7 +166,7 @@ export default function Select({
         }}
         onKeyDown={onKeyDown}
       >
-        {chosen?.label ?? ""}
+        {arrowOnly ? "▾" : (chosen?.label ?? "")}
       </button>
       {/* What the form submits and validates. Invisible, but not hidden:
           a hidden input is never checked for `required`. */}

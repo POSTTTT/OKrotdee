@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import ConfirmForm from "../ConfirmForm";
 import { errorMessage } from "../errors";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -111,7 +112,10 @@ export default function ClientForm({
         <h1>{onClose && !clientId ? t("add_client") : onClose ? t("edit") : t("clients")}</h1>
       </div>
       {error && <p className="flash">{error}</p>}
-      <form className="stack paired" key={client?.id ?? "new"} onSubmit={onSubmit}>
+      <ConfirmForm
+        // "Save anyway" already answers the question.
+        skip={() => saveAnyway.current}
+        className="stack paired" key={client?.id ?? "new"} onSubmit={onSubmit}>
         <label>
           {t("first_name")}
           <input name="first_name" defaultValue={client?.first_name ?? ""} required />
@@ -201,7 +205,7 @@ export default function ClientForm({
             </button>
           )}
         </div>
-      </form>
+      </ConfirmForm>
     </>
   );
   return onClose ? <Modal onClose={onClose}>{body}</Modal> : body;

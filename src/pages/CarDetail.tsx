@@ -6,12 +6,15 @@ import BackButton from "../BackButton";
 import RowLink from "../RowLink";
 import { useChains } from "../chains";
 import Timeline from "../Timeline";
+import Modal from "../Modal";
+import NotesDrawer from "../NotesDrawer";
 import ConfirmButton from "../ConfirmButton";
 import CarForm from "./CarForm";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
 import {
-  addCarEvent,
+  carNotes,
+  saveCarNote,
   carContracts,
   carEvents,
   deleteCar,
@@ -24,6 +27,10 @@ import {
 } from "../db";
 import { formatBaht, todayIso } from "../money";
 
+// The kinds of history entry staff can write by hand, from the notes drawer,
+// or change an entry to in the history.
+const CAR_KINDS = ["note", "acquired", "sold", "repossessed"];
+
 export default function CarDetail() {
   const { db, t } = useApp();
   const navigate = useNavigate();
@@ -35,11 +42,17 @@ export default function CarDetail() {
   const { rows, toggle } = useChains(contracts);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  // The same count the drawer lists, general notes included.
+  const [noteCount, setNoteCount] = useState(0);
+  // Bumped when the history beside the notes drawer changes, so it reads again.
+  const [notesStamp, setNotesStamp] = useState(0);
 
   const load = useCallback(async () => {
     setCar((await getCar(db, carId)) ?? null);
     setEvents(await carEvents(db, carId));
     setContracts(await carContracts(db, carId));
+    setNoteCount((await carNotes(db, carId)).length);
   }, [db, carId]);
 
   useEffect(() => {
@@ -161,19 +174,47 @@ export default function CarDetail() {
         title={t("timeline")}
         entries={events}
         contractLabel={signer}
-        onAdd={async (date, note) => {
-          await addCarEvent(db, carId, date, "note", null, note);
+        // What happens to a car outside a contract can be logged by hand;
+        // contract events are written by the contract itself.
+        addTypes={CAR_KINDS}
+        onSave={async (id, date, note, type, label) => {
+          await setCarEvent(db, id, date, note, type, label);
           await load();
-        }}
-        onSave={async (id, date, note) => {
-          await setCarEvent(db, id, date, note);
-          await load();
+          setNotesStamp((n) => n + 1);
         }}
         onDelete={async (id) => {
           await deleteCarEvent(db, id);
           await load();
+          setNotesStamp((n) => n + 1);
         }}
       />
+
+      {/* Notes are written in the drawer, as on a contract; they still show
+          in the history above. */}
+      <div className="fab">
+        <button className="ghost" onClick={() => setNotesOpen(true)}>
+          {t("notes")}
+          {noteCount > 0 && <span className="note-count">{noteCount}</span>}
+        </button>
+      </div>
+      {notesOpen && (
+        <Modal
+          className="drawer"
+          onClose={() => {
+            setNotesOpen(false);
+            load();
+          }}
+        >
+          <NotesDrawer
+            load={() => carNotes(db, carId)}
+            save={(f, id) => saveCarNote(db, carId, f, id)}
+            kinds={CAR_KINDS}
+            onChange={load}
+            stamp={notesStamp}
+            remove={(id) => deleteCarEvent(db, id)}
+          />
+        </Modal>
+      )}
     </>
   );
 }
