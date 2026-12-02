@@ -5,6 +5,7 @@ import { formatDate } from "../dates";
 import { paymentHistory, type PaidEntry, type PaidKind } from "../db";
 import Modal from "../Modal";
 import { formatBaht } from "../money";
+import Select from "../Select";
 
 const LABEL: Record<PaidKind, string> = {
   installment: "seq",
@@ -23,6 +24,8 @@ export default function PaymentHistory({ contractId }: { contractId: number }) {
   const { db, t } = useApp();
   const [entries, setEntries] = useState<PaidEntry[] | undefined>();
   const [day, setDay] = useState<string | null>(null);
+  // "" shows every kind of payment.
+  const [kind, setKind] = useState("");
 
   useEffect(() => {
     paymentHistory(db, contractId).then(setEntries);
@@ -33,13 +36,23 @@ export default function PaymentHistory({ contractId }: { contractId: number }) {
   // By hand, not Map.groupBy: older Macs' web views do not have it. The rows
   // come newest day first, so the days keep that order.
   const days = new Map<string, PaidEntry[]>();
-  for (const e of entries) days.set(e.paid_on, [...(days.get(e.paid_on) ?? []), e]);
+  const shown = kind ? entries.filter((e) => e.kind === kind) : entries;
+  for (const e of shown) days.set(e.paid_on, [...(days.get(e.paid_on) ?? []), e]);
 
   const open = day ? days.get(day) : undefined;
 
   return (
     <div className="pay-history">
       <h1>{t("payment_history")}</h1>
+      <Select
+        aria-label={t("payment_history")}
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: "", label: t("all_payments") },
+          ...(Object.keys(LABEL) as PaidKind[]).map((k) => ({ value: k, label: t(k === "installment" ? "installment_amount" : LABEL[k]) })),
+        ]}
+      />
       {days.size === 0 && <p>{t("no_payments")}</p>}
       {/* A day per line, its total beside it; what the money went to opens on
           a click, so a long history stays one short list. */}
