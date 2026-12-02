@@ -1472,3 +1472,23 @@ describe("paymentHistory", () => {
     ]);
   });
 });
+
+describe("officer fee due date", () => {
+  it("keeps its own due date, or none to fall due with the insurance", async () => {
+    const db = await seeded();
+    const contractId = await createContract(db, CONTRACT);
+    const fee = {
+      type: "insurance" as const,
+      due_on: "2026-12-01",
+      paid_on: null,
+      amount: 100000,
+      officer_amount: 200000,
+      officer_paid_on: null,
+      note: null,
+    };
+    await saveFee(db, contractId, { ...fee, officer_due_on: "2026-12-20" });
+    await saveFee(db, contractId, fee);
+    const rows = (await contractFees(db, contractId)).filter((f) => f.type === "insurance");
+    expect(rows.map((f) => f.officer_due_on)).toEqual(["2026-12-20", null]);
+  });
+});

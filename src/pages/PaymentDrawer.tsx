@@ -108,7 +108,7 @@ export default function PaymentDrawer({
       ...(f.type === "insurance" && f.officer_amount != null && !f.officer_paid_on
         ? [{
             key: `officer-${f.id}`,
-            label: `${t("officer_fee")} · ${formatDate(f.due_on)}`,
+            label: `${t("officer_fee")} · ${formatDate(f.officer_due_on ?? f.due_on)}`,
             amount: f.officer_amount,
             save: (paidOn: string) => markFee(f, { officer_paid_on: paidOn }),
           }]

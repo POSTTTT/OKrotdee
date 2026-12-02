@@ -8,7 +8,6 @@ import PaymentDrawer from "./PaymentDrawer";
 import PaymentHistory from "./PaymentHistory";
 import FeeForm from "./FeeForm";
 import LateFees from "./LateFees";
-import RowLink from "../RowLink";
 import { phoneList } from "../phone";
 import RulesForm from "../RulesForm";
 import ConfirmButton from "../ConfirmButton";
@@ -65,6 +64,12 @@ export default function ContractDetail() {
   // The down payment and the two late fees open over the contract, like a
   // payment does, rather than as pages of their own.
   const [panel, setPanel] = useState<"down" | "installment" | "late-down" | null>(null);
+  // An insurance fee opens the same way: a new one, or the one at this id.
+  const [insurance, setInsurance] = useState<number | "new" | null>(null);
+  const openInsurance = (which: number | "new") => (event: { preventDefault(): void }) => {
+    event.preventDefault();
+    setInsurance(which);
+  };
   const open = (which: NonNullable<typeof panel>) => (event: { preventDefault(): void }) => {
     event.preventDefault();
     setPanel(which);
@@ -325,6 +330,7 @@ export default function ContractDetail() {
         <Link
           className="button add"
           to={`/contracts/${contract.id}/fees/insurance`}
+          onClick={openInsurance("new")}
           aria-label={t("insurance_fee")}
         >
           +
@@ -344,7 +350,7 @@ export default function ContractDetail() {
             </thead>
             <tbody>
               {insuranceFees.map((f) => (
-                <RowLink key={f.id} to={`/contracts/${contract.id}/fees/${f.type}?fee=${f.id}`}>
+                <tr key={f.id} className="clickable" onClick={openInsurance(f.id)}>
                   <td>{formatDate(f.due_on)}</td>
                   {/* The date the money came in sits under the sum it paid,
                       the way the officer fee already reads. */}
@@ -372,7 +378,11 @@ export default function ContractDetail() {
                   </td>
                   <td>{f.note ?? ""}</td>
                   <td className="row-actions">
-                    <Link className="button" to={`/contracts/${contract.id}/fees/${f.type}?fee=${f.id}`}>
+                    <Link
+                      className="button"
+                      to={`/contracts/${contract.id}/fees/${f.type}?fee=${f.id}`}
+                      onClick={openInsurance(f.id)}
+                    >
                       {t("edit")}
                     </Link>
                     <ConfirmButton
@@ -386,7 +396,7 @@ export default function ContractDetail() {
                       {t("delete")}
                     </ConfirmButton>
                   </td>
-                </RowLink>
+                </tr>
               ))}
             </tbody>
           </table>
@@ -494,6 +504,24 @@ export default function ContractDetail() {
         </button>
         <button onClick={() => setDrawer(true)}>{t("record_payment")}</button>
       </div>
+      {insurance !== null && (
+        <Modal
+          onClose={() => {
+            setInsurance(null);
+            load();
+          }}
+        >
+          <FeeForm
+            contractId={contract.id}
+            type="insurance"
+            feeId={insurance === "new" ? null : insurance}
+            onDone={() => {
+              setInsurance(null);
+              load();
+            }}
+          />
+        </Modal>
+      )}
       {panel && (
         <Modal
           onClose={() => {

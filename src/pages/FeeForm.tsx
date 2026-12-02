@@ -47,10 +47,13 @@ import { payment as validatePayment } from "../validate";
 export default function FeeForm({
   contractId: givenContract,
   type: givenType,
+  feeId,
   onDone,
 }: {
   contractId?: number;
   type?: FeeType;
+  /** The fee to correct, or null for a new one; read from ?fee= when absent. */
+  feeId?: number | null;
   onDone?: () => void;
 } = {}) {
   const { db, t } = useApp();
@@ -61,7 +64,8 @@ export default function FeeForm({
   /** Back to the contract: the page it came from, or out of the dialog. */
   const done = () => (onDone ? onDone() : navigate(`/contracts/${contractId}`));
   // Present when correcting a fee already recorded.
-  const editingId = Number(useSearchParams()[0].get("fee")) || null;
+  const fromLink = Number(useSearchParams()[0].get("fee")) || null;
+  const editingId = feeId === undefined ? fromLink : feeId;
 
   // undefined while loading, null when there is no such contract.
   const [contract, setContract] = useState<ContractRow | null | undefined>();
@@ -79,6 +83,10 @@ export default function FeeForm({
   // An existing down payment is corrected from its amount tile, in a dialog,
   // so the page opens on the money owed rather than on a form.
   const [editingDown, setEditingDown] = useState(false);
+  // Whether the fine is due with the insurance, once the staff have said; and
+  // the insurance date as typed, which a locked fine shows.
+  const [sameDueChoice, setSameDueChoice] = useState<boolean | null>(null);
+  const [dueTyped, setDueTyped] = useState<string | null>(null);
   // The due date and the promised parts that replace it are set together.
   const [editingDue, setEditingDue] = useState(false);
   // Paid in one sum on one date, or split into promised parts: one at a time.
@@ -153,6 +161,7 @@ export default function FeeForm({
           amount,
           officer_amount: officerAmount,
           officer_paid_on: officerPaidOn,
+          officer_due_on: officerAmount && !sameDue ? text("officer_due_on") || null : null,
           note: text("note") || null,
         },
         fee?.id ?? null,
@@ -230,6 +239,11 @@ export default function FeeForm({
     }
   };
 
+  // The fine is due with the insurance unless unlocked: locked, it shows the
+  // insurance's date and stores none of its own.
+  const sameDue = sameDueChoice ?? !fee?.officer_due_on;
+  const insuranceDue = dueTyped ?? fee?.due_on ?? todayIso();
+
   const amountField = (
     <label>
       {/* Beside the police fine, "amount" did not say which of the two it was. */}
@@ -246,17 +260,45 @@ export default function FeeForm({
 
   const feeForm = (
     <form className="stack" key={fee?.id ?? "new"} onSubmit={onSubmit}>
-      {!(type === "down" && fee) && (
+      {/* An insurance fee's due date sits over its own column, beside the fine's. */}
+      {type === "down" && !fee && (
         <label>
           {t("due_date")}
-          <DateInput name="due_on" defaultValue={fee?.due_on ?? todayIso()} required />
+          <DateInput name="due_on" defaultValue={todayIso()} required />
         </label>
       )}
       {type === "insurance" ? (
         /* Two fees paid on their own days: each amount keeps the date it was
              paid directly under it, and the two stand side by side. */
         <div className="fees">
+          <button
+            type="button"
+            className={`ghost link-due${sameDue ? " on" : ""}`}
+            aria-pressed={sameDue}
+            title={t(sameDue ? "officer_due_unlock" : "officer_due_lock")}
+            aria-label={t(sameDue ? "officer_due_unlock" : "officer_due_lock")}
+            onClick={() => setSameDueChoice(!sameDue)}
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
+              <path
+                d={sameDue ? "M5 7V5a3 3 0 0 1 6 0v2" : "M5 7V5a3 3 0 0 1 5.8-1"}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              />
+            </svg>
+          </button>
           <div>
+            <label>
+              {t("due_date")}
+              <DateInput
+                name="due_on"
+                defaultValue={fee?.due_on ?? todayIso()}
+                onChange={setDueTyped}
+                required
+              />
+            </label>
             {amountField}
             <label>
               <span className="with-info">
@@ -267,6 +309,26 @@ export default function FeeForm({
             </label>
           </div>
           <div>
+            {/* Blank: due with the insurance. */}
+            <label>
+              {t("officer_due_on")}
+              {sameDue ? (
+                /* The same three-part field as beside it, showing the
+                   insurance's date and closed to input while locked. Not
+                   named, so the form does not send it. */
+                <span className="locked-date" inert>
+                  <DateInput key={insuranceDue} name="" defaultValue={insuranceDue} required />
+                </span>
+              ) : (
+                /* Required, so no "clear": an officer fee due with the
+                   insurance is what the lock is for. */
+                <DateInput
+                  name="officer_due_on"
+                  defaultValue={fee?.officer_due_on ?? insuranceDue}
+                  required
+                />
+              )}
+            </label>
             <label>
               {t("officer_fee")}
               <input

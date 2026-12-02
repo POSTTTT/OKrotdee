@@ -1168,11 +1168,15 @@ export interface Fee {
   officer_amount: number | null;
   /** The fine is often paid on its own day, so it keeps its own date. */
   officer_paid_on: string | null;
+  /** When the fine falls due, if not with the insurance. */
+  officer_due_on: string | null;
   note: string | null;
   created_at: string;
 }
 
-export type FeeFields = Omit<Fee, "id" | "contract_id" | "created_at">;
+export type FeeFields = Omit<Fee, "id" | "contract_id" | "created_at" | "officer_due_on"> & {
+  officer_due_on?: string | null;
+};
 
 /** Every fee recorded against a contract, oldest first. */
 export async function contractFees(db: Db, contractId: number): Promise<Fee[]> {
@@ -1213,7 +1217,7 @@ export async function saveFee(
   if (id) {
     await db.execute(
       "UPDATE fees SET type = ?, due_on = ?, paid_on = ?, amount = ?," +
-        " officer_amount = ?, officer_paid_on = ?, note = ? WHERE id = ?",
+        " officer_amount = ?, officer_paid_on = ?, officer_due_on = ?, note = ? WHERE id = ?",
       [
         fields.type,
         fields.due_on,
@@ -1221,6 +1225,7 @@ export async function saveFee(
         fields.amount,
         fields.officer_amount,
         fields.officer_paid_on,
+        fields.officer_due_on ?? null,
         fields.note,
         id,
       ],
@@ -1229,7 +1234,7 @@ export async function saveFee(
   }
   await db.execute(
     "INSERT INTO fees (contract_id, type, due_on, paid_on, amount, officer_amount," +
-      " officer_paid_on, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      " officer_paid_on, officer_due_on, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     [
       contractId,
       fields.type,
@@ -1238,6 +1243,7 @@ export async function saveFee(
       fields.amount,
       fields.officer_amount,
       fields.officer_paid_on,
+      fields.officer_due_on ?? null,
       fields.note,
       nowIso(),
     ],
@@ -1551,7 +1557,7 @@ export async function activeFeeDues(db: Db): Promise<DashboardRow[]> {
       due(f, "insurance", f.due_on, f.amount, f.paid_on ? f.amount : 0, f.paid_on);
       if (f.officer_amount) {
         const paidOn = f.officer_paid_on;
-        due(f, "officer", f.due_on, f.officer_amount, paidOn ? f.officer_amount : 0, paidOn);
+        due(f, "officer", f.officer_due_on ?? f.due_on, f.officer_amount, paidOn ? f.officer_amount : 0, paidOn);
       }
     }
   }

@@ -608,6 +608,30 @@ p.total strong { color: var(--ink); font-size: 1.05rem; }
   gap: var(--s4) var(--s5);
 }
 .fees > div { display: grid; gap: var(--s4); align-content: start; }
+/* Between the two due dates, on their line: locked, the fine falls due with
+   the insurance. */
+.fees { position: relative; }
+/* With the lock between them, the columns stand apart by the lock and an
+   even margin either side of it, so it sits square in the middle. */
+.fees:has(> .link-due) { column-gap: calc(1.4rem + 2 * var(--s3)); }
+.fees > .link-due {
+  position: absolute;
+  left: 50%;
+  top: calc(0.85rem * 1.5 + var(--s1) + 1.3125rem);
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-faint);
+}
+.fees > .link-due.on { color: var(--accent); border-color: var(--accent); }
+.locked-date { display: block; opacity: 0.55; }
 label {
   display: grid;
   gap: var(--s1);

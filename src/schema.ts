@@ -154,6 +154,8 @@ CREATE TABLE IF NOT EXISTS fees (
   officer_amount INTEGER,
   -- The fine is often paid on its own day, so it keeps its own date.
   officer_paid_on TEXT,
+  -- And often falls due on its own day; null means the fee's due date.
+  officer_due_on TEXT,
   note           TEXT,
   created_at     TEXT NOT NULL
 );
@@ -262,6 +264,9 @@ export const MIGRATIONS = [
   "ALTER TABLE contracts ADD COLUMN down_fee_percent REAL",
   "ALTER TABLE rules ADD COLUMN down_fee_percent REAL",
   "ALTER TABLE contract_rule_changes ADD COLUMN down_fee_percent REAL",
+  // The police fine got a due date of its own. NULL on rows written before,
+  // which keeps it due with the insurance, as it was.
+  "ALTER TABLE fees ADD COLUMN officer_due_on TEXT",
 ];
 
 /**
