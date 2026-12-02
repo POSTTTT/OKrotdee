@@ -1738,6 +1738,14 @@ tbody tr.total td { font-weight: 600; background: var(--paper); }
 
 /* Settings' three kinds, as the same track the calendar's views sit in. */
 .views.settings-tabs { display: flex; margin-bottom: var(--s2); }
+/* The data tab: each place on a line of its own, its full path wrapped
+   rather than cut off, and a rule between data, backups and the log. */
+.settings-data dd.text { overflow-wrap: anywhere; }
+.settings-data h2:not(:first-child) {
+  margin-top: var(--s5);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
 /* The full width of the dialog, each kind an equal share, its name centred. */
 .views.settings-tabs button { flex: 1; justify-content: center; }
 
@@ -2017,6 +2025,12 @@ dialog.modal dl.facts,
   /* Never narrower than what a card holds: the due dates, each beside its
      sum, ran out past the edge of an even share. */
   grid-auto-columns: minmax(max-content, 1fr);
+}
+/* Not the settings' data tab: its paths each take a line of their own. */
+dialog.modal .settings-data dl.facts {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: row;
+  grid-auto-columns: auto;
 }
 /* A promised part of the down payment: paid, or late and still short. */
 dl.facts > div.rules dd .part-paid { color: var(--good); }
