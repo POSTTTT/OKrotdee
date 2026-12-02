@@ -1,14 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import ConfirmForm from "./ConfirmForm";
 import ConfirmButton from "./ConfirmButton";
 import DateInput from "./DateInput";
 import Modal from "./Modal";
 import Select from "./Select";
 import { useApp } from "./context";
 import { monthYear, parts } from "./dates";
-import { todayIso } from "./money";
 
 /** What a history log needs of an entry, whether a car's or a client's. */
 export interface LogEntry {
@@ -19,6 +17,8 @@ export interface LogEntry {
   note: string | null;
   title?: string | null;
   label?: string | null;
+  /** Shown from elsewhere: no edit or delete here. */
+  fixed?: boolean;
 }
 
 // A kind staff name themselves: kept as a note under their own word.
@@ -33,7 +33,6 @@ export default function Timeline({
   title,
   entries,
   contractLabel,
-  onAdd,
   onSave,
   onDelete,
   addTypes = ["note"],
@@ -43,14 +42,7 @@ export default function Timeline({
   entries: LogEntry[];
   /** What to call the contract an entry belongs to — the client, or the car. */
   contractLabel: (contractId: number) => string | null;
-  /** Left out where notes are written elsewhere, such as a notes drawer. */
-  onAdd?: (
-    eventDate: string,
-    note: string | null,
-    type: string,
-    label: string | null,
-  ) => Promise<void>;
-  /** The kinds of entry staff may add by hand; a plain note when left out. */
+  /** The kinds an entry can be changed to when edited; a plain note when left out. */
   addTypes?: string[];
   onSave: (
     id: number,
@@ -71,9 +63,6 @@ export default function Timeline({
   const [editNote, setEditNote] = useState("");
   // The same log in a dialog nearly the size of the window, for a long history.
   const [expanded, setExpanded] = useState(false);
-  // Adding an entry by hand, in a pop-up opened from the heading.
-  const [adding, setAdding] = useState(false);
-  const [addType, setAddType] = useState(addTypes[0]);
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true);
@@ -82,25 +71,6 @@ export default function Timeline({
     } finally {
       setBusy(false);
     }
-  };
-
-  const add = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    // React clears currentTarget once the handler returns, so hold on to the
-    // form itself; reading it after the await would throw.
-    const element = event.currentTarget;
-    const form = new FormData(element);
-    const note = ((form.get("note") as string) ?? "").trim() || null;
-    const picked = (form.get("type") as string) || addType;
-    const label = picked === CUSTOM ? ((form.get("label") as string) ?? "").trim() || null : null;
-    const type = picked === CUSTOM ? "note" : picked;
-    // A note is its words; any other entry may go without.
-    if (!onAdd || (picked === "note" && !note) || (picked === CUSTOM && !label)) return;
-    await run(async () => {
-      await onAdd((form.get("event_date") as string) || todayIso(), note, type, label);
-      element.reset();
-      setAdding(false);
-    });
   };
 
   // Stored oldest first; turned round when the staff chose newest on top.
@@ -192,28 +162,30 @@ export default function Timeline({
                           {contractLabel(e.contract_id) ?? `#${e.contract_id}`}
                         </Link>
                       )}
-                      <span className="row-end">
-                        <button
-                          type="button"
-                          className="ghost"
-                          onClick={() => {
-                            setEditing(e.id);
-                            setEditDate(e.event_date);
-                            setEditType(e.label ? CUSTOM : e.type);
-                            setEditLabel(e.label ?? "");
-                            setEditNote(e.note ?? "");
-                          }}
-                        >
-                          {t("edit")}
-                        </button>
-                        <ConfirmButton
-                          question={t("confirm_delete_event")}
-                          disabled={busy}
-                          onConfirm={() => run(() => onDelete(e.id))}
-                        >
-                          {t("delete")}
-                        </ConfirmButton>
-                      </span>
+                      {!e.fixed && (
+                        <span className="row-end">
+                          <button
+                            type="button"
+                            className="ghost"
+                            onClick={() => {
+                              setEditing(e.id);
+                              setEditDate(e.event_date);
+                              setEditType(e.label ? CUSTOM : e.type);
+                              setEditLabel(e.label ?? "");
+                              setEditNote(e.note ?? "");
+                            }}
+                          >
+                            {t("edit")}
+                          </button>
+                          <ConfirmButton
+                            question={t("confirm_delete_event")}
+                            disabled={busy}
+                            onConfirm={() => run(() => onDelete(e.id))}
+                          >
+                            {t("delete")}
+                          </ConfirmButton>
+                        </span>
+                      )}
                     </div>
                     {e.title && <p className="what"><strong>{e.title}</strong></p>}
                     {e.note && <p className="what">{e.note}</p>}
@@ -252,50 +224,7 @@ export default function Timeline({
             />
           </svg>
         </button>
-        {onAdd && (
-          <button type="button" className="add" onClick={() => setAdding(true)}>
-            + {t("new")}
-          </button>
-        )}
       </h2>
-      {adding && (
-        <Modal onClose={() => setAdding(false)}>
-          <h2>{title}</h2>
-          <ConfirmForm className="stack" onSubmit={add}>
-            <label>
-              {t("note_kind")}
-              <Select
-                name="type"
-                value={addType}
-                onChange={setAddType}
-                options={[...addTypes, CUSTOM].map((v) => ({
-                  value: v,
-                  label: t(v === CUSTOM ? "type_custom" : v),
-                }))}
-              />
-            </label>
-            {addType === CUSTOM && (
-              <label>
-                {t("type_custom_name")}
-                <input name="label" required />
-              </label>
-            )}
-            <label>
-              {t("day")}
-              <DateInput name="event_date" defaultValue={todayIso()} required />
-            </label>
-            <label>
-              {t("note")}
-              <textarea name="note" rows={3} required={addType === "note"} />
-            </label>
-            <div className="form-end">
-              <button type="submit" disabled={busy}>
-                {t("save")}
-              </button>
-            </div>
-          </ConfirmForm>
-        </Modal>
-      )}
       {expanded ? (
         <Modal onClose={() => setExpanded(false)}>
           <div className="pagehead">

@@ -2060,13 +2060,6 @@ dialog.modal.drawer form.stack { grid-template-columns: minmax(0, 1fr); }
   font-size: 1.1rem;
 }
 .note-toggles { display: flex; flex-wrap: wrap; gap: var(--s2); }
-/* Adding to a history: the note takes the room, the date only what it needs,
-   and the row runs the log's full width. */
-.toolbar.log-add {
-  display: grid;
-  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr) auto;
-}
-.toolbar.log-add input[name="note"] { width: 100%; }
 /* The rules in a pop-up: the four figures side by side on one line, the
    dialog wide enough to hold them; inputs line up when a label wraps. */
 dialog.modal:has(form.rules-form) { width: min(64rem, calc(100vw - var(--s8))); }
@@ -2079,3 +2072,18 @@ dialog.modal form.rules-form > div:last-child { grid-column: 1 / -1; }
 .timeline .card .meta .select { flex: none; }
 .timeline .card .meta .select-button { min-height: 2.625rem; }
 .timeline .card .meta .log-label { width: 10rem; min-height: 2.625rem; }
+/* How many notes are kept, beside the button that opens them. */
+.note-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  margin-left: var(--s2);
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}

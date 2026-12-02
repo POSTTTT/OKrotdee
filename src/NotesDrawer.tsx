@@ -34,7 +34,14 @@ const TOGGLE_LABEL = {
 };
 
 /** A note as the drawer reads and writes it, wherever it is kept. */
-export type NoteEntry = ContractNoteFields & { id: number };
+// Where a note also goes in a history: kept out of it (general), and the
+// kind it reads under there, or a name staff gave it.
+type LogParts = { general?: boolean; type?: string; label?: string | null };
+export type NoteEntry = ContractNoteFields & LogParts & { id: number };
+type NoteFields = ContractNoteFields & LogParts;
+
+// A kind staff name themselves, as in the history's own add form.
+const CUSTOM = "custom";
 
 /**
  * Notes in one place: a form to write one, and the ones kept. A contract's
@@ -47,14 +54,18 @@ export default function NotesDrawer({
   save,
   remove,
   pins,
+  kinds,
 }: {
   load: () => Promise<NoteEntry[]>;
   /** Writes a new note (id null) or corrects one. */
-  save: (fields: ContractNoteFields, id: number | null) => Promise<void>;
+  save: (fields: NoteFields, id: number | null) => Promise<void>;
   remove: (id: number) => Promise<void>;
   /** A contract's installments by number and down payment due dates: given,
    *  the form also offers action, item and date. */
   pins?: { seqs: number[]; downDates: string[] };
+  /** Where a note also has a history to go in, the kinds it can take there:
+   *  staff choose history or general, and the kind for the history. */
+  kinds?: string[];
 }) {
   const { t } = useApp();
   const seqs = pins?.seqs ?? [];
@@ -67,6 +78,8 @@ export default function NotesDrawer({
   // its number, the down payment by the day that part falls due.
   const [action, setAction] = useState("");
   const [subject, setSubject] = useState("");
+  const [place, setPlace] = useState("history");
+  const [kind, setKind] = useState("note");
   // The action, item and date fields, shown on request.
   // Each of these fields is added on request, most notes being words only.
   const [shown, setShown] = useState({ action: false, subject: false, date: false });
@@ -97,6 +110,8 @@ export default function NotesDrawer({
     setAction("");
     setSubject("");
     setShown({ action: false, subject: false, date: false });
+    setPlace("history");
+    setKind("note");
     setFormKey((k) => k + 1);
   };
 
@@ -118,6 +133,11 @@ export default function NotesDrawer({
         // No longer asked for; older notes keep theirs and still show it.
         for_what: edit?.for_what ?? null,
         note: text("note"),
+        ...(kinds && {
+          general: place === "general",
+          type: place === "history" && kind !== CUSTOM ? kind : "note",
+          label: place === "history" && kind === CUSTOM ? text("label") : null,
+        }),
       };
       await save(fields, edit?.id ?? null);
       clearForm();
@@ -148,6 +168,8 @@ export default function NotesDrawer({
     setAction(n.action ?? "");
     setSubject(n.subject ?? "");
     setShown({ action: !!n.action, subject: !!n.subject, date: !!(n.seq || n.on_date) });
+    setPlace(n.general ? "general" : "history");
+    setKind(n.label ? CUSTOM : (n.type ?? "note"));
     setFormKey((k) => k + 1);
     setEditing(false);
     setView("write");
@@ -191,6 +213,39 @@ export default function NotesDrawer({
             {t("note_written_on")}
             <DateInput name="noted_on" defaultValue={edit?.noted_on ?? todayIso()} required />
           </label>
+          {kinds && (
+            <label>
+              {t("note_place")}
+              <Select
+                value={place}
+                onChange={setPlace}
+                options={[
+                  { value: "history", label: t("note_place_history") },
+                  { value: "general", label: t("note_place_general") },
+                ]}
+              />
+            </label>
+          )}
+          {/* Into the history, a note takes a kind there, as one added from it does. */}
+          {kinds && place === "history" && (
+            <label>
+              {t("note_kind")}
+              <Select
+                value={kind}
+                onChange={setKind}
+                options={[...kinds, CUSTOM].map((v) => ({
+                  value: v,
+                  label: t(v === CUSTOM ? "type_custom" : v),
+                }))}
+              />
+            </label>
+          )}
+          {kinds && place === "history" && kind === CUSTOM && (
+            <label>
+              {t("type_custom_name")}
+              <input name="label" defaultValue={edit?.label ?? ""} required />
+            </label>
+          )}
           <label>
             {t("note_title")}
             <input name="title" defaultValue={edit?.title ?? ""} />

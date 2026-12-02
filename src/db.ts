@@ -437,6 +437,34 @@ export async function addContractCoClient(
   );
 }
 
+/**
+ * The contracts a client co-signed, as history entries on the day they were
+ * added. Read from the co-signer list itself, so one added before this was
+ * shown appears too, and one removed goes from the history with it.
+ */
+export async function coSignedEvents(db: Db, clientId: number): Promise<ClientEvent[]> {
+  const rows = await db.select<{ contract_id: number; created_at: string }>(
+    "SELECT contract_id, created_at FROM contract_clients WHERE client_id = ?",
+    [clientId],
+  );
+  return rows.map((r) => {
+    // created_at is UTC; the day it fell on here is the day staff added them.
+    const at = new Date(`${r.created_at}Z`);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return {
+      id: -r.contract_id,
+      client_id: clientId,
+      event_date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
+      type: "co_signed",
+      contract_id: r.contract_id,
+      note: null,
+      title: null,
+      label: null,
+      fixed: true,
+    };
+  });
+}
+
 export async function removeContractCoClient(
   db: Db,
   contractId: number,
@@ -471,6 +499,8 @@ export interface ClientEvent {
   note: string | null;
   title: string | null;
   label: string | null;
+  /** Read from elsewhere, not kept in the history: shown, never edited. */
+  fixed?: boolean;
 }
 
 export async function clientEvents(db: Db, clientId: number): Promise<ClientEvent[]> {
@@ -478,7 +508,8 @@ export async function clientEvents(db: Db, clientId: number): Promise<ClientEven
     // Same day, same order it was written: a refinancing ends one contract
     // and starts the next within a minute, and only the writing order tells
     // them apart.
-    "SELECT * FROM client_events WHERE client_id = ? ORDER BY event_date, id",
+    // General notes stay in the notes drawer, out of the history.
+    "SELECT * FROM client_events WHERE client_id = ? AND general = 0 ORDER BY event_date, id",
     [clientId],
   );
 }
@@ -522,10 +553,19 @@ export async function setClientEvent(
 type NoteLog = { table: "client_events"; owner: "client_id" } | { table: "car_events"; owner: "car_id" };
 
 async function logNotes(db: Db, log: NoteLog, ownerId: number) {
-  const rows = await db.select<{ id: number; event_date: string; title: string | null; note: string | null }>(
-    `SELECT id, event_date, title, note FROM ${log.table} WHERE ${log.owner} = ? AND type = 'note'` +
-      // An entry staff gave a kind of their own is history, not a note.
-      " AND label IS NULL" +
+  const rows = await db.select<{
+    id: number;
+    event_date: string;
+    title: string | null;
+    note: string | null;
+    general: number;
+    type: string;
+    label: string | null;
+  }>(
+    `SELECT id, event_date, title, note, general, type, label FROM ${log.table}` +
+      // What staff wrote by hand: words of their own, on no contract (a
+      // contract writes its own entries).
+      ` WHERE ${log.owner} = ? AND contract_id IS NULL AND (note IS NOT NULL OR title IS NOT NULL)` +
       " ORDER BY event_date DESC, id DESC",
     [ownerId],
   );
@@ -539,24 +579,36 @@ async function logNotes(db: Db, log: NoteLog, ownerId: number) {
     seq: null,
     on_date: null,
     for_what: null,
+    general: !!e.general,
+    type: e.type,
+    label: e.label,
   }));
 }
 
-type LogNoteFields = { noted_on: string; title: string | null; note: string | null };
+type LogNoteFields = {
+  noted_on: string;
+  title: string | null;
+  note: string | null;
+  /** True keeps the note out of the history, in the notes drawer only. */
+  general?: boolean;
+  /** The kind it reads under in the history; a plain note when left out. */
+  type?: string;
+  label?: string | null;
+};
 
 async function saveLogNote(db: Db, log: NoteLog, ownerId: number, f: LogNoteFields, id: number | null) {
   if (id) {
-    await db.execute(`UPDATE ${log.table} SET event_date = ?, title = ?, note = ? WHERE id = ?`, [
-      f.noted_on,
-      f.title,
-      f.note,
-      id,
-    ]);
+    await db.execute(
+      `UPDATE ${log.table} SET event_date = ?, title = ?, note = ?, general = ?, type = ?,` +
+        " label = ? WHERE id = ?",
+      [f.noted_on, f.title, f.note, f.general ? 1 : 0, f.type ?? "note", f.label ?? null, id],
+    );
     return;
   }
   await db.execute(
-    `INSERT INTO ${log.table} (${log.owner}, event_date, type, note, title) VALUES (?, ?, 'note', ?, ?)`,
-    [ownerId, f.noted_on, f.note, f.title],
+    `INSERT INTO ${log.table} (${log.owner}, event_date, type, note, title, general, label)` +
+      " VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [ownerId, f.noted_on, f.type ?? "note", f.note, f.title, f.general ? 1 : 0, f.label ?? null],
   );
 }
 
@@ -755,7 +807,7 @@ export async function deleteCarEvent(db: Db, id: number): Promise<void> {
 export async function carEvents(db: Db, carId: number): Promise<CarEvent[]> {
   return db.select<CarEvent>(
     // Ordered like the client's log: see clientEvents.
-    "SELECT * FROM car_events WHERE car_id = ? ORDER BY event_date, id",
+    "SELECT * FROM car_events WHERE car_id = ? AND general = 0 ORDER BY event_date, id",
     [carId],
   );
 }

@@ -67,6 +67,7 @@ export default function ContractDetail() {
   const [drawer, setDrawer] = useState(false);
   const [history, setHistory] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [noteCount, setNoteCount] = useState(0);
   // The down payment and the two late fees open over the contract, like a
   // payment does, rather than as pages of their own.
   const [panel, setPanel] = useState<"down" | "installment" | "late-down" | null>(null);
@@ -116,6 +117,7 @@ export default function ContractDetail() {
       down ? (await feePayments(db, down.id)).reduce((sum, p) => sum + p.amount, 0) : 0,
     );
     setDownSchedule(down ? await feeSchedule(db, down.id) : []);
+    setNoteCount((await contractNotes(db, contractId)).length);
     const total = (rows: { amount: number }[]) => rows.reduce((sum, r) => sum + r.amount, 0);
     setLateFeePaid(total(await lateFeePayments(db, contractId, "installment")));
     setDownFinePaid(total(await lateFeePayments(db, contractId, "down")));
@@ -511,6 +513,7 @@ export default function ContractDetail() {
       <div className="fab">
         <button className="ghost" onClick={() => setNotesOpen(true)}>
           {t("notes")}
+          {noteCount > 0 && <span className="note-count">{noteCount}</span>}
         </button>
         <button className="ghost" onClick={() => setHistory(true)}>
           {t("payment_history")}
@@ -564,7 +567,13 @@ export default function ContractDetail() {
         </Modal>
       )}
       {notesOpen && (
-        <Modal className="drawer" onClose={() => setNotesOpen(false)}>
+        <Modal
+          className="drawer"
+          onClose={() => {
+            setNotesOpen(false);
+            load();
+          }}
+        >
           <NotesDrawer
             load={() => contractNotes(db, contract.id)}
             save={(fields, id) =>

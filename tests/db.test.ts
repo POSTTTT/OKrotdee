@@ -53,6 +53,7 @@ import {
   deleteContractNote,
   updateContractNote,
   clientNotes,
+  coSignedEvents,
   saveClientNote,
   syncContractStatus,
   updatePayment,
@@ -1323,8 +1324,13 @@ describe("co-signers", () => {
     // The contract shows on the co-signer's page too, so deleting them is refused.
     expect(await clientContracts(db, 2)).toHaveLength(1);
     await expect(deleteClient(db, 2)).rejects.toThrow(/err_client_has_contracts/);
+    // Their history shows the signing, and only while they stay on.
+    expect(await coSignedEvents(db, 2)).toMatchObject([
+      { type: "co_signed", contract_id: id, event_date: todayIso(), fixed: true },
+    ]);
 
     await removeContractCoClient(db, id, 2);
+    expect(await coSignedEvents(db, 2)).toEqual([]);
     expect(await contractCoClients(db, id)).toHaveLength(0);
     expect(await clientContracts(db, 2)).toHaveLength(0);
   });
@@ -1541,5 +1547,17 @@ describe("client notes", () => {
     expect([newest.note, older.title]).toEqual(["paid cash", "Call"]);
     await saveClientNote(db, clientId, { noted_on: "2026-10-01", title: "Call", note: "answered" }, older.id);
     expect((await clientNotes(db, clientId))[1].note).toBe("answered");
+    // A general note is in the drawer's list but not in the history.
+    await saveClientNote(db, clientId, { noted_on: "2026-10-06", title: null, note: "likes calls", general: true }, null);
+    expect((await clientNotes(db, clientId))[0]).toMatchObject({ note: "likes calls", general: true });
+    expect((await clientEvents(db, clientId)).map((e) => e.note)).not.toContain("likes calls");
+    // Into the history under a kind, or a name staff gave it.
+    await saveClientNote(db, clientId, { noted_on: "2026-10-07", title: null, note: "deal", type: "contract_started" }, null);
+    await saveClientNote(db, clientId, { noted_on: "2026-10-08", title: null, note: "fixed", label: "repair" }, null);
+    expect((await clientEvents(db, clientId)).slice(-2)).toMatchObject([
+      { type: "contract_started", note: "deal" },
+      { type: "note", label: "repair" },
+    ]);
+    expect(await clientNotes(db, clientId)).toHaveLength(5);
   });
 });

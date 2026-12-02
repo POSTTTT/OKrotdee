@@ -13,7 +13,6 @@ import CarForm from "./CarForm";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
 import {
-  addCarEvent,
   carNotes,
   saveCarNote,
   carContracts,
@@ -28,6 +27,10 @@ import {
 } from "../db";
 import { formatBaht, todayIso } from "../money";
 
+// The kinds of history entry staff can write by hand, from the notes drawer,
+// or change an entry to in the history.
+const CAR_KINDS = ["note", "acquired", "sold", "repossessed"];
+
 export default function CarDetail() {
   const { db, t } = useApp();
   const navigate = useNavigate();
@@ -40,11 +43,14 @@ export default function CarDetail() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
+  // The same count the drawer lists, general notes included.
+  const [noteCount, setNoteCount] = useState(0);
 
   const load = useCallback(async () => {
     setCar((await getCar(db, carId)) ?? null);
     setEvents(await carEvents(db, carId));
     setContracts(await carContracts(db, carId));
+    setNoteCount((await carNotes(db, carId)).length);
   }, [db, carId]);
 
   useEffect(() => {
@@ -168,11 +174,7 @@ export default function CarDetail() {
         contractLabel={signer}
         // What happens to a car outside a contract can be logged by hand;
         // contract events are written by the contract itself.
-        addTypes={["note", "acquired", "sold", "repossessed"]}
-        onAdd={async (date, note, type, label) => {
-          await addCarEvent(db, carId, date, type, null, note, label);
-          await load();
-        }}
+        addTypes={CAR_KINDS}
         onSave={async (id, date, note, type, label) => {
           await setCarEvent(db, id, date, note, type, label);
           await load();
@@ -188,6 +190,7 @@ export default function CarDetail() {
       <div className="fab">
         <button className="ghost" onClick={() => setNotesOpen(true)}>
           {t("notes")}
+          {noteCount > 0 && <span className="note-count">{noteCount}</span>}
         </button>
       </div>
       {notesOpen && (
@@ -201,6 +204,7 @@ export default function CarDetail() {
           <NotesDrawer
             load={() => carNotes(db, carId)}
             save={(f, id) => saveCarNote(db, carId, f, id)}
+            kinds={CAR_KINDS}
             remove={(id) => deleteCarEvent(db, id)}
           />
         </Modal>

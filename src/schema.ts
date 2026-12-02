@@ -127,7 +127,9 @@ CREATE TABLE IF NOT EXISTS car_events (
   contract_id INTEGER REFERENCES contracts(id),
   note        TEXT,
   title       TEXT,
-  label       TEXT
+  label       TEXT,
+  -- A general note: kept in the notes drawer, left out of the history.
+  general     INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS client_events (
@@ -140,7 +142,9 @@ CREATE TABLE IF NOT EXISTS client_events (
   contract_id INTEGER REFERENCES contracts(id),
   note        TEXT,
   title       TEXT,
-  label       TEXT
+  label       TEXT,
+  -- A general note: kept in the notes drawer, left out of the history.
+  general     INTEGER NOT NULL DEFAULT 0
 );
 
 -- Money taken outside the installment schedule: the down payment, and the
@@ -300,6 +304,8 @@ export const MIGRATIONS = [
   // A history entry staff named themselves reads under that name, not "note".
   "ALTER TABLE client_events ADD COLUMN label TEXT",
   "ALTER TABLE car_events ADD COLUMN label TEXT",
+  "ALTER TABLE client_events ADD COLUMN general INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE car_events ADD COLUMN general INTEGER NOT NULL DEFAULT 0",
 ];
 
 /**
