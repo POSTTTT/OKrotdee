@@ -205,6 +205,7 @@ export default function CarDetail() {
             load={() => carNotes(db, carId)}
             save={(f, id) => saveCarNote(db, carId, f, id)}
             kinds={CAR_KINDS}
+            onChange={load}
             remove={(id) => deleteCarEvent(db, id)}
           />
         </Modal>

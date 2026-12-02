@@ -217,6 +217,7 @@ export default function ClientDetail() {
             load={() => clientNotes(db, clientId)}
             save={(f, id) => saveClientNote(db, clientId, f, id)}
             kinds={CLIENT_KINDS}
+            onChange={load}
             remove={(id) => deleteClientEvent(db, id)}
           />
         </Modal>

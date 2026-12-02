@@ -55,6 +55,7 @@ export default function NotesDrawer({
   remove,
   pins,
   kinds,
+  onChange,
 }: {
   load: () => Promise<NoteEntry[]>;
   /** Writes a new note (id null) or corrects one. */
@@ -66,6 +67,8 @@ export default function NotesDrawer({
   /** Where a note also has a history to go in, the kinds it can take there:
    *  staff choose history or general, and the kind for the history. */
   kinds?: string[];
+  /** After a note is written, changed or deleted: the page behind refreshes. */
+  onChange?: () => void;
 }) {
   const { t } = useApp();
   const seqs = pins?.seqs ?? [];
@@ -142,6 +145,7 @@ export default function NotesDrawer({
       await save(fields, edit?.id ?? null);
       clearForm();
       await load();
+      onChange?.();
       setView("history");
     } finally {
       setBusy(false);
@@ -372,6 +376,12 @@ export default function NotesDrawer({
               <button type="button" className="note-open" onClick={() => (editing ? startEdit(n) : setOpenId(n.id))}>
                 {n.title ?? line(n) ?? n.note}
               </button>
+              {/* Where it is kept: in the page's history, or only here. */}
+              {kinds && (
+                <span className={`tag note-place${n.general ? "" : " in-history"}`}>
+                  {t(n.general ? "note_place_general" : "note_place_history")}
+                </span>
+              )}
               {editing && (
                 <ConfirmButton
                   question={t("confirm_delete_note")}
@@ -379,6 +389,7 @@ export default function NotesDrawer({
                   onConfirm={async () => {
                     await remove(n.id);
                     await load();
+                    onChange?.();
                   }}
                 >
                   {t("delete")}

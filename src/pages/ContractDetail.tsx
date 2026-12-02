@@ -579,6 +579,7 @@ export default function ContractDetail() {
             save={(fields, id) =>
               id ? updateContractNote(db, id, fields) : addContractNote(db, contract.id, fields)
             }
+            onChange={load}
             remove={(id) => deleteContractNote(db, id)}
             pins={{
               seqs: installments.map((i) => i.seq),

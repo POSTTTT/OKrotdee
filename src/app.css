@@ -2013,7 +2013,9 @@ dl.facts > div.rules dd .part-late { color: var(--alarm); }
 .note-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .note-list li {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr;
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
   min-height: 2.75rem;
   gap: var(--s3);
   align-items: center;
@@ -2087,3 +2089,5 @@ dialog.modal form.rules-form > div:last-child { grid-column: 1 / -1; }
   font-weight: 700;
   line-height: 1;
 }
+.note-list .note-place { white-space: nowrap; }
+.note-list .note-place.in-history { background: var(--accent-wash); color: var(--accent); }
