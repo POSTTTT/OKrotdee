@@ -7,12 +7,10 @@ import ErrorBoundary from "./ErrorBoundary";
 import { DEFAULT_LANG, t, type LangCode } from "./lang";
 import { AppProvider } from "./context";
 import "./app.css";
-import "./themes/atelier.css";
-import { applyStyle, applyTheme, savedStyle, savedTheme } from "./theme";
+import { applyTheme, savedTheme } from "./theme";
 
 // Before the first paint, so a dark Mac or saved theme never flashes.
 applyTheme(savedTheme());
-applyStyle(savedStyle());
 
 // The web view takes Backspace outside a text box as "go back", which threw
 // the staff off a half-filled form. Only text boxes get Backspace.

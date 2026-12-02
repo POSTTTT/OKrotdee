@@ -1696,66 +1696,6 @@ tbody tr.total td { font-weight: 600; background: var(--paper); }
 /* The full width of the dialog, each kind an equal share, its name centred. */
 .views.settings-tabs button { flex: 1; justify-content: center; }
 
-/* Theme cards in Settings > Appearance: each shows its name, a line on how it
-   looks, and three colour swatches from the active light or dark mode. */
-.theme-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: var(--s3);
-  margin: 0 0 var(--s4);
-}
-button.theme-option {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--s2);
-  padding: var(--s3) var(--s4);
-  background: var(--surface);
-  color: var(--ink);
-  border: 1.5px solid var(--line-strong);
-  border-radius: var(--radius);
-  text-align: left;
-  font-weight: 400;
-  white-space: normal;
-  transition: border-color var(--speed) var(--ease-out), background var(--speed) var(--ease-out);
-}
-button.theme-option:hover {
-  background: var(--row-hover);
-  border-color: var(--ink-faint);
-}
-button.theme-option[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-wash);
-}
-button.theme-option .theme-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-}
-button.theme-option .theme-name {
-  font-weight: 600;
-  font-size: 0.95rem;
-  color: var(--ink);
-}
-button.theme-option .theme-desc {
-  font-size: 0.82rem;
-  line-height: 1.4;
-  color: var(--ink-soft);
-}
-button.theme-option .swatches {
-  display: inline-flex;
-  gap: 3px;
-  flex-shrink: 0;
-}
-button.theme-option .swatches i {
-  display: block;
-  width: 0.65rem;
-  height: 0.95rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 2px;
-}
-
 /* Something read, not typed, standing in a form's grid as a field would:
    a label-style head on the labels' line, a box under it. */
 form.stack > .field { display: grid; gap: var(--s1); min-width: 0; }
