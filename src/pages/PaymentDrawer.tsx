@@ -22,8 +22,9 @@ import { payment as validatePayment, ValidationError } from "../validate";
 
 /** Something on the contract that still has money owing on it. */
 type Owed =
-  /** Paid by picking which of its parts: the months, or the down payment's promised parts. */
-  | { key: "installments" | "down"; label: string }
+  /** Paid by picking which of its parts: the months, the down payment's
+   *  promised parts, or which insurance or officer fees. */
+  | { key: "installments" | "down" | "insurance" | "officer"; label: string }
   | { key: string; label: string; amount: number; save: (paidOn: string, amount: number) => Promise<void> };
 
 /** One part a picker offers: a month, or a promised part of the down payment. */
@@ -86,6 +87,16 @@ export default function PaymentDrawer({
     down: downParts.length > 1
       ? downParts.map((p, n) => ({ id: String(n), label: formatDate(p.due_on), balance: p.balance }))
       : [],
+    // A contract has an insurance fee each year, each with its officer fee:
+    // which of them is being paid is picked, as with the months.
+    insurance: fees
+      .filter((f) => f.type === "insurance" && !f.paid_on)
+      .sort((a, b) => a.due_on.localeCompare(b.due_on))
+      .map((f) => ({ id: String(f.id), label: formatDate(f.due_on), balance: f.amount })),
+    officer: fees
+      .filter((f) => f.type === "insurance" && f.officer_amount != null && !f.officer_paid_on)
+      .sort((a, b) => (a.officer_due_on ?? a.due_on).localeCompare(b.officer_due_on ?? b.due_on))
+      .map((f) => ({ id: String(f.id), label: formatDate(f.officer_due_on ?? f.due_on), balance: f.officer_amount! })),
   };
   const options: Owed[] = [
     ...(installments.length > 0 ? [{ key: "installments", label: t("installments") } as const] : []),
@@ -94,26 +105,8 @@ export default function PaymentDrawer({
           ? ({ key: "down", label: t("down_payment") } as const)
           : { key: "down", label: t("down_payment"), amount: downOwing, save: payDown }]
       : []),
-    // An insurance fee and its officer fee are each paid in one go: the fee
-    // keeps only the day, so the sum is the one on the fee.
-    ...fees.flatMap((f) => [
-      ...(f.type === "insurance" && !f.paid_on
-        ? [{
-            key: `insurance-${f.id}`,
-            label: `${t("insurance_fee")} · ${formatDate(f.due_on)}`,
-            amount: f.amount,
-            save: (paidOn: string) => markFee(f, { paid_on: paidOn }),
-          }]
-        : []),
-      ...(f.type === "insurance" && f.officer_amount != null && !f.officer_paid_on
-        ? [{
-            key: `officer-${f.id}`,
-            label: `${t("officer_fee")} · ${formatDate(f.officer_due_on ?? f.due_on)}`,
-            amount: f.officer_amount,
-            save: (paidOn: string) => markFee(f, { officer_paid_on: paidOn }),
-          }]
-        : []),
-    ]),
+    ...(groups.insurance.length > 0 ? [{ key: "insurance", label: t("insurance_fee") } as const] : []),
+    ...(groups.officer.length > 0 ? [{ key: "officer", label: t("officer_fee") } as const] : []),
     // Both late fees are always offered, owing or not: the staff sometimes
     // take a fine the schedule has not worked out yet.
     { key: "late-installment", label: t("late_fee_installments"), amount: Math.max(lateOwing.installment, 0), save: late("installment") },
@@ -127,7 +120,9 @@ export default function PaymentDrawer({
   const [parts, setParts] = useState<Record<string, string>>({});
   const tickedIn = (key: string, now = ticked) =>
     (groups[key] ?? []).filter((r) => (now[key] ?? []).includes(r.id));
-  const isFixed = (key: string) => /^(insurance|officer)-/.test(key);
+  // An insurance or officer fee keeps only the day it was paid, so each is
+  // paid in full: its part is the sum of those picked, not typed.
+  const isFixed = (key: string) => key === "insurance" || key === "officer";
   const balanceOf = (key: string, now = ticked) => {
     const o = options.find((o) => o.key === key);
     return !o ? 0 : "amount" in o ? o.amount : tickedIn(key, now).reduce((sum, r) => sum + r.balance, 0);
@@ -156,6 +151,10 @@ export default function PaymentDrawer({
 
   const toggle = (key: string, on: boolean) => {
     setPicked((now) => (on ? [...now, key] : now.filter((k) => k !== key)));
+    // A fee with only one left owing needs no picking.
+    if (on && isFixed(key) && groups[key].length === 1 && !(ticked[key] ?? []).length) {
+      setTicked((now) => ({ ...now, [key]: [groups[key][0].id] }));
+    }
     setParts((now) => ({ ...now, [key]: on ? suggest(key, balanceOf(key), othersThan(key)) : "" }));
   };
 
@@ -175,6 +174,18 @@ export default function PaymentDrawer({
       if (o && "save" in o) return [{ label: o.label, amount, fixed: isFixed(key), save: o.save }];
       // The down payment is one sum on the books: the money fills its parts in
       // date order, whichever were picked, so it is written once.
+      if (isFixed(key)) {
+        return tickedIn(key).map((r) => {
+          const f = fees.find((f) => String(f.id) === r.id)!;
+          return {
+            label: `${t(key === "insurance" ? "insurance_fee" : "officer_fee")} · ${r.label}`,
+            amount: r.balance,
+            fixed: true,
+            save: (paidOn: string) =>
+              markFee(f, key === "insurance" ? { paid_on: paidOn } : { officer_paid_on: paidOn }),
+          };
+        });
+      }
       if (key === "down") {
         const dates = tickedIn("down").map((r) => r.label).join(", ");
         return [{ label: `${t("down_payment")} · ${dates}`, amount, fixed: false, save: payDown }];
