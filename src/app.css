@@ -695,7 +695,7 @@ textarea { resize: vertical; }
   box-shadow: none;
 }
 /* Each part: a box to type into, and the ▾ beside it that opens its list. */
-.date-input .date-part-box { display: flex; flex: 1; min-width: 3.5rem; align-items: stretch; }
+.date-input .date-part-box { position: relative; display: flex; flex: 1; min-width: 3.5rem; align-items: stretch; }
 .date-input .date-part-box:last-of-type { flex: 1.2; min-width: 4.5rem; }
 .date-input .date-part-box + .date-part-box { border-left: 1px solid var(--line); }
 .date-input .date-part-box > span:not(.select) { display: flex; flex: 1; min-width: 0; }
@@ -705,14 +705,24 @@ textarea { resize: vertical; }
   flex: 1;
   width: 100%;
   min-width: 0;
-  padding: 0 0 0 var(--s2);
+  /* The same room both sides as the arrow takes on the right, so the value
+     sits in the middle of its part, not of what the arrow leaves. */
+  padding: 0 var(--date-arrow);
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   text-align: center;
 }
-.date-input .date-part-box .select { flex: none; min-width: 0; }
+.date-input { --date-arrow: 1.5rem; }
+/* The arrow lies over the part's right edge instead of narrowing it. */
+.date-input .date-part-box .select {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  width: var(--date-arrow);
+}
+.date-input .date-part-box .select .select-button.arrow-only { width: 100%; padding: 0; }
 .date-input .select-button.arrow-only { padding: 0 var(--s2); color: var(--ink-faint); font-size: 0.8rem; }
 .date-input .select-button.arrow-only:hover { color: var(--ink); }
 .date-input button.ghost {
@@ -1196,6 +1206,9 @@ dialog.modal::backdrop { background: var(--scrim); }
 /* The date block is one field: it stands as tall as the ones beside it, and
    its parts fill it rather than adding their height to its border. */
 .toolbar .date-input { height: 36px; min-height: 0; width: auto; }
+/* Its parts fill the inside of that frame; at the toolbar's input height
+   they would hang a border's width below it and sit low. */
+.toolbar .date-input .date-part { height: auto; }
 .toolbar .select-button { height: 36px; min-height: 0; padding-block: 0; }
 .toolbar input[name="q"] { min-width: 16rem; }
 
@@ -2044,3 +2057,10 @@ dialog.modal.drawer form.stack { grid-template-columns: minmax(0, 1fr); }
   font-size: 1.1rem;
 }
 .note-toggles { display: flex; flex-wrap: wrap; gap: var(--s2); }
+/* Adding to a history: the note takes the room, the date only what it needs,
+   and the row runs the log's full width. */
+.toolbar.log-add {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr) auto;
+}
+.toolbar.log-add input[name="note"] { width: 100%; }

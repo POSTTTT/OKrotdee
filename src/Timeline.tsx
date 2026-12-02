@@ -167,7 +167,7 @@ export default function Timeline({
         {entries.length > 0 && <p className="log-end">{bottom}</p>}
         {entries.length === 0 && <p className="empty">{t("none_yet")}</p>}
       </div>
-      <ConfirmForm className="toolbar" onSubmit={add}>
+      <ConfirmForm className="toolbar log-add" onSubmit={add}>
         <DateInput name="event_date" defaultValue={todayIso()} required />
         <input name="note" placeholder={t("add_note")} required />
         <button type="submit" disabled={busy}>
