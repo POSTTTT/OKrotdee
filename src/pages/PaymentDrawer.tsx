@@ -16,7 +16,7 @@ import {
   type InstallmentRow,
   type LateFeeKind,
 } from "../db";
-import { errorMessage } from "../errors";
+import { errorMessage, errorText } from "../errors";
 import { formatBaht, splitPayment, toSatang, todayIso } from "../money";
 import { payment as validatePayment, ValidationError } from "../validate";
 
@@ -46,6 +46,7 @@ export default function PaymentDrawer({
   downOwing,
   downParts,
   lateOwing,
+  onPartlySaved,
   onDone,
 }: {
   contractId: number;
@@ -56,6 +57,8 @@ export default function PaymentDrawer({
   /** The down payment's promised parts still short, oldest first. */
   downParts: { due_on: string; balance: number }[];
   lateOwing: Record<LateFeeKind, number>;
+  /** Some of the money was written before a failure: what is owed has changed. */
+  onPartlySaved: () => void;
   onDone: () => void;
 }) {
   const { db, t } = useApp();
@@ -211,6 +214,10 @@ export default function PaymentDrawer({
     try {
       const amount = toSatang(receivedText);
       validatePayment(amount, paidOn, todayIso());
+      // Money for "installments" with none picked would be written nowhere.
+      if (picked.some((key) => groups[key]?.length && tickedIn(key).length === 0)) {
+        throw new ValidationError("err_payment_pick");
+      }
       if (picked.some((key) => !(partOf(key) >= 0))) throw new ValidationError("err_invalid_amount");
       if (assigned !== amount) throw new ValidationError("err_payment_unassigned");
       setAsking(entries());
@@ -222,15 +229,28 @@ export default function PaymentDrawer({
   const save = async (list: ReturnType<typeof entries>) => {
     setAsking(null);
     setBusy(true);
+    let written = false;
     try {
       for (const entry of list) {
         // A fixed fee is marked paid in full; the rest skip a zero.
-        if (entry.amount > 0 || entry.fixed) await entry.save(paidOn, entry.amount);
+        if (entry.amount > 0 || entry.fixed) {
+          await entry.save(paidOn, entry.amount);
+          written = true;
+        }
       }
       await syncContractStatus(db, contractId);
       onDone();
     } catch (e) {
-      setError(errorMessage(e, t));
+      const message = errorMessage(e, t);
+      setError(written ? `${errorText("err_payment_partly_saved", t)} — ${message}` : message);
+      if (written) {
+        // Emptied, so pressing save again cannot record the same money twice.
+        setPicked([]);
+        setTicked({});
+        setParts({});
+        setReceivedText("");
+        onPartlySaved();
+      }
     } finally {
       setBusy(false);
     }

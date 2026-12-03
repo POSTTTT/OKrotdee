@@ -1008,28 +1008,43 @@ export async function getContract(db: Db, id: number): Promise<ContractRow | und
  * Money paid past what an installment owes counts toward the next ones of the
  * same contract, in order: 12,000 paid on a 10,000 installment leaves 2,000
  * less owed on the next. The payments stay as entered; only paid_total (and
- * last_paid_on, where the carried money is the latest) is what each
- * installment is credited with. The last installment keeps any money past it.
- * Rows come back in the order given.
+ * last_paid_on, the day the last money it needed came in) is what each
+ * installment is credited with. Money is used in the order it was paid, so any
+ * that comes after an installment is covered does not make it late. The last
+ * installment keeps any money past it. Rows come back in the order given.
  */
-export function carryOverpayments<T extends InstallmentRow>(rows: T[]): T[] {
+export function carryOverpayments<T extends InstallmentRow>(
+  rows: T[],
+  payments: Pick<Payment, "installment_id" | "paid_on" | "amount">[],
+): T[] {
   const out = rows.map((r) => ({ ...r }));
   const byContract = new Map<number, T[]>();
   for (const r of out) byContract.set(r.contract_id, [...(byContract.get(r.contract_id) ?? []), r]);
+  type Money = { paid_on: string; amount: number };
+  const own = new Map<number, Money[]>();
+  for (const p of payments) own.set(p.installment_id, [...(own.get(p.installment_id) ?? []), p]);
   for (const list of byContract.values()) {
     list.sort((a, b) => a.seq - b.seq);
-    let carry = 0;
-    let carryOn: string | null = null;
+    let carry: Money[] = [];
     for (const [index, r] of list.entries()) {
-      if (carry > 0 && carryOn && (!r.last_paid_on || carryOn > r.last_paid_on)) {
-        r.last_paid_on = carryOn;
+      const money = [...carry, ...(own.get(r.id) ?? [])].sort((a, b) =>
+        a.paid_on.localeCompare(b.paid_on),
+      );
+      let owed = Math.max(r.amount_due + r.late_fee, 0);
+      carry = [];
+      r.paid_total = 0;
+      r.last_paid_on = null;
+      for (const m of money) {
+        const used = Math.min(owed, m.amount);
+        owed -= used;
+        if (used > 0) r.last_paid_on = m.paid_on;
+        const extra = m.amount - used;
+        r.paid_total += used;
+        if (extra === 0) continue;
+        if (index === list.length - 1) r.paid_total += extra;
+        else carry.push({ paid_on: m.paid_on, amount: extra });
       }
-      const available = r.paid_total + carry;
-      const owed = Math.max(r.amount_due + r.late_fee, 0);
-      r.paid_total = index === list.length - 1 ? available : Math.min(available, owed);
-      carry = available - r.paid_total;
-      r.carried_out = carry;
-      if (carry > 0) carryOn = r.last_paid_on;
+      r.carried_out = carry.reduce((sum, m) => sum + m.amount, 0);
     }
   }
   return out;
@@ -1038,6 +1053,11 @@ export function carryOverpayments<T extends InstallmentRow>(rows: T[]): T[] {
 export async function installmentsFor(db: Db, contractId: number): Promise<InstallmentRow[]> {
   return carryOverpayments(
     await db.select<InstallmentRow>(INSTALLMENTS_SQL("i.contract_id = ?"), [contractId]),
+    await db.select<Payment>(
+      "SELECT p.* FROM payments p JOIN installments i ON i.id = p.installment_id" +
+        " WHERE i.contract_id = ? ORDER BY p.id",
+      [contractId],
+    ),
   );
 }
 
@@ -1056,6 +1076,27 @@ export async function paymentsFor(db: Db, installmentId: number): Promise<Paymen
   );
 }
 
+/** Whether a contract written after this one took its car. */
+async function carMovedOn(db: Db, contract: ContractRow): Promise<boolean> {
+  return (await carContracts(db, contract.car_id)).some(
+    (c) => c.id > contract.id && c.status !== "cancelled",
+  );
+}
+
+/**
+ * Refuse a correction that would leave money owing on a finished contract
+ * whose car has gone to another: it could not be reopened to collect it.
+ */
+async function checkCanReopen(db: Db, installmentId: number): Promise<void> {
+  const [contract] = await db.select<ContractRow>(
+    "SELECT c.* FROM contracts c JOIN installments i ON i.contract_id = c.id WHERE i.id = ?",
+    [installmentId],
+  );
+  if (contract?.status === "completed" && (await carMovedOn(db, contract))) {
+    throw new Error("err_contract_car_moved");
+  }
+}
+
 /**
  * Move one installment to another day, or change what it asks for, when the
  * client agrees a different arrangement for that month. The rest of the
@@ -1068,6 +1109,8 @@ export async function updateInstallment(
   amountDue: number,
 ): Promise<void> {
   if (!(amountDue > 0)) throw new Error("err_installment_amount_positive");
+  const before = await getInstallment(db, installmentId);
+  if (before && amountDue > before.amount_due) await checkCanReopen(db, installmentId);
   await db.execute("UPDATE installments SET due_date = ?, amount_due = ? WHERE id = ?", [
     dueDate,
     amountDue,
@@ -1110,6 +1153,8 @@ export async function updatePayment(
   method: string | null,
   note: string | null,
 ): Promise<void> {
+  const before = await getPayment(db, id);
+  if (before && amount < before.amount) await checkCanReopen(db, before.installment_id);
   await db.execute(
     "UPDATE payments SET paid_on = ?, amount = ?, method = ?, note = ? WHERE id = ?",
     [paidOn, amount, method, note, id],
@@ -1117,6 +1162,8 @@ export async function updatePayment(
 }
 
 export async function deletePayment(db: Db, id: number): Promise<void> {
+  const payment = await getPayment(db, id);
+  if (payment) await checkCanReopen(db, payment.installment_id);
   await db.execute("DELETE FROM payments WHERE id = ?", [id]);
 }
 
@@ -1149,7 +1196,7 @@ export async function syncContractStatus(db: Db, contractId: number): Promise<vo
 
   const rows = await installmentsFor(db, contractId);
   const owed = rows.some((r) => outstanding(r.amount_due, r.late_fee, r.paid_total) > 0);
-  if (!owed) return;
+  if (!owed || (await carMovedOn(db, contract))) return;
 
   // A payment was corrected downwards or removed, so the contract is running
   // again and the car is not sold after all.
@@ -1200,6 +1247,10 @@ export async function undoRefinance(db: Db, contractId: number): Promise<void> {
   if (!contract) throw new Error("err_no_such_contract");
   if (contract.status !== "refinanced") return;
   if (await refinancedInto(db, contractId)) return;
+  const car = await getCar(db, contract.car_id);
+  if (car?.status !== "available" || (await carMovedOn(db, contract))) {
+    throw new Error("err_contract_car_moved");
+  }
   await db.execute("UPDATE contracts SET status = 'active' WHERE id = ?", [contractId]);
   await setCarStatus(db, contract.car_id, "on_contract");
   await db.execute("DELETE FROM car_events WHERE contract_id = ? AND type = 'refinanced'", [
@@ -1480,19 +1531,14 @@ export async function downFeeFine(
   if (!down) return 0;
   const promised = await feeSchedule(db, down.id);
   const contract = await getContract(db, contractId);
-  // The down payment is one charge, so it is fined under the rules of the day
-  // it fell due.
-  const rules = downRules(
-    contract
-      ? rulesOn(contractRules(contract), await contractRuleChanges(db, contractId), down.due_on)
-      : DEFAULT_RULES,
-  );
+  const base = contract ? contractRules(contract) : DEFAULT_RULES;
+  const changes = await contractRuleChanges(db, contractId);
   return scheduleFee(
     // With no arrangement on file, the whole down payment is due at once.
     promised.length > 0 ? promised : [{ due_on: down.due_on, amount: down.amount }],
     await feePayments(db, down.id),
     today,
-    rules,
+    (dueOn) => downRules(rulesOn(base, changes, dueOn)),
   );
 }
 
@@ -1695,7 +1741,13 @@ export async function activeInstallments(db: Db): Promise<DashboardRow[]> {
       " WHERE c.status = 'active'" +
       " GROUP BY i.id ORDER BY i.due_date, i.id",
   );
-  return carryOverpayments(rows);
+  return carryOverpayments(
+    rows,
+    await db.select<Payment>(
+      "SELECT p.* FROM payments p JOIN installments i ON i.id = p.installment_id" +
+        " JOIN contracts c ON c.id = i.contract_id WHERE c.status = 'active' ORDER BY p.id",
+    ),
+  );
 }
 
 /**

@@ -274,7 +274,7 @@ export default function ContractDetail() {
           {(contract.refinanced_from || successor) && <b> #{place}</b>}
           {refinancedDate && ` - ${formatDate(refinancedDate)}`}
         </span>
-        <span className={`tag ${flag}`}>{t(flag)}</span>
+        {contract.status === "active" && <span className={`tag ${flag}`}>{t(flag)}</span>}
       </div>
       <dl className="facts">
         <div>
@@ -540,7 +540,10 @@ export default function ContractDetail() {
           <button className="ghost" onClick={() => setHistory(true)}>
             {t("payment_history")}
           </button>
-          <button onClick={() => setDrawer(true)}>{t("record_payment")}</button>
+          {/* Only a running contract takes money. */}
+          {contract.status === "active" && (
+            <button onClick={() => setDrawer(true)}>{t("record_payment")}</button>
+          )}
         </div>,
         document.body,
       )}
@@ -622,7 +625,7 @@ export default function ContractDetail() {
           <PaymentHistory contractId={contract.id} />
         </Modal>
       )}
-      {drawer && (
+      {drawer && contract.status === "active" && (
         <Modal
           className="drawer"
           onClose={() => {
@@ -650,6 +653,7 @@ export default function ContractDetail() {
             ).flatMap((p) =>
               p.covered < p.amount ? [{ due_on: p.due_on, balance: p.amount - p.covered }] : [],
             )}
+            onPartlySaved={load}
             lateOwing={{ installment: lateFeeTotal - lateFeePaid, down: downFine - downFinePaid }}
             onDone={() => {
               setDrawer(false);

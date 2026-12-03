@@ -324,8 +324,12 @@ export default function ContractForm() {
               className="ghost"
               disabled={busy}
               onClick={async () => {
-                await undoRefinance(db, previous.id);
-                navigate(`/contracts/${previous.id}`);
+                try {
+                  await undoRefinance(db, previous.id);
+                  navigate(`/contracts/${previous.id}`);
+                } catch (e) {
+                  setError(errorMessage(e, t));
+                }
               }}
             >
               {t("cancel_refinance")}

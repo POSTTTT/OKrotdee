@@ -32,11 +32,14 @@ export const ERROR_CODES: Record<string, string> = {
   err_installment_min_one: "E3005",
   err_no_such_contract: "E3006",
   err_rules_invalid: "E3007",
+  err_contract_car_moved: "E3008",
   // 4xxx money
   err_payment_amount_positive: "E4001",
   err_payment_date_future: "E4002",
   err_invalid_amount: "E4003",
   err_payment_unassigned: "E4004",
+  err_payment_pick: "E4005",
+  err_payment_partly_saved: "E4006",
   // 5xxx data, files and updates
   err_data_folder_missing: "E5001",
   err_backup_failed: "E5002",

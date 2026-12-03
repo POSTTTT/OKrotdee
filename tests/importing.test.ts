@@ -34,6 +34,21 @@ describe("readSheet", () => {
     ]);
   });
 
+  it("keeps an Excel date on its day in Thailand's timezone", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "Asia/Bangkok";
+    try {
+      const sheet = { "!ref": "A1", A1: { t: "n", v: 46157, z: "yyyy-mm-dd" } };
+      const book = utils.book_new();
+      utils.book_append_sheet(book, sheet, "a");
+      const bytes = new Uint8Array(write(book, { type: "array", bookType: "xlsx" }));
+      expect(readSheet(bytes, "cars.xlsx")).toEqual([["2026-05-15"]]);
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+
   it("leaves a csv's leading zeros and dates alone", () => {
     expect(readSheet(csv("phone,date\n0812345678,15/02/2025\n"), "x.CSV")).toEqual([
       ["phone", "date"],

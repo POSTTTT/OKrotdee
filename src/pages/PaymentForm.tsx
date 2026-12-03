@@ -164,11 +164,14 @@ export default function PaymentForm({
                       className="danger"
                       disabled={busy}
                       onConfirm={async () => {
+                        setError(null);
                         setBusy(true);
                         try {
                           await deletePayment(db, p.id);
                           await syncContractStatus(db, installment.contract_id);
                           done();
+                        } catch (e) {
+                          setError(errorMessage(e, t));
                         } finally {
                           setBusy(false);
                         }

@@ -155,7 +155,7 @@ describe("data from older versions", () => {
       expect(formatBaht(owed)).not.toContain("NaN");
       installmentState(r.amount_due, r.late_fee, r.paid_total, r.due_date, "2026-11-28");
     }
-    noNaN(carryOverpayments([]));
+    noNaN(carryOverpayments([], []));
   });
 
   it("builds the dashboard and calendar from them", async () => {

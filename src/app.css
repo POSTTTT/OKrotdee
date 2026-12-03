@@ -427,7 +427,7 @@ dl.facts > div.rules dd {
   display: grid;
   grid-template-columns: auto auto;
   justify-content: space-between;
-  gap: 0.15rem var(--s3);
+  gap: 0.15rem var(--s1);
   margin-top: var(--s1);
   font-size: 0.9rem;
   letter-spacing: 0;
@@ -2097,6 +2097,8 @@ dialog.modal form.rules-form {
   align-items: end;
 }
 dialog.modal form.rules-form > div:last-child { grid-column: 1 / -1; }
+/* A quarter of the row cuts off the month and the year. */
+dialog.modal form.rules-form > label:has(.date-input) { grid-column: span 2; }
 /* The kind dropdown stands as tall as the date beside it. */
 .timeline .card .meta > .select { flex: none; }
 /* The kind's own, not the date's parts, which fill their 36px box. */

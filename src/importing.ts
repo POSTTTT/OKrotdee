@@ -55,6 +55,8 @@ export function readSheet(bytes: Uint8Array, fileName: string): string[][] {
     header: 1,
     raw: true,
     defval: "",
+    // Without it dates come back as local midnight, the day before in UTC.
+    UTC: true,
   });
   return rows
     .map((row) =>

@@ -214,17 +214,19 @@ export function settledOn(
  * Payments cover the promised parts in date order, so a part counts as met on
  * the day the money reaching it arrives. Keeping to the arrangement — 10,000
  * on the 15th and 10,000 on the 19th, both promised — costs nothing.
+ * Each part is fined under the rules of the day it fell due.
  */
 export function scheduleFee(
   promised: { due_on: string; amount: number }[],
   payments: { paid_on: string; amount: number }[],
   today: string,
-  rules: Rules = DEFAULT_RULES,
+  rulesFor: (dueOn: string) => Rules = () => DEFAULT_RULES,
 ): number {
   let target = 0;
   let fee = 0;
   for (const part of [...promised].sort((a, b) => a.due_on.localeCompare(b.due_on))) {
     target += part.amount;
+    const rules = rulesFor(part.due_on);
     fee += lateFee(part.amount, lateCount(part.due_on, settledOn(target, payments) ?? today, rules), rules);
   }
   return fee;

@@ -842,6 +842,40 @@ describe("one live contract per car", () => {
     expect(await listContracts(db, "active")).toHaveLength(1);
   });
 
+  it("refuses to undo a refinancing once the car is on another contract or sold", async () => {
+    const { db, id } = await contracted();
+    await refinanceContract(db, id);
+    await setCarStatus(db, 1, "sold");
+    await expect(undoRefinance(db, id)).rejects.toThrow("err_contract_car_moved");
+    await setCarStatus(db, 1, "available");
+    await createContract(db, CONTRACT);
+    await expect(undoRefinance(db, id)).rejects.toThrow("err_contract_car_moved");
+    expect(await listContracts(db, "active")).toHaveLength(1);
+  });
+
+  it("keeps a finished contract closed once its car is on another", async () => {
+    const db = await seeded();
+    const id = await createContract(db, { ...CONTRACT, installment_count: 1 });
+    const [only] = await installmentsFor(db, id);
+    await addPayment(db, only.id, "2026-09-15", CONTRACT.installment_amount, null, null);
+    await syncContractStatus(db, id);
+    await setCarStatus(db, 1, "available");
+    await createContract(db, CONTRACT);
+
+    const [paid] = await paymentsFor(db, only.id);
+    const moved = "err_contract_car_moved";
+    await expect(deletePayment(db, paid.id)).rejects.toThrow(moved);
+    await expect(updatePayment(db, paid.id, "2026-09-15", 100, null, null)).rejects.toThrow(moved);
+    await expect(updateInstallment(db, only.id, "2026-09-15", 9_000_000)).rejects.toThrow(moved);
+    // The day can still be put right: it leaves nothing owing.
+    await updatePayment(db, paid.id, "2026-09-14", paid.amount, null, null);
+
+    await db.execute("DELETE FROM payments WHERE id = ?", [paid.id]);
+    await syncContractStatus(db, id);
+    expect((await getContract(db, id))?.status).toBe("completed");
+    expect(await listContracts(db, "active")).toHaveLength(1);
+  });
+
   it("finds the active contract on a car and nothing on a free one", async () => {
     const { db, id } = await contracted();
     expect((await activeContractForCar(db, 1))?.id).toBe(id);
@@ -1125,6 +1159,37 @@ describe("last payment date", () => {
     expect(rows[0].last_paid_on).toBe("2026-09-20");
     expect(rows[1].last_paid_on).toBeNull();
     expect((await getInstallment(db, second.id))?.last_paid_on).toBeNull();
+  });
+});
+
+describe("the day an installment was covered", () => {
+  const full = CONTRACT.installment_amount;
+
+  it("is not moved by money that came after it was paid", async () => {
+    const db = await seeded();
+    const [first, second] = await installmentsFor(db, await createContract(db, CONTRACT));
+    await addPayment(db, first.id, "2026-09-15", full, null, null);
+    await addPayment(db, first.id, "2026-12-01", 10000, null, null);
+    expect((await getInstallment(db, first.id))?.last_paid_on).toBe("2026-09-15");
+    expect((await getInstallment(db, second.id))?.last_paid_on).toBe("2026-12-01");
+  });
+
+  it("is not moved by an earlier installment overpaid late", async () => {
+    const db = await seeded();
+    const [first, second] = await installmentsFor(db, await createContract(db, CONTRACT));
+    await addPayment(db, second.id, "2026-10-15", full, null, null);
+    await addPayment(db, first.id, "2026-12-01", full + 10000, null, null);
+    expect((await getInstallment(db, second.id))?.last_paid_on).toBe("2026-10-15");
+  });
+
+  it("is not moved on the last installment, which keeps the extra", async () => {
+    const db = await seeded();
+    const id = await createContract(db, { ...CONTRACT, installment_count: 1 });
+    const [only] = await installmentsFor(db, id);
+    await addPayment(db, only.id, "2026-09-15", full, null, null);
+    await addPayment(db, only.id, "2026-12-01", 10000, null, null);
+    const row = await getInstallment(db, only.id);
+    expect([row?.last_paid_on, row?.paid_total]).toEqual(["2026-09-15", full + 10000]);
   });
 });
 

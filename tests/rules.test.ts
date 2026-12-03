@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import {
   activeInstallments,
+  addFeeSchedulePart,
+  contractFees,
   contractRuleChanges,
   contractRules,
   createCar,
   createClient,
   createContract,
+  downFeeFine,
   getContract,
+  saveFee,
   setContractRules,
   setShopRules,
   shopRules,
@@ -149,6 +153,18 @@ describe("shop and contract rules", () => {
     expect(rulesOn(base, changes, "2026-10-15")).toEqual(DEFAULT_RULES);
     expect(rulesOn(base, changes, "2026-11-15")).toEqual(RULES);
     expect(await shopRules(db)).toEqual(DEFAULT_RULES);
+  });
+
+  it("fines each down payment part under the rules of the day it fell due", async () => {
+    const db = await seeded();
+    const id = await createContract(db, { ...CONTRACT, down_payment: 2_000_000 });
+    const [down] = await contractFees(db, id);
+    await saveFee(db, id, { ...down, due_on: "2026-01-01" }, down.id);
+    await addFeeSchedulePart(db, down.id, "2026-01-01", 1_000_000);
+    await addFeeSchedulePart(db, down.id, "2026-03-01", 1_000_000);
+    await setContractRules(db, id, { ...DEFAULT_RULES, downFeePercent: 10 }, "2026-02-01");
+    // January's part is three times late at 15%; March's once, at the new 10%.
+    expect(await downFeeFine(db, id, "2026-03-10")).toBe(3 * 150_000 + 100_000);
   });
 
   it("gives the dashboard the rules in force today", async () => {

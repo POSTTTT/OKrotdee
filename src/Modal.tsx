@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type SyntheticEvent } from "react";
 
 /**
  * A native dialog, so Escape, focus trapping and the backdrop come from the
@@ -46,12 +46,25 @@ export default function Modal({
     // Set up once, when it opens: onClose is a new function every render.
   }, []);
 
+  // React passes these events up to a dialog this one was opened from; only
+  // its own may close it, or Escape on a question would close the form too.
+  const closeOwn = (event: SyntheticEvent) => {
+    if (event.target === event.currentTarget) onClose();
+  };
+
   return (
-    <dialog ref={ref} className={`modal ${className}`} onCancel={onClose} onClose={onClose}>
+    <dialog
+      ref={ref}
+      className={`modal ${className}`}
+      onCancel={closeOwn}
+      onClose={closeOwn}
+      // A dialog opened from a table row is not a click on that row.
+      onClick={(event) => event.stopPropagation()}
+    >
       {children}
       {/* Last in the DOM so opening the dialog puts the caret in the first
           field, not on the way out. Placed in the corner by the stylesheet. */}
-      <button className="ghost close" onClick={onClose} aria-label="close">
+      <button type="button" className="ghost close" onClick={onClose} aria-label="close">
         ×
       </button>
     </dialog>
