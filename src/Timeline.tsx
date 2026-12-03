@@ -56,7 +56,7 @@ export default function Timeline({
   const { lang, t, newestFirst } = useApp();
   const [busy, setBusy] = useState(false);
   // The entry open for correction, and what it is being changed to.
-  const [editing, setEditing] = useState<number | null>(null);
+  const [editing, setEditing] = useState<LogEntry | null>(null);
   const [editDate, setEditDate] = useState("");
   const [editType, setEditType] = useState("");
   const [editLabel, setEditLabel] = useState("");
@@ -81,6 +81,13 @@ export default function Timeline({
     known.current = new Set(entries.map((e) => e.id));
   }, [entries]);
 
+  // The notes drawer beside the log can change the entry open here: saving the
+  // old words would undo that, so the correction closes and shows the new ones.
+  useEffect(() => {
+    const now = entries.find((e) => e.id === editing?.id);
+    if (editing && JSON.stringify(now) !== JSON.stringify(editing)) setEditing(null);
+  }, [entries]);
+
   // Stored oldest first; turned round when the staff chose newest on top.
   const shown = newestFirst ? [...entries].reverse() : entries;
   const top = t(newestFirst ? "log_newer" : "log_older");
@@ -102,7 +109,7 @@ export default function Timeline({
                 <span className={`dot ${e.type}`} />
               </span>
               <div className="card">
-                {editing === e.id ? (
+                {editing?.id === e.id ? (
                   <>
                     <div className="meta">
                       {/* The kind of entry can be put right too; one not
@@ -187,7 +194,7 @@ export default function Timeline({
                             type="button"
                             className="ghost"
                             onClick={() => {
-                              setEditing(e.id);
+                              setEditing(e);
                               setEditDate(e.event_date);
                               setEditType(e.label ? CUSTOM : e.type);
                               setEditLabel(e.label ?? "");

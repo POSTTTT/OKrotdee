@@ -559,7 +559,7 @@ export async function setClientEvent(
     "UPDATE client_events SET event_date = ?, note = ?, type = COALESCE(?, type), label = ? WHERE id = ?",
     [eventDate, note, type ?? null, label, id],
   );
-  await syncRefinancedDate(db, "client_events", "car_events", id, eventDate);
+  await syncEventDate(db, "client_events", "car_events", id, eventDate);
 }
 
 // A client's and a car's history both hold the notes staff write on them;
@@ -792,15 +792,14 @@ export async function setCarEvent(
     "UPDATE car_events SET event_date = ?, note = ?, type = COALESCE(?, type), label = ? WHERE id = ?",
     [eventDate, note, type ?? null, label, id],
   );
-  await syncRefinancedDate(db, "car_events", "client_events", id, eventDate);
+  await syncEventDate(db, "car_events", "client_events", id, eventDate);
 }
 
 /**
- * A refinancing is one event written in two logs, and the contract reads its
- * day off them. Correcting it in one log has to move the other, or the two
- * histories disagree about a day the contract itself shows.
+ * What happens to a contract is one event written in two logs. Correcting its
+ * day in one has to move the other, or the two histories disagree.
  */
-async function syncRefinancedDate(
+async function syncEventDate(
   db: Db,
   edited: "car_events" | "client_events",
   other: "car_events" | "client_events",
@@ -809,8 +808,8 @@ async function syncRefinancedDate(
 ): Promise<void> {
   // The table names are this function's own, not anything that came in.
   await db.execute(
-    `UPDATE ${other} SET event_date = ? WHERE type = 'refinanced' AND contract_id =` +
-      ` (SELECT contract_id FROM ${edited} WHERE id = ? AND type = 'refinanced')`,
+    `UPDATE ${other} SET event_date = ? WHERE (contract_id, type) =` +
+      ` (SELECT contract_id, type FROM ${edited} WHERE id = ?)`,
     [eventDate, id],
   );
 }
@@ -1202,11 +1201,25 @@ export async function syncContractStatus(db: Db, contractId: number): Promise<vo
   // again and the car is not sold after all.
   await db.execute("UPDATE contracts SET status = 'active' WHERE id = ?", [contractId]);
   await setCarStatus(db, contract.car_id, "on_contract");
-  // Nor was it completed: both logs lose the entry, as undoRefinance does.
+  await removeContractEvent(db, contractId, "contract_completed");
+}
+
+/**
+ * Take back an entry a contract wrote in both logs, for something that did not
+ * happen after all. Words staff added to it stay, as a note of their own.
+ */
+async function removeContractEvent(
+  db: Db,
+  contractId: number,
+  type: "contract_completed" | "refinanced",
+): Promise<void> {
   for (const table of ["car_events", "client_events"]) {
-    await db.execute(`DELETE FROM ${table} WHERE contract_id = ? AND type = 'contract_completed'`, [
-      contractId,
-    ]);
+    await db.execute(
+      `UPDATE ${table} SET type = 'note', contract_id = NULL` +
+        " WHERE contract_id = ? AND type = ? AND note IS NOT NULL",
+      [contractId, type],
+    );
+    await db.execute(`DELETE FROM ${table} WHERE contract_id = ? AND type = ?`, [contractId, type]);
   }
 }
 
@@ -1253,13 +1266,7 @@ export async function undoRefinance(db: Db, contractId: number): Promise<void> {
   }
   await db.execute("UPDATE contracts SET status = 'active' WHERE id = ?", [contractId]);
   await setCarStatus(db, contract.car_id, "on_contract");
-  await db.execute("DELETE FROM car_events WHERE contract_id = ? AND type = 'refinanced'", [
-    contractId,
-  ]);
-  await db.execute(
-    "DELETE FROM client_events WHERE contract_id = ? AND type = 'refinanced'",
-    [contractId],
-  );
+  await removeContractEvent(db, contractId, "refinanced");
 }
 
 /** The day this contract was refinanced, off the entry its logs were given. */
@@ -1348,7 +1355,14 @@ export async function deleteContract(db: Db, contractId: number): Promise<void> 
     contractId,
   ]);
   await db.execute("DELETE FROM contracts WHERE id = ?", [contractId]);
-  if (contract.status === "active") await setCarStatus(db, contract.car_id, "available");
+  // A sold or repossessed car is freed only if this contract made it so.
+  const car = await getCar(db, contract.car_id);
+  const left =
+    (contract.status === "completed" && car?.status === "sold") ||
+    (contract.status === "repossessed" && car?.status === "repossessed");
+  if (contract.status === "active" || (left && !(await carMovedOn(db, contract)))) {
+    await setCarStatus(db, contract.car_id, "available");
+  }
 }
 
 export type FeeType = "down" | "insurance";

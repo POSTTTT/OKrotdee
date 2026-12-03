@@ -122,10 +122,13 @@ export default function NotesDrawer({
     setFormKey((k) => k + 1);
   };
 
-  // A note deleted in the history beside the drawer can no longer be corrected:
-  // saving it would write to no row.
+  // The history beside the drawer can delete or change the note being corrected:
+  // saving the old form would write to no row, or put the old words back.
   useEffect(() => {
-    if (edit && notes && !notes.some((n) => n.id === edit.id)) clearForm();
+    if (!edit || !notes) return;
+    const now = notes.find((n) => n.id === edit.id);
+    if (!now) clearForm();
+    else if (JSON.stringify(now) !== JSON.stringify(edit)) startEdit(now);
   }, [notes, edit]);
 
   if (!notes) return <p>{t("loading")}</p>;
@@ -148,8 +151,9 @@ export default function NotesDrawer({
         note: text("note"),
         ...(kinds && {
           general: place === "general",
-          type: place === "history" && kind !== CUSTOM ? kind : "note",
-          label: place === "history" && kind === CUSTOM ? text("label") : null,
+          // A general note keeps its kind, for when it goes back to the history.
+          type: kind !== CUSTOM ? kind : "note",
+          label: kind === CUSTOM ? (text("label") ?? edit?.label ?? null) : null,
         }),
       };
       await save(fields, edit?.id ?? null);
@@ -359,7 +363,16 @@ export default function NotesDrawer({
           )}
           <label>
             {t("note")}
-            <textarea name="note" rows={3} required={!fixedPart} defaultValue={edit?.note ?? ""} />
+            <textarea
+              name="note"
+              rows={3}
+              required={!fixedPart}
+              defaultValue={edit?.note ?? ""}
+              // Spaces alone would pass required, then save as a note with no words.
+              onChange={(event) => {
+                if (!event.target.value.trim()) event.target.value = "";
+              }}
+            />
           </label>
           <div className="toolbar">
             <button type="submit" disabled={busy}>

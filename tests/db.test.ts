@@ -779,6 +779,52 @@ describe("refinancing", () => {
     expect(await refinancedOn(db, id)).toBe("2026-03-04");
   });
 
+  it("moves the day a contract started in both logs", async () => {
+    const { db } = await contracted();
+    const started = (await carEvents(db, 1)).find((e) => e.type === "contract_started")!;
+    await setCarEvent(db, started.id, "2026-01-02", null);
+    const inClient = (await clientEvents(db, 1)).find((e) => e.type === "contract_started")!;
+    expect(inClient.event_date).toBe("2026-01-02");
+  });
+
+  it("keeps what staff wrote on a completion that is taken back", async () => {
+    const { db, id } = await contracted();
+    for (const i of await installmentsFor(db, id)) {
+      await addPayment(db, i.id, "2026-01-05", i.amount_due, null, null);
+    }
+    await syncContractStatus(db, id);
+    const done = (await carEvents(db, 1)).find((e) => e.type === "contract_completed")!;
+    await setCarEvent(db, done.id, "2026-01-05", "handed over both keys");
+    const [first] = await installmentsFor(db, id);
+    await deletePayment(db, (await paymentsFor(db, first.id))[0].id);
+    await syncContractStatus(db, id);
+    const log = await carEvents(db, 1);
+    expect(log.some((e) => e.type === "contract_completed")).toBe(false);
+    expect(log.find((e) => e.note === "handed over both keys")?.type).toBe("note");
+    expect((await clientEvents(db, 1)).map((e) => e.type)).toEqual(["contract_started"]);
+  });
+
+  it("frees the car when the contract that sold it is deleted", async () => {
+    const { db, id } = await contracted();
+    for (const i of await installmentsFor(db, id)) {
+      await addPayment(db, i.id, "2026-01-05", i.amount_due, null, null);
+    }
+    await syncContractStatus(db, id);
+    expect((await getCar(db, 1))?.status).toBe("sold");
+    await deleteContract(db, id);
+    expect((await getCar(db, 1))?.status).toBe("available");
+  });
+
+  it("leaves the car alone when a later contract sold it", async () => {
+    const { db, id } = await contracted();
+    await repossessContract(db, id);
+    await setCarStatus(db, 1, "available");
+    const second = await createContract(db, CONTRACT);
+    await repossessContract(db, second);
+    await deleteContract(db, id);
+    expect((await getCar(db, 1))?.status).toBe("repossessed");
+  });
+
   it("has no day to show before it is refinanced", async () => {
     const { db, id } = await contracted();
     expect(await refinancedOn(db, id)).toBeNull();
