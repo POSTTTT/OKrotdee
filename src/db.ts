@@ -1718,6 +1718,8 @@ export type PaidKind =
   | "late_down";
 
 export interface PaidEntry {
+  /** Its row in the table that kind of payment is kept in. */
+  id: number;
   paid_on: string;
   kind: PaidKind;
   /** The installment's number, for money against one. */
@@ -1732,19 +1734,34 @@ export interface PaidEntry {
  */
 export async function paymentHistory(db: Db, contractId: number): Promise<PaidEntry[]> {
   return db.select<PaidEntry>(
-    "SELECT p.paid_on, 'installment' AS kind, i.seq, p.amount FROM payments p" +
+    "SELECT p.id, p.paid_on, 'installment' AS kind, i.seq, p.amount FROM payments p" +
       " JOIN installments i ON i.id = p.installment_id WHERE i.contract_id = ?" +
-      " UNION ALL SELECT fp.paid_on, 'down', NULL, fp.amount FROM fee_payments fp" +
+      " UNION ALL SELECT fp.id, fp.paid_on, 'down', NULL, fp.amount FROM fee_payments fp" +
       " JOIN fees f ON f.id = fp.fee_id WHERE f.contract_id = ? AND f.type = 'down'" +
-      " UNION ALL SELECT paid_on, 'insurance', NULL, amount FROM fees" +
+      " UNION ALL SELECT id, paid_on, 'insurance', NULL, amount FROM fees" +
       " WHERE contract_id = ? AND type = 'insurance' AND paid_on IS NOT NULL" +
-      " UNION ALL SELECT officer_paid_on, 'officer', NULL, officer_amount FROM fees" +
+      " UNION ALL SELECT id, officer_paid_on, 'officer', NULL, officer_amount FROM fees" +
       " WHERE contract_id = ? AND officer_paid_on IS NOT NULL AND officer_amount IS NOT NULL" +
-      " UNION ALL SELECT paid_on, 'late_' || kind, NULL, amount FROM late_fee_payments" +
+      " UNION ALL SELECT id, paid_on, 'late_' || kind, NULL, amount FROM late_fee_payments" +
       " WHERE contract_id = ?" +
       " ORDER BY paid_on DESC, kind, seq",
     [contractId, contractId, contractId, contractId, contractId],
   );
+}
+
+/** Remove one payment from the history; what it paid is owed again. */
+export async function deletePaidEntry(
+  db: Db,
+  contractId: number,
+  { id, kind }: Pick<PaidEntry, "id" | "kind">,
+): Promise<void> {
+  if (kind === "installment") await deletePayment(db, id);
+  else if (kind === "down") await deleteFeePayment(db, id);
+  // These two are paid in one go, marked on the charge itself, which stays.
+  else if (kind === "insurance") await db.execute("UPDATE fees SET paid_on = NULL WHERE id = ?", [id]);
+  else if (kind === "officer") await db.execute("UPDATE fees SET officer_paid_on = NULL WHERE id = ?", [id]);
+  else await deleteLateFeePayment(db, id);
+  await syncContractStatus(db, contractId);
 }
 
 export interface DashboardRow extends InstallmentRow {

@@ -625,7 +625,7 @@ export default function ContractDetail() {
       )}
       {history && (
         <Modal className="drawer" onClose={() => setHistory(false)}>
-          <PaymentHistory contractId={contract.id} />
+          <PaymentHistory contractId={contract.id} onChange={load} />
         </Modal>
       )}
       {drawer && contract.status === "active" && (

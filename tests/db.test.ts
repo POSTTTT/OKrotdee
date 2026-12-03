@@ -85,6 +85,7 @@ import {
   type Client,
   joinPlates,
   normalizePlate,
+  deletePaidEntry,
   type Db,
 } from "../src/db";
 import { contractFlag, outstanding, overdueCount, todayIso } from "../src/money";
@@ -1688,11 +1689,34 @@ describe("paymentHistory", () => {
     await addFeePayment(db, down.id, "2026-09-15", 500000);
     await saveLateFeePayment(db, contractId, "down", { paid_on: "2026-10-01", amount: 20000, note: null });
 
-    expect(await paymentHistory(db, contractId)).toEqual([
+    expect(await paymentHistory(db, contractId)).toMatchObject([
       { paid_on: "2026-10-01", kind: "late_down", seq: null, amount: 20000 },
       { paid_on: "2026-09-15", kind: "down", seq: null, amount: 500000 },
       { paid_on: "2026-09-15", kind: "installment", seq: 1, amount: 1540000 },
     ]);
+  });
+
+  it("deletes each kind of payment, and what it paid is owed again", async () => {
+    const db = await seeded();
+    const contractId = await createContract(db, CONTRACT);
+    const [first] = await installmentsFor(db, contractId);
+    await addPayment(db, first.id, "2026-09-15", 1540000, null, null);
+    const down = (await ensureDownFee(db, contractId))!;
+    await addFeePayment(db, down.id, "2026-09-15", 500000);
+    await saveLateFeePayment(db, contractId, "down", { paid_on: "2026-10-01", amount: 20000, note: null });
+    await saveFee(db, contractId, {
+      type: "insurance", due_on: "2026-09-01", paid_on: "2026-09-02", amount: 100000,
+      officer_amount: 200000, officer_paid_on: "2026-09-03", note: null,
+    });
+    for (let left = 5; left > 0; left--) {
+      const entries = await paymentHistory(db, contractId);
+      expect(entries).toHaveLength(left);
+      await deletePaidEntry(db, contractId, entries[0]);
+      // Only the one asked for went.
+      expect(await paymentHistory(db, contractId)).toEqual(entries.slice(1));
+    }
+    const fee = (await contractFees(db, contractId)).find((f) => f.type === "insurance");
+    expect(fee).toMatchObject({ amount: 100000, paid_on: null, officer_amount: 200000, officer_paid_on: null });
   });
 });
 

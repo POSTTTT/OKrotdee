@@ -2005,7 +2005,9 @@ p.ask .ask-head {
   border-bottom: 1px solid var(--line);
 }
 .pay-history { display: grid; gap: var(--s4); }
-.pay-history h1 { padding-right: 2.25rem; }
+/* Room at the end for the drawer's close button. */
+.pay-head { display: flex; align-items: center; justify-content: space-between; padding-right: 2.5rem; }
+.pay-head h1 { margin: 0; }
 .pay-history .pay-options { display: grid; gap: var(--s2); }
 /* The drawer's choice rows, as buttons: the day at the start, its sum at the end. */
 .pay-history .pay-day {
@@ -2019,7 +2021,21 @@ p.ask .ask-head {
   color: var(--ink);
   text-align: left;
 }
-.pay-history .pay-day:hover { border-color: var(--accent); background: var(--accent-wash); }
+.pay-history button.pay-day:hover { border-color: var(--accent); background: var(--accent-wash); }
+/* The same row while editing: what it paid, and a delete button that fits
+   within the row's own height. */
+.pay-history .pay-entry { align-items: center; gap: var(--s2); }
+.pay-entry > span { font-size: 0.92rem; font-weight: 500; line-height: 1.2; }
+.pay-entry small { flex: 1; min-width: 0; line-height: 1.2; color: var(--ink-soft); }
+.pay-entry > button.danger {
+  margin-block: -0.4rem;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.86rem;
+  background: transparent;
+  color: var(--alarm);
+  border-color: var(--alarm-edge);
+}
+.pay-entry > button.danger:hover { background: var(--alarm-wash); }
 .pay-history dialog table { width: 100%; }
 /* A page opened as a dialog (the down payment, a late fee) keeps its figures
    on one line, the way they read on the page, with room made for them. */
