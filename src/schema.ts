@@ -297,6 +297,17 @@ export const MIGRATIONS = [
   "ALTER TABLE car_events ADD COLUMN label TEXT",
   "ALTER TABLE client_events ADD COLUMN general INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE car_events ADD COLUMN general INTEGER NOT NULL DEFAULT 0",
+  // Reopening a contract once left its completion in the histories. Words staff
+  // added to it stay, as a note of their own.
+  ...["car_events", "client_events"].flatMap((table) => {
+    const stale =
+      " WHERE type = 'contract_completed'" +
+      " AND contract_id IN (SELECT id FROM contracts WHERE status <> 'completed')";
+    return [
+      `UPDATE ${table} SET type = 'note', contract_id = NULL${stale} AND note IS NOT NULL`,
+      `DELETE FROM ${table}${stale}`,
+    ];
+  }),
 ];
 
 /**

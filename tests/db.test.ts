@@ -804,6 +804,22 @@ describe("refinancing", () => {
     expect((await clientEvents(db, 1)).map((e) => e.type)).toEqual(["contract_started"]);
   });
 
+  it("clears a completion an older version left on a running contract", async () => {
+    const { db, id } = await contracted();
+    await addClientEvent(db, 1, "2026-01-05", "contract_completed", id);
+    await addCarEvent(db, 1, "2026-01-05", "contract_completed", id, "kept words");
+    for (const m of MIGRATIONS) await db.execute(m).catch(() => {});
+    expect((await clientEvents(db, 1)).map((e) => e.type)).toEqual(["contract_started"]);
+    expect((await carEvents(db, 1)).find((e) => e.note === "kept words")?.type).toBe("note");
+    // One that did finish keeps its entry.
+    for (const i of await installmentsFor(db, id)) {
+      await addPayment(db, i.id, "2026-01-05", i.amount_due, null, null);
+    }
+    await syncContractStatus(db, id);
+    for (const m of MIGRATIONS) await db.execute(m).catch(() => {});
+    expect((await clientEvents(db, 1)).some((e) => e.type === "contract_completed")).toBe(true);
+  });
+
   it("frees the car when the contract that sold it is deleted", async () => {
     const { db, id } = await contracted();
     for (const i of await installmentsFor(db, id)) {
