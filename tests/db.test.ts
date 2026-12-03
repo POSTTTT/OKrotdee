@@ -1696,6 +1696,21 @@ describe("paymentHistory", () => {
     ]);
   });
 
+  it("keeps apart two payments made the same day, the later one first", async () => {
+    const db = await seeded();
+    const contractId = await createContract(db, CONTRACT);
+    const rows = await installmentsFor(db, contractId);
+    const down = (await ensureDownFee(db, contractId))!;
+    const [early, later] = ["2026-09-15T01:00:00", "2026-09-15T02:00:00"];
+    await addPayment(db, rows[0].id, "2026-09-15", 1000, null, null, early);
+    await addPayment(db, rows[3].id, "2026-09-15", 1000, null, null, later);
+    await addFeePayment(db, down.id, "2026-09-15", 1000, null, later);
+    await saveLateFeePayment(db, contractId, "down", { paid_on: "2026-09-15", amount: 1000, note: null }, null, later);
+    expect((await paymentHistory(db, contractId)).map((e) => [e.kind, e.created_at])).toEqual([
+      ["down", later], ["installment", later], ["late_down", later], ["installment", early],
+    ]);
+  });
+
   it("deletes each kind of payment, and what it paid is owed again", async () => {
     const db = await seeded();
     const contractId = await createContract(db, CONTRACT);

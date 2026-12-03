@@ -8,6 +8,7 @@ import {
   addFeePayment,
   addPayment,
   getFee,
+  nowIso,
   saveFee,
   saveLateFeePayment,
   syncContractStatus,
@@ -24,7 +25,7 @@ type Owed =
   /** Paid by picking which of its parts: the months, the down payment's
    *  promised parts, or which insurance or officer fees. */
   | { key: "installments" | "down" | "insurance" | "officer"; label: string }
-  | { key: string; label: string; amount: number; save: (paidOn: string, amount: number) => Promise<void> };
+  | { key: string; label: string; amount: number; save: (paidOn: string, amount: number, at: string) => Promise<void> };
 
 /** One part a picker offers: a month, or a promised part of the down payment. */
 interface PickRow {
@@ -69,8 +70,8 @@ export default function PaymentDrawer({
   // Nothing is ticked on opening: what the money pays is chosen, not assumed.
   const [ticked, setTicked] = useState<Record<string, string[]>>({});
 
-  const late = (kind: LateFeeKind) => (paidOn: string, amount: number) =>
-    saveLateFeePayment(db, contractId, kind, { paid_on: paidOn, amount, note: null });
+  const late = (kind: LateFeeKind) => (paidOn: string, amount: number, at: string) =>
+    saveLateFeePayment(db, contractId, kind, { paid_on: paidOn, amount, note: null }, null, at);
 
   // Read again before writing: the insurance and the officer fee share one row,
   // so paying both at once must not have the second put back the first.
@@ -78,8 +79,8 @@ export default function PaymentDrawer({
     saveFee(db, contractId, { ...((await getFee(db, f.id)) ?? f), ...paid }, f.id);
 
   const down = fees.find((f) => f.type === "down");
-  const payDown = (paidOn: string, amount: number) =>
-    down ? addFeePayment(db, down.id, paidOn, amount) : Promise.resolve();
+  const payDown = (paidOn: string, amount: number, at: string) =>
+    down ? addFeePayment(db, down.id, paidOn, amount, null, at) : Promise.resolve();
   // What each picker offers. A down payment split into promised parts is paid
   // the way the months are, by picking which; in one sum it is a plain row.
   const groups: Record<string, PickRow[]> = {
@@ -209,8 +210,8 @@ export default function PaymentDrawer({
         label: r.label,
         amount: split[n],
         fixed: false,
-        save: (paidOn: string, amount: number) =>
-          addPayment(db, Number(r.id), paidOn, amount, null, null),
+        save: (paidOn: string, amount: number, at: string) =>
+          addPayment(db, Number(r.id), paidOn, amount, null, null, at),
       }));
     });
 
@@ -240,11 +241,13 @@ export default function PaymentDrawer({
     setAsking(null);
     setBusy(true);
     let written = false;
+    // One time for all of it, so the history keeps it together as one payment.
+    const at = nowIso();
     try {
       for (const entry of list) {
         // A fixed fee is marked paid in full; the rest skip a zero.
         if (entry.amount > 0 || entry.fixed) {
-          await entry.save(paidOn, entry.amount);
+          await entry.save(paidOn, entry.amount, at);
           written = true;
         }
       }

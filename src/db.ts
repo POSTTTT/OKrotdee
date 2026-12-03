@@ -1133,11 +1133,12 @@ export async function addPayment(
   amount: number,
   method: string | null,
   note: string | null,
+  createdAt = nowIso(),
 ): Promise<void> {
   await db.execute(
     "INSERT INTO payments (installment_id, paid_on, amount, method, note, created_at)" +
       " VALUES (?, ?, ?, ?, ?, ?)",
-    [installmentId, paidOn, amount, method, note, nowIso()],
+    [installmentId, paidOn, amount, method, note, createdAt],
   );
 }
 
@@ -1552,11 +1553,12 @@ export async function addFeePayment(
   paidOn: string,
   amount: number,
   note: string | null = null,
+  createdAt = nowIso(),
 ): Promise<void> {
   await db.execute(
     "INSERT INTO fee_payments (fee_id, paid_on, amount, note, created_at)" +
       " VALUES (?, ?, ?, ?, ?)",
-    [feeId, paidOn, amount, note, nowIso()],
+    [feeId, paidOn, amount, note, createdAt],
   );
 }
 
@@ -1634,6 +1636,7 @@ export async function saveLateFeePayment(
   kind: LateFeeKind,
   fields: LateFeePaymentFields,
   id: number | null = null,
+  createdAt = nowIso(),
 ): Promise<void> {
   if (id) {
     await db.execute(
@@ -1645,7 +1648,7 @@ export async function saveLateFeePayment(
   await db.execute(
     "INSERT INTO late_fee_payments (contract_id, kind, paid_on, amount, note," +
       " created_at) VALUES (?, ?, ?, ?, ?, ?)",
-    [contractId, kind, fields.paid_on, fields.amount, fields.note, nowIso()],
+    [contractId, kind, fields.paid_on, fields.amount, fields.note, createdAt],
   );
 }
 
@@ -1725,6 +1728,10 @@ export interface PaidEntry {
   /** The installment's number, for money against one. */
   seq: number | null;
   amount: number;
+  /** When it was recorded: everything paid in one go shares it. */
+  // shortcut: null for insurance and officer fees, which keep only a date, so
+  // they stand apart; a column on fees would join them to the rest.
+  created_at: string | null;
 }
 
 /**
@@ -1734,17 +1741,17 @@ export interface PaidEntry {
  */
 export async function paymentHistory(db: Db, contractId: number): Promise<PaidEntry[]> {
   return db.select<PaidEntry>(
-    "SELECT p.id, p.paid_on, 'installment' AS kind, i.seq, p.amount FROM payments p" +
+    "SELECT p.id, p.paid_on, 'installment' AS kind, i.seq, p.amount, p.created_at FROM payments p" +
       " JOIN installments i ON i.id = p.installment_id WHERE i.contract_id = ?" +
-      " UNION ALL SELECT fp.id, fp.paid_on, 'down', NULL, fp.amount FROM fee_payments fp" +
+      " UNION ALL SELECT fp.id, fp.paid_on, 'down', NULL, fp.amount, fp.created_at FROM fee_payments fp" +
       " JOIN fees f ON f.id = fp.fee_id WHERE f.contract_id = ? AND f.type = 'down'" +
-      " UNION ALL SELECT id, paid_on, 'insurance', NULL, amount FROM fees" +
+      " UNION ALL SELECT id, paid_on, 'insurance', NULL, amount, NULL FROM fees" +
       " WHERE contract_id = ? AND type = 'insurance' AND paid_on IS NOT NULL" +
-      " UNION ALL SELECT id, officer_paid_on, 'officer', NULL, officer_amount FROM fees" +
+      " UNION ALL SELECT id, officer_paid_on, 'officer', NULL, officer_amount, NULL FROM fees" +
       " WHERE contract_id = ? AND officer_paid_on IS NOT NULL AND officer_amount IS NOT NULL" +
-      " UNION ALL SELECT id, paid_on, 'late_' || kind, NULL, amount FROM late_fee_payments" +
+      " UNION ALL SELECT id, paid_on, 'late_' || kind, NULL, amount, created_at FROM late_fee_payments" +
       " WHERE contract_id = ?" +
-      " ORDER BY paid_on DESC, kind, seq",
+      " ORDER BY paid_on DESC, created_at DESC, kind, seq",
     [contractId, contractId, contractId, contractId, contractId],
   );
 }

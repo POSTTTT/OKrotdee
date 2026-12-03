@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import ConfirmButton from "../ConfirmButton";
 import { useApp } from "../context";
@@ -19,8 +19,8 @@ const LABEL: Record<PaidKind, string> = {
 };
 
 /**
- * What the client has paid on a contract, a day at a time: the money that
- * came in that day and what each part of it went to, as it was recorded.
+ * What the client has paid on a contract, a payment at a time: the money that
+ * came in together and what each part of it went to, as it was recorded.
  */
 export default function PaymentHistory({
   contractId,
@@ -31,10 +31,13 @@ export default function PaymentHistory({
 }) {
   const { db, t } = useApp();
   const [entries, setEntries] = useState<PaidEntry[] | undefined>();
-  const [day, setDay] = useState<string | null>(null);
+  // The payment opened, by its key below.
+  const [opened, setOpened] = useState<string | null>(null);
   // "" shows every kind of payment.
   const [kind, setKind] = useState("");
   const [editing, setEditing] = useState(false);
+  // The payments whose parts are listed under them while editing.
+  const [unfolded, setUnfolded] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,27 +48,50 @@ export default function PaymentHistory({
   if (!entries) return <p>{t("loading")}</p>;
 
   // By hand, not Map.groupBy: older Macs' web views do not have it. The rows
-  // come newest day first, so the days keep that order.
-  const days = new Map<string, PaidEntry[]>();
+  // come newest first, so the payments keep that order. Two made on one day are
+  // told apart by when they were recorded.
+  const payments = new Map<string, PaidEntry[]>();
+  const key = (e: PaidEntry) => `${e.paid_on} ${e.created_at ?? e.kind + e.id}`;
   const shown = kind ? entries.filter((e) => e.kind === kind) : entries;
-  for (const e of shown) days.set(e.paid_on, [...(days.get(e.paid_on) ?? []), e]);
+  for (const e of shown) payments.set(key(e), [...(payments.get(key(e)) ?? []), e]);
 
-  const open = day ? days.get(day) : undefined;
+  // A line goes between one day's payments and the next day's.
+  const dates = [...payments.values()].map((rows) => rows[0].paid_on);
+  const newDay = (n: number) => n > 0 && dates[n] !== dates[n - 1];
+
+  const open = opened ? payments.get(opened) : undefined;
   const label = (e: PaidEntry) => t(LABEL[e.kind]) + (e.seq != null ? ` ${e.seq}` : "");
 
-  const remove = async (e: PaidEntry) => {
+  const sum = (rows: PaidEntry[]) => formatBaht(rows.reduce((total, r) => total + r.amount, 0));
+
+  const remove = async (rows: PaidEntry[]) => {
     setError(null);
     setBusy(true);
     try {
-      await deletePaidEntry(db, contractId, e);
-      setEntries(await paymentHistory(db, contractId));
-      onChange();
+      // Installments first: only they can be refused, and then nothing else of
+      // the payment is gone yet.
+      const first = (e: PaidEntry) => Number(e.kind !== "installment");
+      for (const e of [...rows].sort((a, b) => first(a) - first(b))) {
+        await deletePaidEntry(db, contractId, e);
+      }
     } catch (err) {
       setError(errorMessage(err, t));
     } finally {
+      setEntries(await paymentHistory(db, contractId));
+      onChange();
       setBusy(false);
     }
   };
+
+  const deleteButton = (rows: PaidEntry[]) => (
+    <ConfirmButton
+      question={`${t("confirm_delete_payment")} ${formatDate(rows[0].paid_on)} · ${rows.map(label).join(", ")} · ${sum(rows)}`}
+      disabled={busy}
+      onConfirm={() => remove(rows)}
+    >
+      {t(rows.length > 1 ? "delete_all" : "delete")}
+    </ConfirmButton>
+  );
 
   return (
     <div className="pay-history">
@@ -87,43 +113,72 @@ export default function PaymentHistory({
           ...(Object.keys(LABEL) as PaidKind[]).map((k) => ({ value: k, label: t(k === "installment" ? "installment_amount" : LABEL[k]) })),
         ]}
       />
-      {days.size === 0 && <p>{t("no_payments")}</p>}
-      {/* A day per line, its total beside it; what the money went to opens on
+      {payments.size === 0 && <p>{t("no_payments")}</p>}
+      {/* A payment per line, its total beside it; what the money went to opens on
           a click, so a long history stays one short list. */}
       {!editing && (
         <div className="pay-options">
-          {[...days].map(([d, rows]) => (
-            <button key={d} type="button" className="pay-option pay-day" onClick={() => setDay(d)}>
-              <span>{formatDate(d)}</span>
-              <span className="num">{formatBaht(rows.reduce((sum, r) => sum + r.amount, 0))}</span>
-            </button>
+          {[...payments].map(([k, rows], n) => (
+            <Fragment key={k}>
+              {newDay(n) && <hr />}
+              <button type="button" className="pay-option pay-day" onClick={() => setOpened(k)}>
+                <span>{formatDate(rows[0].paid_on)}</span>
+                <span className="num">{sum(rows)}</span>
+              </button>
+            </Fragment>
           ))}
         </div>
       )}
-      {/* A day can hold several payments, so they are deleted one by one. */}
+      {/* The same payments, each deleted whole or one part at a time. */}
       {editing && (
         <div className="pay-options">
-          {shown.map((e) => (
-            <div key={`${e.kind}-${e.id}`} className="pay-day pay-entry">
-              <span>{formatDate(e.paid_on)}</span>
-              <small>{label(e)}</small>
-              <span className="num">{formatBaht(e.amount)}</span>
-              <ConfirmButton
-                question={`${t("confirm_delete_payment")} ${formatDate(e.paid_on)} · ${label(e)} · ${formatBaht(e.amount)}`}
-                disabled={busy}
-                onConfirm={() => remove(e)}
-              >
-                {t("delete")}
-              </ConfirmButton>
-            </div>
+          {[...payments].map(([k, rows], n) => (
+            <Fragment key={k}>
+              {newDay(n) && <hr />}
+              <div className="pay-day pay-entry">
+                {rows.length > 1 ? (
+                  <button
+                    type="button"
+                    className="pay-toggle"
+                    aria-expanded={unfolded.includes(k)}
+                    onClick={() =>
+                      setUnfolded(
+                        unfolded.includes(k) ? unfolded.filter((o) => o !== k) : [...unfolded, k],
+                      )
+                    }
+                  >
+                    <span>
+                      {formatDate(rows[0].paid_on)} <i aria-hidden="true">▾</i>
+                    </span>
+                    <span className="num">{sum(rows)}</span>
+                  </button>
+                ) : (
+                  <>
+                    <span>{formatDate(rows[0].paid_on)}</span>
+                    <small>{label(rows[0])}</small>
+                    <span className="num">{sum(rows)}</span>
+                  </>
+                )}
+                {deleteButton(rows)}
+              </div>
+              {rows.length > 1 &&
+                unfolded.includes(k) &&
+                rows.map((e) => (
+                  <div key={`${e.kind}-${e.id}`} className="pay-day pay-entry part">
+                    <small>{label(e)}</small>
+                    <span className="num">{formatBaht(e.amount)}</span>
+                    {deleteButton([e])}
+                  </div>
+                ))}
+            </Fragment>
           ))}
         </div>
       )}
 
-      {day && open && (
-        <Modal onClose={() => setDay(null)}>
+      {open && (
+        <Modal onClose={() => setOpened(null)}>
           <h2>
-            {t("payment_history")} · {formatDate(day)}
+            {t("payment_history")} · {formatDate(open[0].paid_on)}
           </h2>
           <table>
             <tbody>
@@ -136,7 +191,7 @@ export default function PaymentHistory({
             </tbody>
           </table>
           <p className="total">
-            {t("paid")} <strong>{formatBaht(open.reduce((sum, r) => sum + r.amount, 0))}</strong>
+            {t("paid")} <strong>{sum(open)}</strong>
           </p>
         </Modal>
       )}

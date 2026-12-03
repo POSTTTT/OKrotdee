@@ -2009,7 +2009,8 @@ p.ask .ask-head {
 .pay-head { display: flex; align-items: center; justify-content: space-between; padding-right: 2.5rem; }
 .pay-head h1 { margin: 0; }
 .pay-history .pay-options { display: grid; gap: var(--s2); }
-/* The drawer's choice rows, as buttons: the day at the start, its sum at the end. */
+.pay-history hr { width: 100%; margin: var(--s1) 0; border: 0; border-top: 1px solid var(--line-strong); }
+/* The drawer's choice rows, as buttons: the date at the start, its sum at the end. */
 .pay-history .pay-day {
   display: flex;
   justify-content: space-between;
@@ -2027,6 +2028,28 @@ p.ask .ask-head {
 .pay-history .pay-entry { align-items: center; gap: var(--s2); }
 .pay-entry > span { font-size: 0.92rem; font-weight: 500; line-height: 1.2; }
 .pay-entry small { flex: 1; min-width: 0; line-height: 1.2; color: var(--ink-soft); }
+/* A payment of several parts shows and hides them; all of the row but its delete
+   button is the switch. */
+.pay-entry > button.pay-toggle,
+.pay-entry > button.pay-toggle:hover {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  margin: calc(-1 * var(--s3)) 0 calc(-1 * var(--s3)) calc(-1 * var(--s3));
+  padding: var(--s3) 0 var(--s3) var(--s3);
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.pay-entry > button.pay-toggle:hover { color: var(--accent); }
+.pay-toggle i { display: inline-block; margin-left: var(--s1); font-style: normal; color: var(--ink-soft); }
+.pay-toggle[aria-expanded="true"] i { transform: rotate(180deg); }
+/* One part of the payment above it. */
+.pay-history .pay-entry.part { width: auto; margin-left: var(--s5); }
 .pay-entry > button.danger {
   margin-block: -0.4rem;
   padding: 0.2rem 0.6rem;
