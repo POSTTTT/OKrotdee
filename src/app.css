@@ -1938,6 +1938,8 @@ dialog.modal.drawer {
   to { transform: none; }
 }
 .drawer-form { display: grid; gap: var(--s4); }
+/* Held to the drawer's width: several picked months would push it past the edge. */
+.drawer-form, .drawer-form .paybox, .drawer-form .pay-options { grid-template-columns: minmax(0, 1fr); }
 .drawer-form h1 { padding-right: 2.25rem; }
 .drawer-form .pay-options { display: grid; gap: var(--s2); }
 .drawer-form .pay-option {
@@ -1952,7 +1954,9 @@ dialog.modal.drawer {
 }
 .drawer-form .pay-option:has(input:checked) { border-color: var(--accent); background: var(--accent-wash); }
 .drawer-form .form-end { display: flex; justify-content: flex-end; }
-/* The field spans the drawer; its list opens under it and scrolls on its own. */
+.drawer-form .pay-option:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+/* The field spans the drawer; its list opens under it and scrolls on its own,
+   moving the other choices down rather than covering them. */
 .pick-installments details.menu > summary {
   display: flex;
   gap: var(--s3);
@@ -1960,7 +1964,9 @@ dialog.modal.drawer {
   text-align: left;
 }
 .pick-installments details.menu .menu-items {
-  left: 0;
+  position: static;
+  margin-top: var(--s1);
+  box-shadow: none;
   max-height: 18rem;
   overflow: auto;
 }
@@ -1978,7 +1984,7 @@ dialog.modal.drawer {
 }
 .date-input .date-part:focus,
 .date-input .select-button.arrow-only:focus { outline: none; box-shadow: none; }
-.pick-installments .pick-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-installments .pick-label { flex: 1; min-width: 0; white-space: normal; }
 /* What each ticked item is given sits at the end of its row, in the column
    the amounts owing would take. */
 .drawer-form .pay-option input.part { width: 8.5rem; text-align: right; }

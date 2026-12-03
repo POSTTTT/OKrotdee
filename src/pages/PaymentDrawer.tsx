@@ -3,7 +3,6 @@ import { Fragment, useState, type FormEvent } from "react";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
 import DateInput from "../DateInput";
-import Menu from "../Menu";
 import Modal from "../Modal";
 import {
   addFeePayment,
@@ -32,6 +31,8 @@ interface PickRow {
   id: string;
   label: string;
   balance: number;
+  /** The month's number, which is all several picked ones are listed by. */
+  seq?: number;
 }
 
 /**
@@ -86,6 +87,7 @@ export default function PaymentDrawer({
       id: String(i.row.id),
       label: `${t("seq")} ${i.row.seq} · ${formatDate(i.row.due_date)}`,
       balance: i.balance,
+      seq: i.row.seq,
     })),
     down: downParts.length > 1
       ? downParts.map((p, n) => ({ id: String(n), label: formatDate(p.due_on), balance: p.balance }))
@@ -151,6 +153,14 @@ export default function PaymentDrawer({
   };
   const othersThan = (key: string) =>
     picked.filter((k) => k !== key).reduce((sum, k) => sum + partOf(k), 0);
+
+  /** Whether what is picked here already takes all the money handed over. */
+  const isCovered = (key: string) =>
+    received > 0 && balanceOf(key) + othersThan(key) >= received;
+  const pickedLabel = (rows: PickRow[]) =>
+    rows.length > 1 && rows[0].seq
+      ? `${t("seq")} ${rows.map((r) => r.seq).join(", ")}`
+      : rows.map((r) => r.label).join(", ");
 
   const toggle = (key: string, on: boolean) => {
     setPicked((now) => (on ? [...now, key] : now.filter((k) => k !== key)));
@@ -312,35 +322,38 @@ export default function PaymentDrawer({
                   unpaid months, and the oldest one or two are the usual pick. */}
               {!("amount" in o) && picked.includes(o.key) && (
                 <div className="pick-installments">
-                  <Menu
-                    label={
-                      <>
-                        {/* Reads as the row picked in the list, or the parts and
-                            their total for several. */}
-                        <span className="pick-label">
-                          {tickedIn(o.key).length === 0
-                            ? t("pay_which")
-                            : tickedIn(o.key).map((r) => r.label).join(", ")}
-                        </span>
-                        {tickedIn(o.key).length > 0 && (
-                          <span className="num">{formatBaht(balanceOf(o.key))}</span>
-                        )}
-                        <span aria-hidden="true">▾</span>
-                      </>
-                    }
-                  >
-                    {groups[o.key].map((r) => (
-                      <label key={r.id} className="pay-option">
-                        <input
-                          type="checkbox"
-                          checked={(ticked[o.key] ?? []).includes(r.id)}
-                          onChange={(e) => tick(o.key, r.id, e.target.checked)}
-                        />
-                        <span>{r.label}</span>
-                        <span className="num">{formatBaht(r.balance)}</span>
-                      </label>
-                    ))}
-                  </Menu>
+                  {/* Not the Menu: that closes on a press outside, and the choice
+                      pressed below the list would move away before the click. */}
+                  <details className="menu">
+                    <summary className="button">
+                      {/* Reads as the row picked in the list, or the parts and
+                          their total for several. */}
+                      <span className="pick-label">
+                        {tickedIn(o.key).length === 0
+                          ? t("pay_which")
+                          : pickedLabel(tickedIn(o.key))}
+                      </span>
+                      {tickedIn(o.key).length > 0 && (
+                        <span className="num">{formatBaht(balanceOf(o.key))}</span>
+                      )}
+                      <span aria-hidden="true">▾</span>
+                    </summary>
+                    <div className="menu-items">
+                      {groups[o.key].map((r) => (
+                        <label key={r.id} className="pay-option">
+                          <input
+                            type="checkbox"
+                            checked={(ticked[o.key] ?? []).includes(r.id)}
+                            // No more months than the money reaches.
+                            disabled={!(ticked[o.key] ?? []).includes(r.id) && isCovered(o.key)}
+                            onChange={(e) => tick(o.key, r.id, e.target.checked)}
+                          />
+                          <span>{r.label}</span>
+                          <span className="num">{formatBaht(r.balance)}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </details>
                 </div>
               )}
             </Fragment>
