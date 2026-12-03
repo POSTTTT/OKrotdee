@@ -17,6 +17,7 @@ import {
   installmentsFor,
   lateFeePayments,
   saveLateFeePayment,
+  syncContractStatus,
   type ContractRow,
   type InstallmentRow,
   type LateFeeKind,
@@ -126,6 +127,7 @@ export default function LateFees({
         { paid_on: paidOn, amount, note: editing?.note ?? null },
         editing?.id ?? null,
       );
+      await syncContractStatus(db, contractId);
       setEditingId(null);
       await load();
     } catch (e) {
@@ -221,6 +223,7 @@ export default function LateFees({
                         setBusy(true);
                         try {
                           await deleteLateFeePayment(db, r.id);
+                          await syncContractStatus(db, contractId);
                           setEditingId(null);
                           await load();
                         } finally {

@@ -85,6 +85,7 @@ import {
   type Client,
   joinPlates,
   normalizePlate,
+  type Db,
 } from "../src/db";
 import { contractFlag, outstanding, overdueCount, todayIso } from "../src/money";
 import { MIGRATIONS, REBUILDS } from "../src/schema";
@@ -473,6 +474,12 @@ describe("createContract", () => {
   });
 });
 
+/** The down payment, handed over in full today. */
+async function payDown(db: Db, contractId: number) {
+  const down = (await ensureDownFee(db, contractId))!;
+  await addFeePayment(db, down.id, todayIso(), down.amount);
+}
+
 async function contracted() {
   const db = await seeded();
   const id = await createContract(db, CONTRACT);
@@ -545,6 +552,7 @@ describe("payments", () => {
     for (const installment of await installmentsFor(db, id)) {
       await addPayment(db, installment.id, "2026-09-15", 1540000, "cash", null);
     }
+    await payDown(db, id);
     expect(await completeContractIfPaid(db, id)).toBe(true);
     expect((await getContract(db, id))?.status).toBe("completed");
     expect((await getCar(db, 1))?.status).toBe("sold");
@@ -552,11 +560,48 @@ describe("payments", () => {
     expect(events[events.length - 1].type).toBe("contract_completed");
   });
 
+  it("stays open until the fees and late fees are paid too", async () => {
+    const db = await seeded();
+    const id = await createContract(db, { ...CONTRACT, installment_count: 1 });
+    const status = async () => {
+      await syncContractStatus(db, id);
+      return (await getContract(db, id))?.status;
+    };
+    const insurance = {
+      type: "insurance" as const,
+      due_on: "2026-09-15",
+      paid_on: null,
+      amount: 100000,
+      officer_amount: 50000,
+      officer_paid_on: null,
+      note: null,
+    };
+    await saveFee(db, id, insurance);
+    const fee = (await contractFees(db, id)).find((f) => f.type === "insurance")!;
+    const [only] = await installmentsFor(db, id);
+    // Five days past the due date: one late fee of 15%.
+    await addPayment(db, only.id, "2026-09-20", only.amount_due, null, null);
+    expect(await status()).toBe("active");
+    await payDown(db, id);
+    expect(await status()).toBe("active");
+    await saveFee(db, id, { ...insurance, paid_on: "2026-09-20" }, fee.id);
+    expect(await status()).toBe("active");
+    await saveFee(db, id, { ...insurance, paid_on: "2026-09-20", officer_paid_on: "2026-09-20" }, fee.id);
+    expect(await status()).toBe("active");
+    const late = { paid_on: "2026-09-20", amount: only.amount_due * 0.15, note: null };
+    await saveLateFeePayment(db, id, "installment", late);
+    expect(await status()).toBe("completed");
+    // A new fee opens it again, or it could never be paid.
+    await saveFee(db, id, { ...insurance, due_on: "2027-09-15" });
+    expect(await status()).toBe("active");
+  });
+
   it("completes only once", async () => {
     const { db, id } = await contracted();
     for (const installment of await installmentsFor(db, id)) {
       await addPayment(db, installment.id, "2026-09-15", 1540000, "cash", null);
     }
+    await payDown(db, id);
     expect(await completeContractIfPaid(db, id)).toBe(true);
     expect(await completeContractIfPaid(db, id)).toBe(false);
     expect(await carEvents(db, 1)).toHaveLength(3);
@@ -567,6 +612,7 @@ describe("payments", () => {
     for (const installment of await installmentsFor(db, id)) {
       await addPayment(db, installment.id, "2026-09-15", 1540000, "cash", null);
     }
+    await payDown(db, id);
     await syncContractStatus(db, id);
     const [first] = await installmentsFor(db, id);
     const [payment] = await paymentsFor(db, first.id);
@@ -792,6 +838,7 @@ describe("refinancing", () => {
     for (const i of await installmentsFor(db, id)) {
       await addPayment(db, i.id, "2026-01-05", i.amount_due, null, null);
     }
+    await payDown(db, id);
     await syncContractStatus(db, id);
     const done = (await carEvents(db, 1)).find((e) => e.type === "contract_completed")!;
     await setCarEvent(db, done.id, "2026-01-05", "handed over both keys");
@@ -815,6 +862,7 @@ describe("refinancing", () => {
     for (const i of await installmentsFor(db, id)) {
       await addPayment(db, i.id, "2026-01-05", i.amount_due, null, null);
     }
+    await payDown(db, id);
     await syncContractStatus(db, id);
     for (const m of MIGRATIONS) await db.execute(m).catch(() => {});
     expect((await clientEvents(db, 1)).some((e) => e.type === "contract_completed")).toBe(true);
@@ -825,6 +873,7 @@ describe("refinancing", () => {
     for (const i of await installmentsFor(db, id)) {
       await addPayment(db, i.id, "2026-01-05", i.amount_due, null, null);
     }
+    await payDown(db, id);
     await syncContractStatus(db, id);
     expect((await getCar(db, 1))?.status).toBe("sold");
     await deleteContract(db, id);
@@ -920,6 +969,7 @@ describe("one live contract per car", () => {
     const id = await createContract(db, { ...CONTRACT, installment_count: 1 });
     const [only] = await installmentsFor(db, id);
     await addPayment(db, only.id, "2026-09-15", CONTRACT.installment_amount, null, null);
+    await payDown(db, id);
     await syncContractStatus(db, id);
     await setCarStatus(db, 1, "available");
     await createContract(db, CONTRACT);
@@ -1262,6 +1312,7 @@ describe("correcting a payment", () => {
     const contractId = await createContract(db, { ...CONTRACT, installment_count: 1 });
     const [installment] = await installmentsFor(db, contractId);
     await addPayment(db, installment.id, "2026-09-15", CONTRACT.installment_amount, "cash", null);
+    await payDown(db, contractId);
     await syncContractStatus(db, contractId);
     return { db, contractId, installmentId: installment.id };
   }

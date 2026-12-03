@@ -41,6 +41,7 @@ import {
   refinancedOn,
   repossessContract,
   setContractRules,
+  syncContractStatus,
   type Client,
   type Fee,
   type FeeSchedulePart,
@@ -415,6 +416,7 @@ export default function ContractDetail() {
                       className="danger"
                       onConfirm={async () => {
                         await deleteFee(db, f.id);
+                        await syncContractStatus(db, contractId);
                         await load();
                       }}
                     >
@@ -491,6 +493,7 @@ export default function ContractDetail() {
             startsOn={today}
             onSave={async (next, startsOn) => {
               await setContractRules(db, contract.id, next, startsOn ?? today);
+              await syncContractStatus(db, contractId);
               setEditRules(false);
               await load();
             }}

@@ -22,6 +22,7 @@ import {
   getContract,
   getFee,
   saveFee,
+  syncContractStatus,
   type ContractRow,
   type Fee,
   type FeePayment,
@@ -169,6 +170,7 @@ export default function FeeForm({
         },
         fee?.id ?? null,
       );
+      await syncContractStatus(db, contractId);
       if (type === "down" && fee) {
         setFee((await getFee(db, fee.id)) ?? null);
         setEditingDown(false);
@@ -211,6 +213,7 @@ export default function FeeForm({
       const amount = toSatang(text("promise_amount"));
       if (amount <= 0) throw new Error("err_payment_amount_positive");
       await addFeeSchedulePart(db, fee.id, text("promise_due_on"), amount);
+      await syncContractStatus(db, contractId);
       element.reset();
       await loadParts(fee.id);
     } catch (e) {
@@ -231,6 +234,7 @@ export default function FeeForm({
     try {
       await saveFee(db, contractId, { ...fee, due_on: dueOn }, fee.id);
       for (const p of promised) await deleteFeeSchedulePart(db, p.id);
+      await syncContractStatus(db, contractId);
       setFee((await getFee(db, fee.id)) ?? null);
       await loadParts(fee.id);
     } catch (e) {
@@ -448,6 +452,7 @@ export default function FeeForm({
                             disabled={busy}
                             onConfirm={async () => {
                               await deleteFeeSchedulePart(db, p.id);
+                              await syncContractStatus(db, contractId);
                               await loadParts(fee.id);
                             }}
                           >
@@ -574,6 +579,7 @@ export default function FeeForm({
                           setBusy(true);
                           try {
                             await deleteFeePayment(db, p.id);
+                            await syncContractStatus(db, contractId);
                             await loadParts(fee.id);
                           } finally {
                             setBusy(false);

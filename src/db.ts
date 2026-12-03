@@ -16,6 +16,8 @@ import {
   DEFAULT_RULES,
   downRules,
   generateSchedule,
+  lateCount,
+  lateFee,
   outstanding,
   rulesOn,
   scheduleFee,
@@ -1166,14 +1168,46 @@ export async function deletePayment(db: Db, id: number): Promise<void> {
   await db.execute("DELETE FROM payments WHERE id = ?", [id]);
 }
 
+/**
+ * Whether anything is still owed on a contract: the months, the down payment,
+ * insurance and officer fees, or either late fee. A finished contract takes no
+ * money, so it must not finish with any of them unpaid.
+ */
+async function stillOwes(db: Db, contract: ContractRow): Promise<boolean> {
+  const rows = await installmentsFor(db, contract.id);
+  if (rows.some((r) => outstanding(r.amount_due, r.late_fee, r.paid_total) > 0)) return true;
+
+  const total = (list: { amount: number }[]) => list.reduce((sum, r) => sum + r.amount, 0);
+  // Made if missing: without one, the payment drawer has nothing to pay it on.
+  const down = await ensureDownFee(db, contract.id);
+  if (down && down.amount > total(await feePayments(db, down.id))) return true;
+
+  const fees = await contractFees(db, contract.id);
+  if (
+    fees.some(
+      (f) => f.type === "insurance" && (!f.paid_on || (f.officer_amount && !f.officer_paid_on)),
+    )
+  ) {
+    return true;
+  }
+
+  const today = todayIso();
+  const changes = await contractRuleChanges(db, contract.id);
+  // Every month is settled by now, so each is judged by the day it was paid.
+  const charged = rows.reduce((sum, r) => {
+    const rules = rulesOn(contractRules(contract), changes, r.due_date);
+    return sum + lateFee(r.amount_due, lateCount(r.due_date, r.last_paid_on ?? today, rules), rules);
+  }, 0);
+  return (
+    charged > total(await lateFeePayments(db, contract.id, "installment")) ||
+    (await downFeeFine(db, contract.id, today)) > total(await lateFeePayments(db, contract.id, "down"))
+  );
+}
+
 /** Close the contract and mark the car sold once nothing is outstanding. */
 export async function completeContractIfPaid(db: Db, contractId: number): Promise<boolean> {
-  const rows = await installmentsFor(db, contractId);
-  if (rows.some((r) => outstanding(r.amount_due, r.late_fee, r.paid_total) > 0)) {
-    return false;
-  }
   const contract = await getContract(db, contractId);
-  if (!contract || contract.status !== "active") return false;
+  if (!contract || contract.status !== "active" || (await stillOwes(db, contract))) return false;
 
   await db.execute("UPDATE contracts SET status = 'completed' WHERE id = ?", [contractId]);
   await setCarStatus(db, contract.car_id, "sold");
@@ -1193,12 +1227,10 @@ export async function syncContractStatus(db: Db, contractId: number): Promise<vo
   const contract = await getContract(db, contractId);
   if (!contract || contract.status !== "completed") return;
 
-  const rows = await installmentsFor(db, contractId);
-  const owed = rows.some((r) => outstanding(r.amount_due, r.late_fee, r.paid_total) > 0);
-  if (!owed || (await carMovedOn(db, contract))) return;
+  if (!(await stillOwes(db, contract)) || (await carMovedOn(db, contract))) return;
 
-  // A payment was corrected downwards or removed, so the contract is running
-  // again and the car is not sold after all.
+  // A payment was corrected downwards or removed, or something new is owed, so
+  // the contract is running again and the car is not sold after all.
   await db.execute("UPDATE contracts SET status = 'active' WHERE id = ?", [contractId]);
   await setCarStatus(db, contract.car_id, "on_contract");
   await removeContractEvent(db, contractId, "contract_completed");
