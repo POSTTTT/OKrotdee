@@ -1514,16 +1514,42 @@ export async function feeSchedule(db: Db, feeId: number): Promise<FeeSchedulePar
   );
 }
 
+/** Promised parts may not grow past the fee they split. */
+async function checkPromised(db: Db, feeId: number, growth: number): Promise<void> {
+  const [{ room }] = await db.select<{ room: number }>(
+    "SELECT amount - (SELECT COALESCE(SUM(amount), 0) FROM fee_schedule WHERE fee_id = fees.id)" +
+      " AS room FROM fees WHERE id = ?",
+    [feeId],
+  );
+  if (growth > 0 && growth > room) throw new Error("err_promised_over_total");
+}
+
 export async function addFeeSchedulePart(
   db: Db,
   feeId: number,
   dueOn: string,
   amount: number,
 ): Promise<void> {
+  await checkPromised(db, feeId, amount);
   await db.execute(
     "INSERT INTO fee_schedule (fee_id, due_on, amount, created_at) VALUES (?, ?, ?, ?)",
     [feeId, dueOn, amount, nowIso()],
   );
+}
+
+export async function updateFeeSchedulePart(
+  db: Db,
+  id: number,
+  dueOn: string,
+  amount: number,
+): Promise<void> {
+  const [part] = await db.select<FeeSchedulePart>("SELECT * FROM fee_schedule WHERE id = ?", [id]);
+  await checkPromised(db, part.fee_id, amount - part.amount);
+  await db.execute("UPDATE fee_schedule SET due_on = ?, amount = ? WHERE id = ?", [
+    dueOn,
+    amount,
+    id,
+  ]);
 }
 
 export async function deleteFeeSchedulePart(db: Db, id: number): Promise<void> {

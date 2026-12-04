@@ -821,6 +821,8 @@ label small.muted { color: var(--ink-soft); font-weight: 400; }
   font-size: 0.92rem;
 }
 /* The clients a new one may duplicate, each a way to go and look. */
+/* In a dialog scrolled down, what went wrong stays in view. */
+dialog.modal > .flash { position: sticky; top: 0; z-index: 3; }
 .flash.duplicate p { margin: 0 0 var(--s2); }
 .flash.duplicate ul { margin: 0; padding-left: var(--s5); }
 .flash.duplicate small { margin-left: var(--s2); color: var(--ink-soft); }
@@ -1066,6 +1068,10 @@ td.row-actions { text-align: center; white-space: nowrap; }
 /* Gaps between the buttons, but not against a dialog one of them opens:
    a margin there would push the dialog off centre. */
 td.row-actions > * + *:not(dialog) { margin-left: var(--s1); }
+/* A row being edited holds its fields in one cell. */
+tbody td.editing { padding: var(--s2); }
+td.editing .toolbar { justify-content: center; margin: 0; }
+td.editing .toolbar > input { width: 9rem; }
 /* Secondary date under a figure: present, but clearly the smaller fact. */
 td small { display: block; font-size: 0.82rem; color: var(--ink-faint); }
 

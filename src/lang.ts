@@ -261,6 +261,7 @@ export const LABELS: Record<LangCode, Record<string, string>> = {
     err_contract_car_moved:
       "This car has since been sold or put on another contract, so this contract cannot be reopened",
     err_invalid_amount: "Not a valid amount",
+    err_promised_over_total: "The parts add up to more than the down payment",
     err_installment_min_one: "A contract needs at least one installment",
     err_due_day_range: "The due day must be between 1 and 31",
     err_car_not_available: "That car is not available",
@@ -550,6 +551,7 @@ export const LABELS: Record<LangCode, Record<string, string>> = {
       "บันทึกการชำระได้เพียงบางส่วน ตรวจประวัติการชำระ แล้วบันทึกเฉพาะส่วนที่ขาด",
     err_contract_car_moved: "รถคันนี้ขายไปแล้วหรืออยู่ในสัญญาอื่นแล้ว จึงเปิดสัญญานี้อีกครั้งไม่ได้",
     err_invalid_amount: "จำนวนเงินไม่ถูกต้อง",
+    err_promised_over_total: "ยอดรวมของทุกงวดเกินเงินดาวน์",
     err_installment_min_one: "สัญญาต้องมีอย่างน้อยหนึ่งงวด",
     err_due_day_range: "วันครบกำหนดต้องอยู่ระหว่าง 1 ถึง 31",
     err_car_not_available: "รถคันนี้ไม่พร้อมขาย",

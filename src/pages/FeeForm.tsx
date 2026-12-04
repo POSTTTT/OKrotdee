@@ -23,6 +23,7 @@ import {
   getFee,
   saveFee,
   syncContractStatus,
+  updateFeeSchedulePart,
   type ContractRow,
   type Fee,
   type FeePayment,
@@ -93,6 +94,8 @@ export default function FeeForm({
   const [editingDue, setEditingDue] = useState(false);
   // Paid in one sum on one date, or split into promised parts: one at a time.
   const [split, setSplit] = useState(false);
+  // The promised part being edited in its row.
+  const [editingPart, setEditingPart] = useState<number | null>(null);
   // A dialog's error belongs to it: closing it clears the error, or it would
   // linger on the page under a task already left.
   const close = (setOpen: (open: boolean) => void) => {
@@ -201,7 +204,8 @@ export default function FeeForm({
       )
     : 0;
 
-  const addPromised = async (event: FormEvent<HTMLFormElement>) => {
+  // Adds a promised part, or saves the one being edited.
+  const savePromised = async (event: FormEvent<HTMLFormElement>, id?: number) => {
     event.preventDefault();
     if (!fee) return;
     const element = event.currentTarget;
@@ -212,10 +216,12 @@ export default function FeeForm({
     try {
       const amount = toSatang(text("promise_amount"));
       if (amount <= 0) throw new Error("err_payment_amount_positive");
-      await addFeeSchedulePart(db, fee.id, text("promise_due_on"), amount);
+      if (id) await updateFeeSchedulePart(db, id, text("promise_due_on"), amount);
+      else await addFeeSchedulePart(db, fee.id, text("promise_due_on"), amount);
       await syncContractStatus(db, contractId);
-      element.reset();
+      if (!id) element.reset();
       await loadParts(fee.id);
+      if (id) setEditingPart(null);
     } catch (e) {
       setError(errorMessage(e, t));
     } finally {
@@ -387,7 +393,12 @@ export default function FeeForm({
           )
         : feeForm}
       {type === "down" && fee && editingDue && (
-        <Modal onClose={() => close(setEditingDue)}>
+        <Modal
+          onClose={() => {
+            close(setEditingDue);
+            setEditingPart(null);
+          }}
+        >
           <h2 className="center">{t("due_date")}</h2>
           {error && <p className="flash">{error}</p>}
           <div className="choice">
@@ -441,11 +452,38 @@ export default function FeeForm({
                     </tr>
                   </thead>
                   <tbody>
-                    {promised.map((p) => (
+                    {promised.map((p) => p.id === editingPart ? (
+                      <tr key={p.id}>
+                        <td colSpan={3} className="editing">
+                          <ConfirmForm className="toolbar" onSubmit={(event) => savePromised(event, p.id)}>
+                            <DateInput name="promise_due_on" defaultValue={p.due_on} required />
+                            <input
+                              name="promise_amount"
+                              aria-label={t("amount")}
+                              defaultValue={formatBaht(p.amount)}
+                              required
+                            />
+                            <button type="submit" disabled={busy}>
+                              {t("save")}
+                            </button>
+                            <button
+                              type="button"
+                              className="ghost"
+                              onClick={() => close(() => setEditingPart(null))}
+                            >
+                              {t("cancel")}
+                            </button>
+                          </ConfirmForm>
+                        </td>
+                      </tr>
+                    ) : (
                       <tr key={p.id}>
                         <td>{formatDate(p.due_on)}</td>
                         <td className="num">{formatBaht(p.amount)}</td>
-                        <td className="num">
+                        <td className="row-actions">
+                          <button type="button" className="ghost" onClick={() => setEditingPart(p.id)}>
+                            {t("edit")}
+                          </button>
                           <ConfirmButton
                             question={t("confirm_delete_promised")}
                             className="danger"
@@ -478,7 +516,7 @@ export default function FeeForm({
               )}
               {/* Keyed on what is left, so after each part the amount offered
                   is the new remainder. */}
-              <ConfirmForm className="toolbar" key={`promise-${unpromised}`} onSubmit={addPromised}>
+              <ConfirmForm className="toolbar" key={`promise-${unpromised}`} onSubmit={(event) => savePromised(event)}>
                 <DateInput name="promise_due_on" defaultValue={todayIso()} required />
                 <input
                   name="promise_amount"

@@ -24,6 +24,8 @@ import {
   removeContractCoClient,
   addFeePayment,
   addFeeSchedulePart,
+  feeSchedule,
+  updateFeeSchedulePart,
   contractFees,
   downFeeFine,
   feePayments,
@@ -1482,6 +1484,42 @@ describe("the down payment's late fee", () => {
     await addFeePayment(db, feeId, "2025-02-19", 1_000_000);
 
     expect(await downFeeFine(db, contractId, "2025-06-01")).toBe(0);
+  });
+
+  it("judges an agreed part by its date and amount as edited", async () => {
+    const { db, contractId, feeId } = await withDownFee();
+    await addFeeSchedulePart(db, feeId, "2025-02-15", 500_000);
+    await addFeeSchedulePart(db, feeId, "2025-02-19", 1_000_000);
+    await addFeePayment(db, feeId, "2025-03-12", 2_000_000);
+    expect(await downFeeFine(db, contractId, "2025-06-01")).toBeGreaterThan(0);
+
+    const [first, second] = await feeSchedule(db, feeId);
+    await updateFeeSchedulePart(db, first.id, "2025-03-12", 1_000_000);
+    await updateFeeSchedulePart(db, second.id, "2025-03-12", 1_000_000);
+
+    expect((await feeSchedule(db, feeId)).map((p) => [p.due_on, p.amount])).toEqual([
+      ["2025-03-12", 1_000_000],
+      ["2025-03-12", 1_000_000],
+    ]);
+    expect(await downFeeFine(db, contractId, "2025-06-01")).toBe(0);
+  });
+
+  it("refuses agreed parts that add up to more than the fee", async () => {
+    const { db, feeId } = await withDownFee();
+    await addFeeSchedulePart(db, feeId, "2025-02-15", 1_500_000);
+    await expect(addFeeSchedulePart(db, feeId, "2025-02-19", 500_001)).rejects.toThrow(
+      "err_promised_over_total",
+    );
+    await addFeeSchedulePart(db, feeId, "2025-02-19", 500_000);
+    const [first, second] = await feeSchedule(db, feeId);
+    await expect(updateFeeSchedulePart(db, second.id, "2025-02-19", 500_001)).rejects.toThrow(
+      "err_promised_over_total",
+    );
+
+    // Parts already over, from an older version, can still be brought down.
+    await db.execute("UPDATE fee_schedule SET amount = 900000 WHERE id = ?", [second.id]);
+    await updateFeeSchedulePart(db, first.id, "2025-02-15", 1_400_000);
+    expect((await feeSchedule(db, feeId)).map((p) => p.amount)).toEqual([1_400_000, 900_000]);
   });
 
   it("charges when an agreed part is missed", async () => {
