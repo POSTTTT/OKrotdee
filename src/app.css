@@ -1760,6 +1760,17 @@ tbody tr.total td { font-weight: 600; background: var(--paper); }
 /* The full width of the dialog, each kind an equal share, its name centred. */
 .views.settings-tabs button { flex: 1; justify-content: center; }
 
+/* The same on both sides: one width for every tab, everything centred, and a
+   row of buttons shared out evenly like the tabs. */
+dialog.modal:has(> .views.settings-tabs) {
+  width: min(46rem, calc(100vw - var(--s8)));
+  padding-inline: var(--s6);
+  scrollbar-gutter: stable both-edges;
+  text-align: center;
+}
+dialog.modal:has(> .settings-tabs) .pagehead { justify-content: center; padding-inline: 2.25rem; }
+.settings-tabs ~ .toolbar > button, .settings-data .toolbar > button { flex: 1 1 0; padding: 0.45rem var(--s3); }
+
 /* Something read, not typed, standing in a form's grid as a field would:
    a label-style head on the labels' line, a box under it. */
 form.stack > .field { display: grid; gap: var(--s1); min-width: 0; }
