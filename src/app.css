@@ -3,9 +3,9 @@
 
 /* ---------- Palette ----------
 
-   Graph paper: charcoal pen on engineering cream, one slate accent for what
-   can be acted on, and the three markers a state can be written in. Every colour in the app comes from this
-   block: nothing below writes a hex of its own, so the whole program can be
+   Minimalist: near-black on warm white, hairline edges, no shadows. Colour is
+   kept for the states a record can be in. Every colour in the app comes from this block:
+   nothing below writes a hex of its own, so the whole program can be
    re-toned by editing one screen of CSS.
 
    paper   the sheet everything is drawn on   surface  a node-box on it
@@ -16,52 +16,47 @@
    tag, a flash and a quiet button all agree. */
 
 :root {
-  /* Pen on engineering cream. The page is the paper, a card is a sheet drawn
-     on it, and every line is ink. Two rules keep it readable for a whole day:
-     the text is a near-black with almost no colour in it, and the one hue in
-     the app is spent on what can be acted on — a saturated ink for forty rows
-     of figures is what tires an eye, not a dark one. */
-  --paper: #f5f2e6;
-  --surface: #fffdf8;
-  /* Ink thinned into the paper, so a rule between two rows of figures is a
-     pencil line and not a fence. */
-  --line: #ddd7c8;
-  --line-strong: #c3bcab;
-  --ink: #2b2926;
-  --ink-soft: #625f57;
-  --ink-faint: #938e83;
+  --paper: #fbfbfa;
+  --surface: #ffffff;
+  --line: #e3e2df;
+  --line-strong: #d6d5d2;
+  --ink: #1f1f1e;
+  --ink-soft: #5f5e5b;
+  --ink-faint: #73726e;
   /* The ink as channels: every shadow and scrim in the app is it, thinned. */
-  --ink-rgb: 43, 41, 38;
-  --row-hover: #faf7ef;
+  --ink-rgb: 17, 17, 17;
+  --row-hover: #f7f6f3;
 
-  /* Type laid over a filled accent surface. Paper, not white — ink printed
-     on this page never has white under it. */
-  --on-dark: #f8f5ea;
+  /* Type laid over a filled accent surface. */
+  --on-dark: #ffffff;
   --glass: #ffffffb3;
 
-  /* One pen, and a quiet one: a slate blue with the chroma taken out, so it
-     can be read against cream all day. What is written in it can be acted
-     on — nothing else is allowed to wear it. */
-  --accent: #3c5a6e;
-  --accent-deep: #2e4757;
-  --accent-wash: #e6ecef;
-  --accent-edge: #bccdd6;
+  /* What can be acted on is written in the ink itself. */
+  --accent: #1f1f1e;
+  --accent-deep: #3a3a38;
+  --accent-wash: #f1f0ed;
+  --accent-edge: #d6d5d2;
+
+  /* A contract that is running. */
+  --info: #1f6c9f;
+  --info-wash: #e8f3fa;
+  --info-edge: #cbe1ee;
 
   /* The markers, uncapped only for a record's state: the cool one for
      settled, the control pen for late, the warm one for lost. */
-  --good: #127a50;
-  --good-wash: #e7f3ee;
-  --good-edge: #a9d3c2;
-  --warn: #a54e06;
-  --warn-wash: #fdeedd;
-  --warn-edge: #f5c79b;
-  --warn-ink: #8f4405;
-  --alarm: #c0392b;
-  --alarm-deep: #9c2c20;
-  --alarm-wash: #f9e6e3;
-  --alarm-edge: #e8b6ae;
-  --alarm-ink: #8f2115;
-  --idle-wash: #ece7d8;
+  --good: #346538;
+  --good-wash: #edf3ec;
+  --good-edge: #d5e3d3;
+  --warn: #895b00;
+  --warn-wash: #fbf3db;
+  --warn-edge: #eeddaf;
+  --warn-ink: #7a5200;
+  --alarm: #9f2f2d;
+  --alarm-deep: #842423;
+  --alarm-wash: #fdebec;
+  --alarm-edge: #f2cfd0;
+  --alarm-ink: #842423;
+  --idle-wash: #f3f2ef;
   /* The scrim over the page behind a dialog. Charcoal with only a trace of
      the pen in it: the ink at full chroma turned the whole window blue. */
   --scrim: rgba(46, 46, 52, 0.4);
@@ -78,11 +73,10 @@
   --s8: 4rem;
 
   --radius: 8px;
-  --radius-sm: 6px;
-  /* Paper is flat: ink defines structure, and the only depth allowed is the
-     faint offset of a sheet lifting off the desk. */
-  --shadow: 2px 2px 0 rgba(var(--ink-rgb), 0.1);
-  --shadow-lift: 3px 3px 0 rgba(var(--ink-rgb), 0.14);
+  --radius-sm: 5px;
+  /* Flat: a hairline marks an edge, and only what can be pressed lifts. */
+  --shadow: none;
+  --shadow-lift: 0 2px 8px rgba(var(--ink-rgb), 0.05);
   --speed: 150ms;
   /* Stronger than the built-in curves: movement starts at once, then settles. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -95,28 +89,29 @@
   --display: Georgia, "Times New Roman", "Sarabun", "Noto Serif Thai", serif;
 }
 
-/* The same sheet at night: warm charcoal paper, cream ink. The pen turns a
-   lighter slate so it still reads as the one thing to act on, and a filled
-   button prints dark on it rather than light. Every colour in the app comes
-   from these names, so this block is the whole of the dark look. */
+/* The same look at night. Every colour in the app comes from these names, so
+   this block is the whole of it. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #1b1a18;
-  --surface: #252320;
-  --line: #3a3732;
-  --line-strong: #4f4b44;
-  --ink: #ece7dc;
-  --ink-soft: #b4ad9f;
-  --ink-faint: #8b8579;
-  /* Shadows and scrims are black at night, not ink: cream would glow. */
+  --paper: #191919;
+  --surface: #202020;
+  --line: #2f2f2e;
+  --line-strong: #444442;
+  --ink: #ebebe9;
+  --ink-soft: #adaca8;
+  --ink-faint: #8f8e8a;
+  /* Shadows and scrims are black at night, not ink: white would glow. */
   --ink-rgb: 0, 0, 0;
-  --row-hover: #2c2a26;
-  --on-dark: #14181b;
-  --glass: #252320b3;
-  --accent: #7ea3bc;
-  --accent-deep: #97b8cd;
-  --accent-wash: #27323a;
-  --accent-edge: #3f5667;
+  --row-hover: #272726;
+  --on-dark: #191919;
+  --glass: #202020b3;
+  --accent: #ebebe9;
+  --accent-deep: #ffffff;
+  --accent-wash: #2b2b2a;
+  --accent-edge: #4c4c4a;
+  --info: #86b7d6;
+  --info-wash: #1d2b34;
+  --info-edge: #2f4757;
   --good: #63c79d;
   --good-wash: #1c3229;
   --good-edge: #2f5a47;
@@ -129,7 +124,7 @@
   --alarm-wash: #3a2320;
   --alarm-edge: #6c3b35;
   --alarm-ink: #f1a198;
-  --idle-wash: #2f2d29;
+  --idle-wash: #2b2b2a;
   --scrim: rgba(0, 0, 0, 0.55);
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23b4ad9f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
@@ -158,6 +153,7 @@ body { font-variant-numeric: tabular-nums; }
 input, textarea { caret-color: var(--accent); }
 * { scrollbar-color: var(--line-strong) transparent; scrollbar-width: thin; }
 
+a { color: inherit; text-underline-offset: 0.2em; }
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -177,7 +173,7 @@ header {
   height: 52px;
   background: var(--paper);
   color: var(--ink);
-  border-bottom: 2.5px solid var(--ink);
+  border-bottom: 1px solid var(--line);
 }
 header a { color: var(--ink); text-decoration: none; }
 header .brand {
@@ -205,7 +201,7 @@ header nav a.on {
 }
 header .side { flex: 1; display: flex; justify-content: flex-end; }
 header .side button {
-  border: 1.5px solid var(--line-strong);
+  border: 1px solid var(--line);
   color: var(--ink-soft);
   padding: 0.2rem 0.7rem;
   font-size: 0.85rem;
@@ -441,11 +437,11 @@ table {
   border-collapse: separate;
   border-spacing: 0 6px;
   padding: 0 var(--s2);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
   border-radius: calc(var(--radius) + 4px);
   font-size: 0.94rem;
 }
-/* A table's title sits on the top line of its frame, like a tab. */
+/* A table's title sits in the top line of its frame. */
 h2:has(+ table), h2:has(+ .scroll > table) {
   position: relative;
   z-index: 2;
@@ -455,18 +451,16 @@ h2:has(+ table), h2:has(+ .scroll > table) {
   height: 1.8rem;
   margin-bottom: -0.9rem;
   margin-left: var(--s4);
-  padding: 0 var(--s3);
-  border-radius: var(--radius-sm);
-  background: var(--accent-wash);
-  color: var(--accent);
+  padding: 0 var(--s2);
+  background: var(--sheet);
+  color: var(--ink);
 }
-/* The button beside the title stands after the tab, not in it. */
+/* The button beside the title stands after it, not in it. */
 h2:has(+ table) > .add, h2:has(+ .scroll > table) > .add { position: absolute; left: calc(100% + var(--s2)); }
 h2 + table { padding-top: 0.8rem; }
 /* In a scrolling frame the heading row makes that room itself, so the rows
    pass under it and not above it. */
 h2 + .scroll th { padding-top: calc(var(--s2) + 1.2rem); }
-h2 + .scroll th::before { top: 1.2rem; }
 th, td {
   padding: 0.65rem var(--s4);
   text-align: center;
@@ -480,22 +474,11 @@ td {
 td:first-child { border-left-width: 1px; border-radius: var(--radius) 0 0 var(--radius); }
 td:last-child { border-right-width: 1px; border-radius: 0 var(--radius) var(--radius) 0; }
 td:only-child { border-radius: var(--radius); }
-/* A row is the other tone from what it lies on: white on the page, cream in a
+/* A row is the other tone from what it lies on: white on the page, grey in a
    dialog or a box. */
 :root { --sheet: var(--paper); --bar: var(--surface); }
 dialog.modal, .paybox { --sheet: var(--surface); --bar: var(--paper); }
-/* The heading is a bar too, tinted in the pen it is written with, so it does
-   not read as a first row of data. The cell itself is the colour of the page,
-   so rows scrolling under it do not show at the bar's round corners. */
-th::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--accent-wash);
-}
-th:first-child::before { border-radius: var(--radius) 0 0 var(--radius); }
-th:last-child::before { border-radius: 0 var(--radius) var(--radius) 0; }
+/* The colour of the page, so rows scroll under the heading unseen. */
 th {
   background: var(--sheet);
   padding-top: var(--s2);
@@ -538,7 +521,6 @@ tbody td[colspan] {
 /* The frame is the scrolling box's, so the table inside goes without. */
 .scroll > table { border: 0; }
 .scroll:has(> table) {
-  border-color: var(--line-strong);
   border-radius: calc(var(--radius) + 4px);
   background: none;
 }
@@ -859,7 +841,7 @@ label small.muted { color: var(--ink-soft); font-weight: 400; }
   background: var(--idle-wash); color: var(--ink-soft); border-color: var(--line-strong);
 }
 .tag.active, .tag.contract_started, .tag.acquired, .tag.co_signed {
-  background: var(--accent-wash); color: var(--accent); border-color: var(--accent-edge);
+  background: var(--info-wash); color: var(--info); border-color: var(--info-edge);
 }
 .tag.PARTIAL, .tag.OVERDUE, .tag.unpaid, .tag.warn {
   background: var(--warn-wash); color: var(--warn); border-color: var(--warn-edge);
@@ -883,8 +865,8 @@ ul.counts {
   gap: var(--s4);
 }
 ul.counts li {
-  border: 1.5px solid var(--line-strong);
-  border-radius: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
   overflow: hidden;
   transition: transform var(--speed) var(--ease-out), box-shadow var(--speed) var(--ease-out);
