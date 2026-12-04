@@ -308,13 +308,13 @@ export default function ContractDetail() {
             <dd>
               <Link to={`/contracts/${contract.id}/late-fees/installment`} onClick={open("installment")}>
                 {formatBaht(lateFeeTotal - lateFeePaid)}
-              </Link>{" "}
-              {lateFeePaid > 0 && (
-                <small>
-                  {t("paid")} {formatBaht(lateFeePaid)}
-                </small>
-              )}
+              </Link>
             </dd>
+            {lateFeePaid > 0 && (
+              <dd className="sub">
+                {t("paid")} {formatBaht(lateFeePaid)}
+              </dd>
+            )}
           </div>
           <div>
             <dt>{t("late_fee_down")}</dt>
