@@ -278,9 +278,17 @@ export default function ContractDetail() {
         {contract.status === "active" && <span className={`tag ${flag}`}>{t(flag)}</span>}
       </div>
       <dl className="facts">
-        <div>
-          <dt>{t("car_price")}</dt>
-          <dd>{formatBaht(contract.car_price)}</dd>
+        <div className="stacked">
+          <div>
+            <dt>{t("car_price")}</dt>
+            <dd>{formatBaht(contract.car_price)}</dd>
+          </div>
+          <div>
+            <dt>{t("installment_amount")}</dt>
+            <dd>
+              {formatBaht(contract.installment_amount)} <small>&times; {contract.installment_count}</small>
+            </dd>
+          </div>
         </div>
         <div className={downOwing <= 0 ? "settled" : "owing"}>
           <dt>{t("down_payment")}</dt>
@@ -291,20 +299,15 @@ export default function ContractDetail() {
             {downOwing > 0 ? `${t("balance")} ${formatBaht(downOwing)}` : t("PAID")}
           </dd>
         </div>
-        <div>
-          <dt>{t("installment_amount")}</dt>
-          <dd>
-            {formatBaht(contract.installment_amount)} <small>&times; {contract.installment_count}</small>
-          </dd>
-        </div>
-        <div>
-          <dt>{t("late_total")}</dt>
-          <dd>{lateTotal}</dd>
-        </div>
         {/* Installment fines first; the down payment's fine below them. */}
         <div className="stacked">
           <div>
-            <dt>{t("late_fee_installments")}</dt>
+            <dt className="with-count">
+              {t("late_fee_installments")}
+              <span>
+                {t("late_total")} <b>{lateTotal}</b>
+              </span>
+            </dt>
             <dd>
               <Link to={`/contracts/${contract.id}/late-fees/installment`} onClick={open("installment")}>
                 {formatBaht(lateFeeTotal - lateFeePaid)}

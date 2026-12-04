@@ -363,10 +363,9 @@ dl.facts {
   gap: var(--s3);
   margin: 0 0 var(--s5);
 }
-/* With a drawer beside the page, three and three: the six figures fit two
-   even rows, where the free fit left four over two. */
+/* With a drawer beside the page, three to a row. */
 :root.drawer-open dl.facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-/* Four cards (a client, a car) go two and two, not three and one. */
+/* Four cards (a client, a car, a contract) go two and two, not three and one. */
 :root.drawer-open dl.facts:has(> div:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* A card per figure, apart from the next: a short last row (a drawer open
    beside the page) just ends early, with nothing to fill in. */
@@ -388,6 +387,9 @@ dl.facts dd {
   font-weight: 600;
   letter-spacing: -0.01em;
 }
+/* A count beside a card's label, at the other end of its line. */
+dl.facts dt.with-count { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--s2); }
+dl.facts dt.with-count b { font-weight: 600; color: var(--ink); }
 /* The down payment reads at a glance: green once it is in, red while it is not. */
 dl.facts > div.settled { background: var(--good-wash); }
 dl.facts > div.owing { background: var(--alarm-wash); }
