@@ -455,8 +455,8 @@ h2:has(+ table), h2:has(+ .scroll > table) {
   background: var(--sheet);
   color: var(--ink);
 }
-/* The button beside the title stands after it, not in it. */
-h2:has(+ table) > .add, h2:has(+ .scroll > table) > .add { position: absolute; left: calc(100% + var(--s2)); }
+/* A button beside the title shares its gap in the line. */
+h2.with-action:has(+ .scroll > table) { gap: var(--s2); }
 h2 + table { padding-top: 0.8rem; }
 /* In a scrolling frame the heading row makes that room itself, so the rows
    pass under it and not above it. */
