@@ -374,7 +374,7 @@ dl.facts {
 :root.drawer-open dl.facts:has(> div:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* A card per figure, apart from the next: a short last row (a drawer open
    beside the page) just ends early, with nothing to fill in. */
-dl.facts > div {
+dl.facts > div:not(.stacked), dl.facts > .stacked > div {
   padding: var(--s3) var(--s4);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -402,12 +402,8 @@ dl.facts dd.sub {
   letter-spacing: 0;
 }
 
-/* A second figure in the same block, ruled off edge to edge below the first. */
-dl.facts dt.split {
-  margin: var(--s3) calc(-1 * var(--s4)) 0;
-  padding: var(--s3) var(--s4) 0;
-  border-top: 1px solid var(--line);
-}
+/* Two short cards, one above the other, in the place of one. */
+dl.facts > .stacked { display: grid; gap: var(--s3); }
 dl.facts dd small { font-size: 0.85rem; font-weight: 500; color: var(--ink-soft); }
 /* The contract's late-fee rules: three short label–value lines, not a
    sentence wrapping round an edit button. */
@@ -441,29 +437,67 @@ dl.facts dd.text { font-size: 0.95rem; font-weight: 400; letter-spacing: 0; }
 
 table {
   width: 100%;
-  /* Separate, not collapsed: a collapsed table drops its sticky heading the
-     moment the rows scroll under it. Every rule below is drawn by one cell
-     only, so nothing doubles up. */
+  /* Each row is a bar of its own with the page showing between them. */
   border-collapse: separate;
-  border-spacing: 0;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  /* clip, not hidden: hidden would make the table its own scrollport and the
-     heading would stick to a box that never scrolls. */
-  overflow: clip;
+  border-spacing: 0 6px;
+  padding: 0 var(--s2);
+  border: 1px solid var(--line-strong);
+  border-radius: calc(var(--radius) + 4px);
   font-size: 0.94rem;
 }
+/* A table's title sits on the top line of its frame, like a tab. */
+h2:has(+ table), h2:has(+ .scroll > table) {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  height: 1.8rem;
+  margin-bottom: -0.9rem;
+  margin-left: var(--s4);
+  padding: 0 var(--s3);
+  border-radius: var(--radius-sm);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+/* The button beside the title stands after the tab, not in it. */
+h2:has(+ table) > .add, h2:has(+ .scroll > table) > .add { position: absolute; left: calc(100% + var(--s2)); }
+h2 + table { padding-top: 0.8rem; }
+/* In a scrolling frame the heading row makes that room itself, so the rows
+   pass under it and not above it. */
+h2 + .scroll th { padding-top: calc(var(--s2) + 1.2rem); }
+h2 + .scroll th::before { top: 1.2rem; }
 th, td {
-  padding: var(--s3) var(--s4);
-  border-bottom: 1px solid var(--line);
+  padding: 0.65rem var(--s4);
   text-align: center;
 }
-/* The heading strip is tinted in the pen it is written with, so it reads as
-   the head of the sheet and not as a first row of data. One rule under it,
-   not two: it used to carry a border and an inset shadow both. */
-th {
+td {
+  background: var(--bar);
+  border: solid var(--line);
+  border-width: 1px 0;
+  transition: background var(--speed);
+}
+td:first-child { border-left-width: 1px; border-radius: var(--radius) 0 0 var(--radius); }
+td:last-child { border-right-width: 1px; border-radius: 0 var(--radius) var(--radius) 0; }
+td:only-child { border-radius: var(--radius); }
+/* A row is the other tone from what it lies on: white on the page, cream in a
+   dialog or a box. */
+:root { --sheet: var(--paper); --bar: var(--surface); }
+dialog.modal, .paybox { --sheet: var(--surface); --bar: var(--paper); }
+/* The heading is a bar too, tinted in the pen it is written with, so it does
+   not read as a first row of data. The cell itself is the colour of the page,
+   so rows scrolling under it do not show at the bar's round corners. */
+th::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background: var(--accent-wash);
+}
+th:first-child::before { border-radius: var(--radius) 0 0 var(--radius); }
+th:last-child::before { border-radius: 0 var(--radius) var(--radius) 0; }
+th {
+  background: var(--sheet);
   padding-top: var(--s2);
   padding-bottom: var(--s2);
   font-weight: 600;
@@ -472,19 +506,12 @@ th {
   text-transform: uppercase;
   color: var(--ink-soft);
   white-space: nowrap;
-  border-bottom: 1.5px solid var(--ink);
   /* A 40-row schedule scrolls past its own header otherwise. */
   position: sticky;
   top: 0;
   z-index: 1;
 }
-/* A vertical rule between columns, so a figure belongs to the heading above
-   it and not to the number beside it. */
-th + th, td + td { border-left: 1px solid var(--line); }
-th + th { border-left-color: var(--accent-edge); }
-tbody tr:last-child td { border-bottom: 0; }
-tbody tr { transition: background var(--speed); }
-tbody tr:hover { background: var(--row-hover); }
+tbody tr:hover { --bar: var(--row-hover); }
 /* Money stays right-aligned: centering it would break the decimal point the
    eye runs down when comparing one row to the next. */
 td.num, th.num { text-align: right; }
@@ -508,15 +535,20 @@ tbody td[colspan] {
   border-radius: var(--radius);
   background: var(--surface);
 }
-.scroll table { border: 0; border-radius: 0; }
-/* Without the table's own frame under it the last row would trail off into
-   the empty part of the panel, so it keeps the line the others have. */
-.scroll tbody tr:last-child td { border-bottom: 1px solid var(--line); }
+/* The frame is the scrolling box's, so the table inside goes without. */
+.scroll > table { border: 0; }
+.scroll:has(> table) {
+  border-color: var(--line-strong);
+  border-radius: calc(var(--radius) + 4px);
+  background: none;
+}
 /* A list is the page: its frame runs down to the foot of the window instead
    of stopping short and leaving the room below it empty. */
 /* Height, not a ceiling: the frame reaches the foot of the window even when
    only three rows are in it. */
 .scroll.page { height: calc(100vh - 14.5rem); max-height: none; min-height: 12rem; }
+/* Two rows and half of the next, which shows there is more to scroll to. */
+.scroll.short { max-height: 16.75rem; }
 /* The history log in the same frame, with room around its cards. */
 .scroll.log { padding: var(--s4); background: var(--paper); }
 .scroll.log .empty { margin: 0; text-align: center; color: var(--ink-soft); }
@@ -1074,11 +1106,8 @@ tr.child td:first-child { padding-left: 2.1rem; }
 
 /* A whole row opens its page, so it wants a pointer and a firmer hover than
    the plain row highlight above. */
-/* A refinanced deal is one story told over two contracts: the rows keep the
-   divider only at the foot of the block, and an edge down their left says
-   where the block starts and ends. */
-tbody tr.chain td { border-bottom-color: transparent; }
-tbody tr.chain.chain-end td { border-bottom-color: var(--line); }
+/* A refinanced deal is one story told over two contracts: an edge down the
+   left of its rows says where it starts and ends. */
 /* The contracts a refinance replaced come in when they are asked for; the
    `.chained` marker is only on those rows, never on the one in force. */
 @media (prefers-reduced-motion: no-preference) {
@@ -1112,7 +1141,7 @@ button.chain-toggle {
 button.chain-toggle:hover { background: var(--accent-wash); color: var(--accent); }
 
 tbody tr.clickable { cursor: pointer; }
-tbody tr.clickable:hover { background: var(--paper); }
+tbody tr.clickable:hover { --bar: var(--accent-wash); }
 /* A contract's installments folded into one row: the count is the way in. */
 button.disclose {
   padding: 0.2rem 0.5rem;

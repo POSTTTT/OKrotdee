@@ -302,24 +302,28 @@ export default function ContractDetail() {
           <dd>{lateTotal}</dd>
         </div>
         {/* Installment fines first; the down payment's fine below them. */}
-        <div>
-          <dt>{t("late_fee_installments")}</dt>
-          <dd>
-            <Link to={`/contracts/${contract.id}/late-fees/installment`} onClick={open("installment")}>
-              {formatBaht(lateFeeTotal - lateFeePaid)}
-            </Link>{" "}
-            {lateFeePaid > 0 && (
-              <small>
-                {t("paid")} {formatBaht(lateFeePaid)}
-              </small>
-            )}
-          </dd>
-          <dt className="split">{t("late_fee_down")}</dt>
-          <dd>
-            <Link to={`/contracts/${contract.id}/late-fees/down`} onClick={open("late-down")}>
-              {formatBaht(downFine - downFinePaid)}
-            </Link>
-          </dd>
+        <div className="stacked">
+          <div>
+            <dt>{t("late_fee_installments")}</dt>
+            <dd>
+              <Link to={`/contracts/${contract.id}/late-fees/installment`} onClick={open("installment")}>
+                {formatBaht(lateFeeTotal - lateFeePaid)}
+              </Link>{" "}
+              {lateFeePaid > 0 && (
+                <small>
+                  {t("paid")} {formatBaht(lateFeePaid)}
+                </small>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>{t("late_fee_down")}</dt>
+            <dd>
+              <Link to={`/contracts/${contract.id}/late-fees/down`} onClick={open("late-down")}>
+                {formatBaht(downFine - downFinePaid)}
+              </Link>
+            </dd>
+          </div>
         </div>
         <div className="rules">
           <dt>
@@ -353,7 +357,7 @@ export default function ContractDetail() {
         </Link>
       </h2>
       {insuranceFees.length > 0 && (
-        <div className="scroll">
+        <div className="scroll short">
           <table>
             <thead>
               <tr>
