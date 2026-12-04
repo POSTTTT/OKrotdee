@@ -391,6 +391,17 @@ dl.facts dd {
 /* The down payment reads at a glance: green once it is in, red while it is not. */
 dl.facts > div.settled { background: var(--good-wash); }
 dl.facts > div.owing { background: var(--alarm-wash); }
+/* A card with a link in it is the link: the whole of it can be clicked. */
+dl.facts div:has(> dd > a) {
+  position: relative;
+  transition: background var(--speed), border-color var(--speed), box-shadow var(--speed);
+}
+dl.facts div:has(> dd > a):hover { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+dl.facts div:has(> dd > a):not(.settled, .owing):hover { background: var(--accent-wash); }
+dl.facts dd > a { text-decoration: none; }
+dl.facts dd > a::after { content: ""; position: absolute; inset: -1px; border-radius: var(--radius); }
+dl.facts dd > a:focus-visible { outline: none; }
+dl.facts dd > a:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
 dl.facts dd.sub {
   font-size: 0.85rem;
   font-weight: 500;
