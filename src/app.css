@@ -74,12 +74,15 @@
 
   --radius: 8px;
   --radius-sm: 5px;
-  /* Flat: a hairline marks an edge, and only what can be pressed lifts. */
-  --shadow: none;
-  --shadow-lift: 0 2px 8px rgba(var(--ink-rgb), 0.05);
+  /* Cards sit a hair above the paper; what can be pressed lifts further. */
+  --shadow: 0 1px 2px rgba(var(--ink-rgb), 0.04), 0 2px 6px rgba(var(--ink-rgb), 0.04);
+  --shadow-lift: 0 2px 4px rgba(var(--ink-rgb), 0.05), 0 10px 24px rgba(var(--ink-rgb), 0.09);
   --speed: 150ms;
   /* Stronger than the built-in curves: movement starts at once, then settles. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* A spring (damping 0.8, response 0.4s) sampled for CSS: overshoots 1.5%
+     and settles, the way SwiftUI moves things that arrive. Pair with 500ms. */
+  --spring: linear(0, 0.045, 0.15, 0.283, 0.421, 0.551, 0.664, 0.76, 0.836, 0.895, 0.938, 0.969, 0.99, 1.003, 1.011, 1.014, 1.015, 1.014, 1.013, 1.011, 1.009, 1.007, 1.005, 1.004, 1);
   color-scheme: light;
   /* A dropdown's arrow, drawn in the soft ink. */
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23625f57' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -198,6 +201,17 @@ header {
   color: var(--ink);
   border-bottom: 1px solid var(--line);
   isolation: isolate;
+}
+/* Glass: the page scrolls on under the bar, blurred, instead of behind a wall. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  header {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  header { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 /* A halftone strip along the top bar: dots on a 6px cell at 45°, densest at
    the far edges and gone behind the nav, so the links stay on clean paper. */
@@ -828,12 +842,13 @@ button, .button {
   white-space: nowrap;
   transition:
     background var(--speed) var(--ease-out),
-    transform 120ms var(--ease-out),
+    transform 400ms var(--spring),
     opacity var(--speed) var(--ease-out);
 }
 button:hover, .button:hover { background: var(--accent-deep); }
 /* A press the hand can feel: the control answers before the page does. */
-button:active, .button:active { transform: scale(0.97); }
+/* Down at once on the press, then springs back on release. */
+button:active, .button:active { transform: scale(0.97); transition-duration: var(--speed), 80ms, var(--speed); }
 button.danger { background: var(--alarm); }
 button.danger:hover { background: var(--alarm-deep); }
 /* Without this the double-click guard is invisible and staff click again. */
@@ -922,7 +937,7 @@ ul.counts li {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   overflow: hidden;
-  transition: transform var(--speed) var(--ease-out), box-shadow var(--speed) var(--ease-out);
+  transition: transform 500ms var(--spring), box-shadow var(--speed) var(--ease-out);
 }
 ul.counts li:has(a):hover {
   transform: translateY(-2px);
@@ -997,7 +1012,7 @@ ul.counts .section.on .icon { transform: rotate(180deg); }
 ul.counts .section .icon { transition: transform var(--speed) var(--ease-out); }
 .panel { margin: 0 0 var(--s6); }
 @media (prefers-reduced-motion: no-preference) {
-  .panel { animation: panel-in 220ms var(--ease-out); }
+  .panel { animation: panel-in 500ms var(--spring); }
 }
 /* The list is uncovered from the top down, the way a drawer comes out from
    under the card that holds it — a 4px nudge was too small to be seen on a
@@ -1265,11 +1280,12 @@ dialog.modal::backdrop { background: var(--scrim); }
 /* Nothing in the world appears out of nothing: the dialog arrives from a size
    it already had, fast enough not to be waited on. */
 @media (prefers-reduced-motion: no-preference) {
-  dialog.modal[open] { animation: modal-in 180ms var(--ease-out); }
-  dialog.modal[open]::backdrop { animation: backdrop-in 180ms var(--ease-out); }
+  dialog.modal[open] { animation: modal-in 500ms var(--spring); }
+  dialog.modal[open]::backdrop { animation: backdrop-in 240ms var(--ease-out); }
 }
 @keyframes modal-in {
-  from { opacity: 0; transform: scale(0.97); }
+  from { opacity: 0; transform: translateY(10px) scale(0.95); }
+  30% { opacity: 1; }
 }
 @keyframes backdrop-in {
   from { opacity: 0; }
@@ -1531,12 +1547,13 @@ button.party.pick.locked:hover { border-color: var(--line-strong); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .route { animation: arrive-up 200ms var(--ease-out); }
-  .sheet.next { animation: arrive-next 200ms var(--ease-out); }
-  .sheet.prev { animation: arrive-prev 200ms var(--ease-out); }
+  .route { animation: arrive-up 500ms var(--spring); }
+  .sheet.next { animation: arrive-next 500ms var(--spring); }
+  .sheet.prev { animation: arrive-prev 500ms var(--spring); }
 }
 @keyframes arrive-up {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(10px); }
+  40% { opacity: 1; }
 }
 @keyframes arrive-next {
   from { opacity: 0; transform: translateX(1.25rem); }
