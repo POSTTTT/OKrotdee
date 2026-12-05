@@ -1186,7 +1186,9 @@ async function stillOwes(db: Db, contract: ContractRow): Promise<boolean> {
   const fees = await contractFees(db, contract.id);
   if (
     fees.some(
-      (f) => f.type === "insurance" && (!f.paid_on || (f.officer_amount && !f.officer_paid_on)),
+      (f) =>
+        f.type === "insurance" &&
+        ((f.amount > 0 && !f.paid_on) || (f.officer_amount && !f.officer_paid_on)),
     )
   ) {
     return true;
@@ -1903,7 +1905,7 @@ export async function activeFeeDues(db: Db): Promise<DashboardRow[]> {
         due(f, "down", part.due_on, part.amount, covered, covered > 0 ? lastOn : null);
       }
     } else {
-      due(f, "insurance", f.due_on, f.amount, f.paid_on ? f.amount : 0, f.paid_on);
+      if (f.amount > 0) due(f, "insurance", f.due_on, f.amount, f.paid_on ? f.amount : 0, f.paid_on);
       if (f.officer_amount) {
         const paidOn = f.officer_paid_on;
         due(f, "officer", f.officer_due_on ?? f.due_on, f.officer_amount, paidOn ? f.officer_amount : 0, paidOn);

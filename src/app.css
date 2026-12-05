@@ -507,7 +507,7 @@ table {
   font-size: 0.94rem;
 }
 /* A table's title sits in the top line of its frame. */
-h2:has(+ table), h2:has(+ .scroll > table) {
+h2:has(+ table), h2:has(+ .scroll > table), h2:has(+ .split-tables) {
   position: relative;
   z-index: 2;
   display: flex;
@@ -521,7 +521,7 @@ h2:has(+ table), h2:has(+ .scroll > table) {
   color: var(--ink);
 }
 /* A button beside the title shares its gap in the line. */
-h2.with-action:has(+ .scroll > table) { gap: var(--s2); }
+h2.with-action:has(+ .scroll > table), h2.with-action:has(+ .split-tables) { gap: var(--s2); }
 h2 + table { padding-top: 0.8rem; }
 /* In a scrolling frame the heading row makes that room itself, so the rows
    pass under it and not above it. */
@@ -584,8 +584,8 @@ tbody td[colspan] {
   background: var(--surface);
 }
 /* The frame is the scrolling box's, so the table inside goes without. */
-.scroll > table { border: 0; }
-.scroll:has(> table) {
+.scroll > table, .split-tables table { border: 0; }
+.scroll:has(> table), .scroll.split-tables {
   border-radius: calc(var(--radius) + 4px);
   background: none;
 }
@@ -594,6 +594,18 @@ tbody td[colspan] {
 /* Height, not a ceiling: the frame reaches the foot of the window even when
    only three rows are in it. */
 .scroll.page { height: calc(100vh - 14.5rem); max-height: none; min-height: 12rem; }
+/* Insurance and officer fees side by side in one frame; stacked when narrow. */
+.split-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--s4);
+  align-items: start;
+  overflow: hidden;
+}
+/* The frame stays put; each table scrolls on its own inside it, both cut
+   at the same two full rows so the pair lines up. */
+.scroll.short.split-tables { max-height: none; }
+.split-tables > div { max-height: 14.25rem; overflow: auto; }
 /* Two rows and half of the next, which shows there is more to scroll to. */
 .scroll.short { max-height: 16.75rem; }
 /* The history log in the same frame, with room around its cards. */
@@ -689,6 +701,8 @@ p.total strong { color: var(--ink); font-size: 1.05rem; }
   gap: var(--s4) var(--s5);
 }
 .fees > div { display: grid; gap: var(--s4); align-content: start; }
+/* Editing one half of an insurance record: the other column is out of sight. */
+.fees > div[hidden] { display: none; }
 /* Between the two due dates, on their line: locked, the fine falls due with
    the insurance. */
 .fees { position: relative; }

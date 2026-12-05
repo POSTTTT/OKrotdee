@@ -51,12 +51,16 @@ export default function FeeForm({
   contractId: givenContract,
   type: givenType,
   feeId,
+  part,
   onDone,
 }: {
   contractId?: number;
   type?: FeeType;
   /** The fee to correct, or null for a new one; read from ?fee= when absent. */
   feeId?: number | null;
+  /** Editing one half of an insurance record shows only that half; the other
+   *  rides along in hidden fields, so saving keeps it as it was. */
+  part?: "insurance" | "officer";
   onDone?: () => void;
 } = {}) {
   const { db, t } = useApp();
@@ -144,18 +148,21 @@ export default function FeeForm({
     setBusy(true);
     try {
       const today = todayIso();
-      const amount = toSatang(text("amount"));
+      // An insurance record may carry only the police fine: a blank insurance
+      // sum is stored as 0, and every list skips a 0 insurance.
+      const amount = type === "insurance" && !text("amount") ? 0 : toSatang(text("amount"));
       // When the money came in is recorded from the payment drawer, not here:
       // correcting a fee keeps the dates it was paid. A down payment records
       // its dates on the payments below instead.
       const paidOn = type === "insurance" ? (fee?.paid_on ?? null) : null;
-      validatePayment(amount, today, today);
       // Only an insurance fee carries the police fine, and it may be blank.
       // The client often settles it on a different day, so it has its own date.
       const officerAmount =
         type === "insurance" && text("officer_amount") ? toSatang(text("officer_amount")) : null;
       const officerPaidOn = officerAmount ? (fee?.officer_paid_on ?? null) : null;
       if (officerAmount) validatePayment(officerAmount, today, today);
+      // One of the two must be there; checked on the insurance sum when both are blank.
+      if (amount || !officerAmount) validatePayment(amount, today, today);
       await saveFee(
         db,
         contractId,
@@ -252,7 +259,8 @@ export default function FeeForm({
 
   // The fine is due with the insurance unless unlocked: locked, it shows the
   // insurance's date and stores none of its own.
-  const sameDue = sameDueChoice ?? !fee?.officer_due_on;
+  // Alone, the fine's date can't follow a date the form isn't showing.
+  const sameDue = part === "officer" ? false : (sameDueChoice ?? !fee?.officer_due_on);
   const insuranceDue = dueTyped ?? fee?.due_on ?? todayIso();
 
   const amountField = (
@@ -262,9 +270,9 @@ export default function FeeForm({
       <input
         name="amount"
         defaultValue={
-          fee ? formatBaht(fee.amount) : type === "down" ? formatBaht(contract.down_payment) : ""
+          fee?.amount ? formatBaht(fee.amount) : type === "down" ? formatBaht(contract.down_payment) : ""
         }
-        required
+        required={type !== "insurance"}
       />
     </label>
   );
@@ -282,25 +290,27 @@ export default function FeeForm({
         /* Two fees paid on their own days: each amount keeps the date it was
              paid directly under it, and the two stand side by side. */
         <div className="fees">
-          <button
-            type="button"
-            className={`ghost link-due${sameDue ? " on" : ""}`}
-            aria-pressed={sameDue}
-            title={t(sameDue ? "officer_due_unlock" : "officer_due_lock")}
-            aria-label={t(sameDue ? "officer_due_unlock" : "officer_due_lock")}
-            onClick={() => setSameDueChoice(!sameDue)}
-          >
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-              <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
-              <path
-                d={sameDue ? "M5 7V5a3 3 0 0 1 6 0v2" : "M5 7V5a3 3 0 0 1 5.8-1"}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-              />
-            </svg>
-          </button>
-          <div>
+          {!part && (
+            <button
+              type="button"
+              className={`ghost link-due${sameDue ? " on" : ""}`}
+              aria-pressed={sameDue}
+              title={t(sameDue ? "officer_due_unlock" : "officer_due_lock")}
+              aria-label={t(sameDue ? "officer_due_unlock" : "officer_due_lock")}
+              onClick={() => setSameDueChoice(!sameDue)}
+            >
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
+                <path
+                  d={sameDue ? "M5 7V5a3 3 0 0 1 6 0v2" : "M5 7V5a3 3 0 0 1 5.8-1"}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                />
+              </svg>
+            </button>
+          )}
+          <div hidden={part === "officer"}>
             <label>
               {t("due_date")}
               <DateInput
@@ -312,7 +322,7 @@ export default function FeeForm({
             </label>
             {amountField}
           </div>
-          <div>
+          <div hidden={part === "insurance"}>
             <label>
               {t("officer_due_on")}
               {sameDue ? (
@@ -365,7 +375,7 @@ export default function FeeForm({
       <div className="pagehead">
         {!onDone && <BackButton />}
         <h1>
-          {t(type === "down" ? "down_fee" : "insurance_fee")}
+          {t(type === "down" ? "down_fee" : part === "officer" ? "officer_fee" : "insurance_fee")}
           <span className="pair inline">
             <span className="party">
               <span className="role">{t("client")}</span>

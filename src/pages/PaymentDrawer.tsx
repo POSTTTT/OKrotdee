@@ -96,7 +96,7 @@ export default function PaymentDrawer({
     // A contract has an insurance fee each year, each with its officer fee:
     // which of them is being paid is picked, as with the months.
     insurance: fees
-      .filter((f) => f.type === "insurance" && !f.paid_on)
+      .filter((f) => f.type === "insurance" && f.amount > 0 && !f.paid_on)
       .sort((a, b) => a.due_on.localeCompare(b.due_on))
       .map((f) => ({ id: String(f.id), label: formatDate(f.due_on), balance: f.amount })),
     officer: fees

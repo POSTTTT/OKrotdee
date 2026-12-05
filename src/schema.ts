@@ -158,7 +158,9 @@ CREATE TABLE IF NOT EXISTS fees (
   due_on         TEXT NOT NULL,
   -- Null until the money is actually in hand.
   paid_on        TEXT,
-  amount         INTEGER NOT NULL CHECK (amount > 0),
+  -- 0 only on an insurance row that carries just the police fine.
+  amount         INTEGER NOT NULL
+                 CHECK (amount > 0 OR (type = 'insurance' AND coalesce(officer_amount, 0) > 0)),
   officer_amount INTEGER,
   -- The fine is often paid on its own day, so it keeps its own date.
   officer_paid_on TEXT,
@@ -521,6 +523,31 @@ export const REBUILDS = [
     "INSERT INTO car_events (car_id, event_date, type, note, general)" +
       " SELECT id, date(created_at, 'localtime'), 'note', note, 1 FROM cars" +
       " WHERE trim(coalesce(note, '')) <> ''",
+  ],
+  // v9: an insurance row may now carry only the police fine, with 0 insurance.
+  // Only the amount CHECK changes; every row is copied as it is.
+  [
+    `CREATE TABLE fees_rebuilt (
+       id             INTEGER PRIMARY KEY,
+       contract_id    INTEGER NOT NULL REFERENCES contracts(id),
+       type           TEXT NOT NULL CHECK (type IN ('down','insurance')),
+       due_on         TEXT NOT NULL,
+       paid_on        TEXT,
+       amount         INTEGER NOT NULL
+                      CHECK (amount > 0 OR (type = 'insurance' AND coalesce(officer_amount, 0) > 0)),
+       officer_amount INTEGER,
+       officer_paid_on TEXT,
+       officer_due_on TEXT,
+       note           TEXT,
+       created_at     TEXT NOT NULL
+     )`,
+    `INSERT INTO fees_rebuilt (id, contract_id, type, due_on, paid_on, amount, officer_amount,
+       officer_paid_on, officer_due_on, note, created_at)
+     SELECT id, contract_id, type, due_on, paid_on, amount, officer_amount, officer_paid_on,
+       officer_due_on, note, created_at FROM fees`,
+    "DROP TABLE fees",
+    "ALTER TABLE fees_rebuilt RENAME TO fees",
+    "CREATE INDEX IF NOT EXISTS idx_fees_contract ON fees(contract_id)",
   ],
 ];
 

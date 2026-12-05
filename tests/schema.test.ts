@@ -325,3 +325,40 @@ describe("the rebuild cancelling needed", () => {
     }
   });
 });
+
+describe("an insurance row with only the police fine", () => {
+  beforeEach(() => {
+    insertClient();
+    insertCar();
+    db.prepare(
+      "INSERT INTO contracts (id, client_id, car_id, car_price, down_payment," +
+        " installment_amount, installment_count, due_day, first_due_date, status," +
+        " created_at) VALUES (1, 1, 1, 60000000, 10000000, 1540000, 40, 15," +
+        " '2026-09-15', 'active', ?)",
+    ).run("2026-08-24T10:00:00");
+  });
+  const fee = (type: string, amount: number, officer: number | null) =>
+    db
+      .prepare(
+        "INSERT INTO fees (contract_id, type, due_on, amount, officer_amount, created_at)" +
+          " VALUES (1, ?, '2026-12-05', ?, ?, '2026-12-05T10:00:00')",
+      )
+      .run(type, amount, officer);
+
+  it("takes 0 insurance only when a fine is on the row", () => {
+    expect(() => fee("insurance", 0, 25000)).not.toThrow();
+    expect(() => fee("insurance", 0, null)).toThrow();
+    expect(() => fee("down", 0, 25000)).toThrow();
+  });
+
+  it("is carried across by the v9 rebuild", () => {
+    fee("insurance", 100000, 50000);
+    db.pragma("foreign_keys = OFF");
+    for (const statement of REBUILDS[8]) db.exec(statement);
+    db.pragma("foreign_keys = ON");
+    expect(db.prepare("SELECT amount, officer_amount FROM fees").all()).toEqual([
+      { amount: 100000, officer_amount: 50000 },
+    ]);
+    expect(() => fee("insurance", 0, 25000)).not.toThrow();
+  });
+});

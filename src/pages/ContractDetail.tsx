@@ -26,6 +26,7 @@ import {
   contractCoClients,
   contractFees,
   deleteFee,
+  saveFee,
   contractRuleChanges,
   contractRules,
   downFeeFine,
@@ -75,10 +76,15 @@ export default function ContractDetail() {
   const [panel, setPanel] = useState<"down" | "installment" | "late-down" | null>(null);
   // An insurance fee opens the same way: a new one, or the one at this id.
   const [insurance, setInsurance] = useState<number | "new" | null>(null);
-  const openInsurance = (which: number | "new") => (event: { preventDefault(): void }) => {
-    event.preventDefault();
-    setInsurance(which);
-  };
+  // Which half of the record the form shows; a new record shows both.
+  const [feePart, setFeePart] = useState<"insurance" | "officer">();
+  const openInsurance =
+    (which: number | "new", part?: "insurance" | "officer") =>
+    (event: { preventDefault(): void }) => {
+      event.preventDefault();
+      setInsurance(which);
+      setFeePart(part);
+    };
   const open = (which: NonNullable<typeof panel>) => (event: { preventDefault(): void }) => {
     event.preventDefault();
     setPanel(which);
@@ -162,7 +168,47 @@ export default function ContractDetail() {
   const downCharged = downFee?.amount ?? contract.down_payment;
   const downOwing = downCharged - downPaid;
 
+  // One record holds an insurance fee, its police fine, or both: each table
+  // lists only its own half, and a 0 insurance means the record has none.
   const insuranceFees = fees.filter((f) => f.type !== "down");
+  const insuranceRows = insuranceFees.filter((f) => f.amount > 0);
+  const officerFees = insuranceFees.filter(
+    (f): f is typeof f & { officer_amount: number } => f.officer_amount != null,
+  );
+  // Deleting one half keeps the other: the record goes only when nothing is left on it.
+  const removeHalf = async (f: (typeof fees)[number], half: "insurance" | "officer") => {
+    const other = half === "insurance" ? f.officer_amount != null : f.amount > 0;
+    if (!other) await deleteFee(db, f.id);
+    else
+      await saveFee(
+        db,
+        contractId,
+        half === "insurance"
+          ? { ...f, amount: 0, paid_on: null }
+          : { ...f, officer_amount: null, officer_paid_on: null, officer_due_on: null },
+        f.id,
+      );
+    await syncContractStatus(db, contractId);
+    await load();
+  };
+  const feeActions = (f: (typeof fees)[number], half: "insurance" | "officer") => (
+    <td className="row-actions">
+      <Link
+        className="button"
+        to={`/contracts/${contract.id}/fees/${f.type}?fee=${f.id}`}
+        onClick={openInsurance(f.id, half)}
+      >
+        {t("edit")}
+      </Link>
+      <ConfirmButton
+        question={t("confirm_delete_fee")}
+        className="danger"
+        onConfirm={() => removeHalf(f, half)}
+      >
+        {t("delete")}
+      </ConfirmButton>
+    </td>
+  );
 
 
   // A settled installment is judged by the day it was paid; one still owing
@@ -348,6 +394,9 @@ export default function ContractDetail() {
         </div>
       </dl>
 
+      {/* One record holds both fees, but each is paid and falls due on its own,
+          so each gets its own table, side by side in one frame. Edit opens the
+          record; delete takes away only that table's half. */}
       <h2 className="with-action">
         {t("insurance_and_officer")}
         <Link
@@ -360,80 +409,67 @@ export default function ContractDetail() {
         </Link>
       </h2>
       {insuranceFees.length > 0 && (
-        <div className="scroll short">
-          <table>
-            <thead>
-              <tr>
-                <th>{t("due_date")}</th>
-                <th className="num">{t("insurance_fee")}</th>
-                <th className="num">{t("officer_fee")}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {insuranceFees.map((f) => (
-                <tr key={f.id} className="clickable" onClick={openInsurance(f.id)}>
-                  {/* An officer fee set to fall due on its own day shows
-                      both dates, each named for the fee it belongs to. */}
-                  <td>
-                    {f.officer_due_on && f.officer_amount != null ? (
-                      <span>
-                        <small>{t("insurance_fee")}</small> {formatDate(f.due_on)}
+        <div className="scroll short split-tables">
+          {insuranceRows.length > 0 && (
+            <div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t("due_date")}</th>
+                    <th className="num">{t("insurance_fee")}</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {insuranceRows.map((f) => (
+                    <tr key={f.id} className="clickable" onClick={openInsurance(f.id, "insurance")}>
+                      <td>{formatDate(f.due_on)}</td>
+                      <td className="num">
+                        {formatBaht(f.amount)}
                         <br />
-                        <small>{t("officer_fee")}</small> {formatDate(f.officer_due_on)}
-                      </span>
-                    ) : (
-                      formatDate(f.due_on)
-                    )}
-                  </td>
-                  {/* The date the money came in sits under the sum it paid,
-                      the way the officer fee already reads. */}
-                  <td className="num">
-                    {formatBaht(f.amount)}
-                    <br />
-                    {f.paid_on ? (
-                      <small>{formatDate(f.paid_on)}</small>
-                    ) : (
-                      <span className="tag unpaid">{t("unpaid")}</span>
-                    )}
-                  </td>
-                  <td className="num">
-                    {f.officer_amount != null && (
-                      <>
-                        {formatBaht(f.officer_amount)}
-                        <br />
-                        {f.officer_paid_on ? (
-                          <small>{formatDate(f.officer_paid_on)}</small>
+                        {f.paid_on ? (
+                          <span className="tag PAID">{t("paid")} {formatDate(f.paid_on)}</span>
                         ) : (
                           <span className="tag unpaid">{t("unpaid")}</span>
                         )}
-                      </>
-                    )}
-                  </td>
-                  <td className="row-actions">
-                    <Link
-                      className="button"
-                      to={`/contracts/${contract.id}/fees/${f.type}?fee=${f.id}`}
-                      onClick={openInsurance(f.id)}
-                    >
-                      {t("edit")}
-                    </Link>
-                    <ConfirmButton
-                      question={t("confirm_delete_fee")}
-                      className="danger"
-                      onConfirm={async () => {
-                        await deleteFee(db, f.id);
-                        await syncContractStatus(db, contractId);
-                        await load();
-                      }}
-                    >
-                      {t("delete")}
-                    </ConfirmButton>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      </td>
+                      {feeActions(f, "insurance")}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {officerFees.length > 0 && (
+            <div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t("due_date")}</th>
+                    <th className="num">{t("officer_fee")}</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {officerFees.map((f) => (
+                    <tr key={f.id} className="clickable" onClick={openInsurance(f.id, "officer")}>
+                      <td>{formatDate(f.officer_due_on ?? f.due_on)}</td>
+                      <td className="num">
+                        {formatBaht(f.officer_amount)}
+                        <br />
+                        {f.officer_paid_on ? (
+                          <span className="tag PAID">{t("paid")} {formatDate(f.officer_paid_on)}</span>
+                        ) : (
+                          <span className="tag unpaid">{t("unpaid")}</span>
+                        )}
+                      </td>
+                      {feeActions(f, "officer")}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
@@ -568,6 +604,7 @@ export default function ContractDetail() {
             contractId={contract.id}
             type="insurance"
             feeId={insurance === "new" ? null : insurance}
+            part={feePart}
             onDone={() => {
               setInsurance(null);
               load();
