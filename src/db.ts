@@ -885,6 +885,42 @@ export async function listContracts(db: Db, status?: string): Promise<ContractRo
   return db.select<ContractRow>(sql + " ORDER BY c.created_at DESC", params);
 }
 
+export interface ContractProgress {
+  paid: number;
+  overdue: number;
+  total: number;
+}
+
+/** Paid, overdue, and total installment counts keyed by contract_id. */
+export async function contractProgress(
+  db: Db,
+  today: string,
+): Promise<Map<number, ContractProgress>> {
+  const rows = await db.select<{
+    contract_id: number;
+    due_date: string;
+    amount_due: number;
+    late_fee: number;
+    paid_total: number;
+  }>(
+    "SELECT i.contract_id, i.due_date, i.amount_due, i.late_fee," +
+      " COALESCE(SUM(p.amount), 0) AS paid_total" +
+      " FROM installments i" +
+      " LEFT JOIN payments p ON p.installment_id = i.id" +
+      " GROUP BY i.id",
+  );
+  const map = new Map<number, ContractProgress>();
+  for (const r of rows) {
+    const entry = map.get(r.contract_id) ?? { paid: 0, overdue: 0, total: 0 };
+    entry.total += 1;
+    const owed = outstanding(r.amount_due, r.late_fee, r.paid_total);
+    if (owed <= 0) entry.paid += 1;
+    else if (r.due_date < today) entry.overdue += 1;
+    map.set(r.contract_id, entry);
+  }
+  return map;
+}
+
 /**
  * Writes a contract under the shop's late-fee rules, or under `rules` when the
  * staff set this one its own as they wrote it.

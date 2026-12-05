@@ -269,24 +269,118 @@ export default function PaymentDrawer({
     }
   };
 
+  const today = todayIso();
+  const overdueInsts = installments.filter((i) => i.row.due_date < today);
+  const firstInst = installments[0];
+  const overdueSum = overdueInsts.reduce((sum, i) => sum + i.balance, 0);
+  const lateInstFee = Math.max(0, lateOwing.installment);
+
+  const presets: {
+    key: string;
+    label: string;
+    amount: number;
+    apply: () => void;
+  }[] = [];
+
+  if (firstInst) {
+    presets.push({
+      key: "one",
+      label: `${t("quick_one_month")} · ${formatBaht(firstInst.balance)}`,
+      amount: firstInst.balance,
+      apply: () => {
+        setReceivedText(formatBaht(firstInst.balance));
+        setPicked(["installments"]);
+        setTicked((now) => ({ ...now, installments: [String(firstInst.row.id)] }));
+        setParts({ installments: formatBaht(firstInst.balance) });
+      },
+    });
+  }
+
+  if (overdueInsts.length >= 2) {
+    presets.push({
+      key: "overdue",
+      label: `${t("quick_overdue")} (${overdueInsts.length}) · ${formatBaht(overdueSum)}`,
+      amount: overdueSum,
+      apply: () => {
+        setReceivedText(formatBaht(overdueSum));
+        setPicked(["installments"]);
+        setTicked((now) => ({
+          ...now,
+          installments: overdueInsts.map((i) => String(i.row.id)),
+        }));
+        setParts({ installments: formatBaht(overdueSum) });
+      },
+    });
+  }
+
+  if (lateInstFee > 0 && (overdueInsts.length > 0 || firstInst)) {
+    const targetInsts = overdueInsts.length > 0 ? overdueInsts : [firstInst];
+    const instTotal = targetInsts.reduce((sum, i) => sum + i.balance, 0);
+    const fullTotal = instTotal + lateInstFee;
+    presets.push({
+      key: "full",
+      label: `${t("quick_all_due")} · ${formatBaht(fullTotal)}`,
+      amount: fullTotal,
+      apply: () => {
+        setReceivedText(formatBaht(fullTotal));
+        setPicked(["installments", "late-installment"]);
+        setTicked((now) => ({
+          ...now,
+          installments: targetInsts.map((i) => String(i.row.id)),
+        }));
+        setParts({
+          installments: formatBaht(instTotal),
+          "late-installment": formatBaht(lateInstFee),
+        });
+      },
+    });
+  }
+
   return (
-    <form className="drawer-form" onSubmit={onSubmit}>
+    <form
+      className="drawer-form"
+      onSubmit={onSubmit}
+      onKeyDown={(event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !busy && picked.length > 0) {
+          event.preventDefault();
+          event.currentTarget.requestSubmit();
+        }
+      }}
+    >
       <h1>{t("record_payment")}</h1>
 
-      <section className="paybox stack">
+      <section className="paybox stack pay-top-card">
         <label>
           {t("payment_date")}
           <DateInput name="paid_on" defaultValue={paidOn} onChange={setPaidOn} required />
         </label>
         <label>
           {t("amount_received")}
-          <input
-            name="amount"
-            value={receivedText}
-            onChange={(e) => setReceivedText(e.target.value)}
-            required
-          />
+          <span className="amount-field">
+            <span className="amount-currency" aria-hidden="true">฿</span>
+            <input
+              name="amount"
+              className="num amount-input"
+              value={receivedText}
+              onChange={(e) => setReceivedText(e.target.value)}
+              required
+            />
+          </span>
         </label>
+        {presets.length > 0 && (
+          <div className="quick-chips" role="group" aria-label={t("amount_received")}>
+            {presets.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                className={`quick-chip${received === p.amount && received > 0 ? " on" : ""}`}
+                onClick={p.apply}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="paybox">
@@ -381,9 +475,11 @@ export default function PaymentDrawer({
       <div className="form-end">
         <button
           type="submit"
+          className="pay-submit-btn"
           disabled={busy || picked.length === 0}
         >
-          {t("save")}
+          <span>{t("save")}</span>
+          <kbd className="kbd-hint">⌘↵</kbd>
         </button>
       </div>
 

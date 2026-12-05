@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 
 import BackButton from "../BackButton";
 import Modal from "../Modal";
+import { TickBar } from "../TickBar";
 import PaymentForm from "./PaymentForm";
 import PaymentDrawer from "./PaymentDrawer";
 import PaymentHistory from "./PaymentHistory";
@@ -330,10 +331,38 @@ export default function ContractDetail() {
             <dd>{formatBaht(contract.car_price)}</dd>
           </div>
           <div>
-            <dt>{t("installment_amount")}</dt>
+            <dt className="with-count">
+              {t("installment_amount")}
+              <span>
+                {installments.filter((i) => outstanding(i.amount_due, i.late_fee, i.paid_total) <= 0).length}
+                /{installments.length}
+              </span>
+            </dt>
             <dd>
               {formatBaht(contract.installment_amount)} <small>&times; {contract.installment_count}</small>
             </dd>
+            {installments.length > 0 && (() => {
+              const paidN = installments.filter(
+                (i) => outstanding(i.amount_due, i.late_fee, i.paid_total) <= 0,
+              ).length;
+              const lateN = installments.filter(
+                (i) =>
+                  i.due_date < today &&
+                  outstanding(i.amount_due, i.late_fee, i.paid_total) > 0,
+              ).length;
+              const slots = Math.min(16, Math.max(8, installments.length));
+              return (
+                <dd className="sub fact-ticks">
+                  <TickBar
+                    total={slots}
+                    filled={Math.round((paidN / installments.length) * slots)}
+                    late={lateN > 0 ? Math.max(1, Math.round((lateN / installments.length) * slots)) : 0}
+                    tone="good"
+                    label={t("progress")}
+                  />
+                </dd>
+              );
+            })()}
           </div>
         </div>
         <div className={downOwing <= 0 ? "settled" : "owing"}>

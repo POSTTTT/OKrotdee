@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import ImportDialog from "../ImportDialog";
 import CarForm from "./CarForm";
 import RowLink from "../RowLink";
-import Select from "../Select";
 import { useApp } from "../context";
 import { listCars, type Car } from "../db";
 
@@ -41,15 +40,29 @@ export default function Cars() {
           placeholder={t("search")}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <Select
-          aria-label={t("status")}
-          value={status}
-          onChange={setStatus}
-          options={[
-            { value: "", label: t("status") },
-            ...STATUSES.map((s) => ({ value: s, label: t(s) })),
-          ]}
-        />
+        <div className="seg-group" role="tablist" aria-label={t("status")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={status === ""}
+            className={`seg-btn${status === "" ? " on" : ""}`}
+            onClick={() => setStatus("")}
+          >
+            {t("all")}
+          </button>
+          {STATUSES.map((s) => (
+            <button
+              key={s}
+              type="button"
+              role="tab"
+              aria-selected={status === s}
+              className={`seg-btn${status === s ? " on" : ""}`}
+              onClick={() => setStatus(s)}
+            >
+              {t(s)}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="scroll page">
         <table>
@@ -72,7 +85,9 @@ export default function Cars() {
                 <td>{c.series ?? ""}</td>
                 <td>{c.color ?? ""}</td>
                 <td>{c.model_year ?? ""}</td>
-                <td>{c.plate_number ?? ""}</td>
+                <td>
+                  {c.plate_number ? <span className="plate-badge">{c.plate_number}</span> : ""}
+                </td>
                 <td>
                   <span className={`tag ${c.status}`}>{t(c.status)}</span>
                 </td>

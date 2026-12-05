@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
-import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 
 import { useApp } from "./context";
 import CarDetail from "./pages/CarDetail";
@@ -19,6 +19,7 @@ import Dashboard from "./pages/Dashboard";
 import PaymentForm from "./pages/PaymentForm";
 import Rules from "./pages/Rules";
 import Settings from "./Settings";
+import Sidebar from "./Sidebar";
 import ErrorBoundary from "./ErrorBoundary";
 import { errorMessage, logInfo, UNHANDLED } from "./errors";
 import Modal from "./Modal";
@@ -57,52 +58,15 @@ export default function App() {
       if (VERSIONS.includes(version)) setFresh(version);
     }, () => {});
   }, []);
-  const navClass = ({ isActive }: { isActive: boolean }) => (isActive ? "on" : "");
-
   return (
-    <>
-      <header>
-        <Link className="brand" to="/">
-          {t("app_name")}
-        </Link>
-        <nav>
-          <NavLink to="/" end className={navClass}>
-            {t("dashboard")}
-          </NavLink>
-          <NavLink to="/calendar" className={navClass}>
-            {t("calendar")}
-          </NavLink>
-          <NavLink to="/clients" className={navClass}>
-            {t("clients")}
-          </NavLink>
-          <NavLink to="/cars" className={navClass}>
-            {t("cars")}
-          </NavLink>
-          <NavLink to="/contracts" className={navClass}>
-            {t("contracts")}
-          </NavLink>
-          {/* The rules open over the screen in use, like settings; the link
-              still names the page for anyone who opens it by address. */}
-          <NavLink
-            to="/rules"
-            className={rules ? "on" : ""}
-            onClick={(event) => {
-              event.preventDefault();
-              setRules(true);
-            }}
-          >
-            {t("rules")}
-          </NavLink>
-        </nav>
-        <span className="side">
-          {/* Settings is upkeep, not a place in the shop's day: it opens over
-              whatever screen the staff are on and closes back onto it. */}
-          <button className="ghost" onClick={() => setSettings(true)}>
-            {t("settings")}
-          </button>
-        </span>
-      </header>
-      <main>
+    <div className="app-shell">
+      <Sidebar
+        rulesOpen={rules}
+        onOpenRules={() => setRules(true)}
+        onOpenSettings={() => setSettings(true)}
+      />
+      <div className="app-content">
+        <main>
         {failure && (
           <div className="flash crash" role="alert">
             <p>
@@ -139,7 +103,8 @@ export default function App() {
           </Routes>
           </ErrorBoundary>
         </div>
-      </main>
+        </main>
+      </div>
       {settings && <Settings onClose={() => setSettings(false)} />}
       {rules && (
         <Modal onClose={() => setRules(false)}>
@@ -152,6 +117,6 @@ export default function App() {
         </Modal>
       )}
       <UpdatePrompt />
-    </>
+    </div>
   );
 }

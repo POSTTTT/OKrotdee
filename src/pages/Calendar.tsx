@@ -65,6 +65,9 @@ export default function Calendar() {
   const [dir, setDir] = useState("");
   // List categories the reader has folded away.
   const [folded, setFolded] = useState<Set<string>>(new Set());
+  // A date clicked in month/week view narrows the list underneath without
+  // leaving the grid.
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([activeInstallments(db), activeFeeDues(db), insuranceExpiries(db)]).then(
@@ -110,12 +113,15 @@ export default function Calendar() {
   /* Whatever is on the grid, read as a list underneath: the same slice of
      time, in the order the money falls due. */
   const listed = useMemo(() => {
+    if ((view === "month" || view === "week") && selectedDay) {
+      return rows.filter((r) => r.due_date === selectedDay);
+    }
     const [from, to] =
       view === "year"
         ? [`${year}-01-01`, `${year}-12-31`]
         : [days[0], days[days.length - 1]];
     return rows.filter((r) => r.due_date >= from && r.due_date <= to);
-  }, [rows, days, year, view]);
+  }, [rows, days, year, view, selectedDay]);
 
   /* The list read one kind of money at a time, each under a heading that
      folds it away. An empty slice still says so under the installments. */
@@ -155,6 +161,7 @@ export default function Calendar() {
 
   const step = (by: number) => {
     setDir(by > 0 ? "next" : "prev");
+    setSelectedDay(null);
     setAt((iso) => {
       if (view === "day") return addDays(iso, by);
       if (view === "week") return addDays(iso, by * 7);
@@ -231,9 +238,10 @@ export default function Calendar() {
                 key={v}
                 className={`ghost${v === view ? " on" : ""}`}
                 onClick={() => {
-                  if (v === "day") setAt(today);
+                  if (v === "day") setAt(selectedDay ?? today);
                   setDir("");
                   setFrom(null);
+                  setSelectedDay(null);
                   setView(v);
                 }}
               >
@@ -249,6 +257,7 @@ export default function Calendar() {
               className="ghost"
               onClick={() => {
                 setDir("");
+                setSelectedDay(null);
                 setAt(today);
               }}
             >
@@ -308,29 +317,36 @@ export default function Calendar() {
               <div key={`blank${i}`} className="day blank" />
             ))}
             {days.map((iso) => {
-              // A day on the grid opens as a day of its own — the same gesture a
-              // month cell makes in the year view.
-              const pick = () => {
+              const openDay = () => {
                 setDir("");
                 setFrom(view);
+                setSelectedDay(null);
                 setAt(iso);
                 setView("day");
+              };
+              const selectDay = () => {
+                setSelectedDay((cur) => (cur === iso ? null : iso));
               };
               return (
                 <div
                   key={iso}
-                  className={`day pick${iso === today ? " today" : ""}`}
+                  className={`day pick${iso === today ? " today" : ""}${iso === selectedDay ? " selected" : ""}`}
                   role="button"
                   tabIndex={0}
+                  aria-pressed={iso === selectedDay}
                   onClick={(event) => {
                     // A payment inside the cell opens its contract instead.
                     if ((event.target as HTMLElement).closest("a")) return;
-                    pick();
+                    selectDay();
+                  }}
+                  onDoubleClick={(event) => {
+                    if ((event.target as HTMLElement).closest("a")) return;
+                    openDay();
                   }}
                   onKeyDown={(event) => {
                     if (event.key !== "Enter" && event.key !== " ") return;
                     event.preventDefault();
-                    pick();
+                    selectDay();
                   }}
                 >
                   <span className="n">{Number(iso.slice(8))}</span>
@@ -341,6 +357,30 @@ export default function Calendar() {
             {Array.from({ length: tail }, (_, i) => (
               <div key={`tail${i}`} className="day blank" />
             ))}
+          </div>
+        )}
+
+        {(view === "month" || view === "week") && selectedDay && (
+          <div className="cal-day-bar">
+            <strong>{formatDate(selectedDay)}</strong>
+            <span className="cal-day-actions">
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  setDir("");
+                  setFrom(view);
+                  setAt(selectedDay);
+                  setSelectedDay(null);
+                  setView("day");
+                }}
+              >
+                {t("open_day")}
+              </button>
+              <button type="button" className="ghost" onClick={() => setSelectedDay(null)}>
+                {t("clear_day")}
+              </button>
+            </span>
           </div>
         )}
 

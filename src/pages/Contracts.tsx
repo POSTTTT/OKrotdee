@@ -3,12 +3,18 @@ import { errorMessage } from "../errors";
 import { Link } from "react-router-dom";
 
 import RowLink from "../RowLink";
-import Select from "../Select";
+import { MiniTicks } from "../TickBar";
 import { useChains } from "../chains";
 import ConfirmButton from "../ConfirmButton";
 import { useApp } from "../context";
-import { deleteContract, listContracts, type ContractRow } from "../db";
-import { formatBaht } from "../money";
+import {
+  contractProgress,
+  deleteContract,
+  listContracts,
+  type ContractProgress,
+  type ContractRow,
+} from "../db";
+import { formatBaht, todayIso } from "../money";
 
 const STATUSES = ["active", "completed", "repossessed", "cancelled", "refinanced"] as const;
 
@@ -16,12 +22,18 @@ export default function Contracts() {
   const { db, t } = useApp();
   const [status, setStatus] = useState("");
   const [contracts, setContracts] = useState<ContractRow[]>([]);
+  const [progress, setProgress] = useState<Map<number, ContractProgress>>(new Map());
   // A delete that quietly does nothing is worse than one that says why.
   const [error, setError] = useState<string | null>(null);
   const { rows, toggle } = useChains(contracts);
 
   useEffect(() => {
-    listContracts(db, status || undefined).then(setContracts);
+    Promise.all([listContracts(db, status || undefined), contractProgress(db, todayIso())]).then(
+      ([list, map]) => {
+        setContracts(list);
+        setProgress(map);
+      },
+    );
   }, [db, status]);
 
   return (
@@ -36,15 +48,29 @@ export default function Contracts() {
       </div>
       {error && <p className="flash alarm">{error}</p>}
       <div className="toolbar">
-        <Select
-          aria-label={t("status")}
-          value={status}
-          onChange={setStatus}
-          options={[
-            { value: "", label: t("status") },
-            ...STATUSES.map((s) => ({ value: s, label: t(s) })),
-          ]}
-        />
+        <div className="seg-group" role="tablist" aria-label={t("status")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={status === ""}
+            className={`seg-btn${status === "" ? " on" : ""}`}
+            onClick={() => setStatus("")}
+          >
+            {t("all")}
+          </button>
+          {STATUSES.map((s) => (
+            <button
+              key={s}
+              type="button"
+              role="tab"
+              aria-selected={status === s}
+              className={`seg-btn${status === s ? " on" : ""}`}
+              onClick={() => setStatus(s)}
+            >
+              {t(s)}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="scroll page">
         <table>
@@ -53,66 +79,82 @@ export default function Contracts() {
               <th>{t("client")}</th>
               <th>{t("car")}</th>
               <th>{t("plate_number")}</th>
+              <th>{t("progress")}</th>
               <th className="num">{t("installment_amount")}</th>
-              <th className="num">{t("installment_count")}</th>
               <th>{t("status")}</th>
               <th />
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ contract: c, times, index, ordinal, open, className }) => (
-              <RowLink key={c.id} to={`/contracts/${c.id}`} className={className}>
-                <td>
-                  {/* The rows under the newest one are what it replaced. */}
-                  {index > 0 && <span className="chained">&#8627; </span>}
-                  <Link to={`/contracts/${c.id}`}>
-                    {c.first_name} {c.last_name}
-                  </Link>
-                  {/* Which of the deal's contracts this row is, counting from the
-                      first one signed. */}
-                  {index > 0 && (
-                    <small className="ordinal">
-                      {t("contract_no")} {ordinal}
-                    </small>
-                  )}
-                  {/* Refinanced deals read as one contract until asked to open. */}
-                  {times > 1 && index === 0 && (
-                    <button type="button" className="chain-toggle" onClick={() => toggle(c.id)}>
-                      {t("refinance")} &times;{times - 1}{" "}
-                      <span className={`caret${open ? " on" : ""}`} aria-hidden="true">
-                        &#9656;
-                      </span>
-                    </button>
-                  )}
-                </td>
-                <td>
-                  {c.brand} {c.series ?? ""}
-                </td>
-                <td>{c.plate_number ?? ""}</td>
-                <td className="num">{formatBaht(c.installment_amount)}</td>
-                <td className="num">{c.installment_count}</td>
-                <td>
-                  <span className={`tag ${c.status}`}>{t(c.status)}</span>
-                </td>
-                <td className="row-actions">
-                  <ConfirmButton
-                    question={t("confirm_delete_contract")}
-                    className="danger"
-                    onConfirm={async () => {
-                      setError(null);
-                      try {
-                        await deleteContract(db, c.id);
-                      } catch (e) {
-                        setError(errorMessage(e, t));
-                      }
-                      setContracts(await listContracts(db, status || undefined));
-                    }}
-                  >
-                    {t("delete")}
-                  </ConfirmButton>
-                </td>
-              </RowLink>
-            ))}
+            {rows.map(({ contract: c, times, index, ordinal, open, className }) => {
+              const prog = progress.get(c.id);
+              return (
+                <RowLink key={c.id} to={`/contracts/${c.id}`} className={className}>
+                  <td>
+                    {/* The rows under the newest one are what it replaced. */}
+                    {index > 0 && <span className="chained">&#8627; </span>}
+                    <Link to={`/contracts/${c.id}`}>
+                      {c.first_name} {c.last_name}
+                    </Link>
+                    {/* Which of the deal's contracts this row is, counting from the
+                        first one signed. */}
+                    {index > 0 && (
+                      <small className="ordinal">
+                        {t("contract_no")} {ordinal}
+                      </small>
+                    )}
+                    {/* Refinanced deals read as one contract until asked to open. */}
+                    {times > 1 && index === 0 && (
+                      <button type="button" className="chain-toggle" onClick={() => toggle(c.id)}>
+                        {t("refinance")} &times;{times - 1}{" "}
+                        <span className={`caret${open ? " on" : ""}`} aria-hidden="true">
+                          &#9656;
+                        </span>
+                      </button>
+                    )}
+                  </td>
+                  <td>
+                    {c.brand} {c.series ?? ""}
+                  </td>
+                  <td>
+                    {c.plate_number ? <span className="plate-badge">{c.plate_number}</span> : ""}
+                  </td>
+                  <td>
+                    <MiniTicks
+                      paid={prog?.paid ?? 0}
+                      overdue={prog?.overdue ?? 0}
+                      total={prog?.total || c.installment_count}
+                    />
+                  </td>
+                  <td className="num">{formatBaht(c.installment_amount)}</td>
+                  <td>
+                    <span className={`tag ${c.status}`}>{t(c.status)}</span>
+                  </td>
+                  <td className="row-actions">
+                    <ConfirmButton
+                      question={t("confirm_delete_contract")}
+                      className="danger"
+                      onConfirm={async () => {
+                        setError(null);
+                        try {
+                          await deleteContract(db, c.id);
+                        } catch (e) {
+                          setError(errorMessage(e, t));
+                        }
+                        const [list, map] = await Promise.all([
+                          listContracts(db, status || undefined),
+                          contractProgress(db, todayIso()),
+                        ]);
+                        setContracts(list);
+                        setProgress(map);
+                      }}
+                    >
+                      {t("delete")}
+                    </ConfirmButton>
+                  </td>
+                </RowLink>
+              );
+            })}
             {contracts.length === 0 && (
               <tr>
                 <td colSpan={7}>{t("none_yet")}</td>

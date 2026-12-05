@@ -1,12 +1,15 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import Modal from "./Modal";
 import { useApp } from "./context";
 
+const HOLD_MS = 900;
+const HOLD_TICKS = 20;
+
 /**
- * A button that asks before it acts. The webview's own confirm() does not
- * stop anything inside the app window, so the question is put in a dialog of
- * ours: the same one used elsewhere, so Escape and the backdrop still work.
+ * A button that asks before it acts. Destructive ("danger") actions require a
+ * short press-and-hold across segmented ticks so busy counter staff never wipe
+ * a record on an accidental double click.
  */
 export default function ConfirmButton({
   question,
@@ -23,6 +26,51 @@ export default function ConfirmButton({
 }) {
   const { t } = useApp();
   const [asking, setAsking] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [holding, setHolding] = useState(false);
+  const rafRef = useRef(0);
+  const doneRef = useRef(false);
+
+  const isDanger = className.split(/\s+/).includes("danger");
+
+  const stopHold = () => {
+    cancelAnimationFrame(rafRef.current);
+    setHolding(false);
+    if (!doneRef.current) setProgress(0);
+  };
+
+  useEffect(() => {
+    if (!asking) {
+      cancelAnimationFrame(rafRef.current);
+      doneRef.current = false;
+      setHolding(false);
+      setProgress(0);
+    }
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [asking]);
+
+  const startHold = () => {
+    if (doneRef.current) return;
+    cancelAnimationFrame(rafRef.current);
+    const start = performance.now();
+    setHolding(true);
+
+    const step = (now: number) => {
+      const next = Math.min(1, (now - start) / HOLD_MS);
+      setProgress(next);
+      if (next >= 1) {
+        doneRef.current = true;
+        setHolding(false);
+        setAsking(false);
+        void onConfirm();
+        return;
+      }
+      rafRef.current = requestAnimationFrame(step);
+    };
+    rafRef.current = requestAnimationFrame(step);
+  };
+
+  const litCount = Math.round(progress * HOLD_TICKS);
 
   return (
     <>
@@ -40,32 +88,98 @@ export default function ConfirmButton({
       </button>
       {asking && (
         <Modal onClose={() => setAsking(false)}>
-          <p className="ask">{question}</p>
-          <div className="toolbar">
-            <button
-              type="button"
-              // A plain button (a save) answers plainly; anything else
-              // undoes or ends something, so its yes stays red.
-              className={className === "" ? "" : "danger"}
-              onClick={async (event) => {
-                event.stopPropagation();
-                setAsking(false);
-                await onConfirm();
-              }}
-            >
-              {children}
-            </button>
-            <button
-              type="button"
-              className="ghost"
-              onClick={(event) => {
-                event.stopPropagation();
-                setAsking(false);
-              }}
-            >
-              {t("cancel")}
-            </button>
-          </div>
+          {isDanger ? (
+            <div className="confirm-hold-card">
+              <div className="confirm-hold-head">
+                <span className="confirm-hold-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />
+                  </svg>
+                </span>
+                <p className="ask">{question}</p>
+              </div>
+              <button
+                type="button"
+                className={`hold-btn${holding ? " holding" : ""}${progress >= 0.42 ? " half" : ""}`}
+                onPointerDown={(event) => {
+                  event.stopPropagation();
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  startHold();
+                }}
+                onPointerUp={(event) => {
+                  event.stopPropagation();
+                  stopHold();
+                }}
+                onPointerCancel={stopHold}
+                onKeyDown={(event) => {
+                  if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+                    event.preventDefault();
+                    startHold();
+                  }
+                }}
+                onKeyUp={(event) => {
+                  if (event.key === " " || event.key === "Enter") stopHold();
+                }}
+              >
+                <span className="hold-ticks" aria-hidden="true">
+                  {Array.from({ length: HOLD_TICKS }, (_, i) => (
+                    <span key={i} className={i < litCount ? "lit" : ""} />
+                  ))}
+                </span>
+                <span className="hold-label">
+                  {holding ? t("keep_holding") : `${t("hold_to_confirm")} · `}
+                  {!holding && children}
+                </span>
+              </button>
+              <div className="confirm-hold-foot">
+                <small>{t("hold_hint")}</small>
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setAsking(false);
+                  }}
+                >
+                  {t("cancel")}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="ask">{question}</p>
+              <div className="toolbar">
+                <button
+                  type="button"
+                  className={className === "" ? "" : "danger"}
+                  onClick={async (event) => {
+                    event.stopPropagation();
+                    setAsking(false);
+                    await onConfirm();
+                  }}
+                >
+                  {children}
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setAsking(false);
+                  }}
+                >
+                  {t("cancel")}
+                </button>
+              </div>
+            </>
+          )}
         </Modal>
       )}
     </>

@@ -1,0 +1,347 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+
+import { useApp } from "./context";
+import { activeInstallments, contractRules, overdueRow, type DashboardRow } from "./db";
+import { contractFlag, outstanding, overdueCount, todayIso } from "./money";
+
+const DEFAULT_WIDTH = 204;
+const MIN_WIDTH = 168;
+const MAX_WIDTH = 264;
+const COLLAPSE_THRESHOLD = 108;
+
+function monthBounds(today: string): [string, string] {
+  const [year, month] = today.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return [`${year}-${pad(month)}-01`, `${year}-${pad(month)}-${pad(lastDay)}`];
+}
+
+function savedWidth(): number {
+  const raw = Number(localStorage.getItem("sidebarWidth"));
+  return Number.isFinite(raw) && raw >= MIN_WIDTH && raw <= MAX_WIDTH ? raw : DEFAULT_WIDTH;
+}
+
+export default function Sidebar({
+  rulesOpen,
+  onOpenRules,
+  onOpenSettings,
+}: {
+  rulesOpen: boolean;
+  onOpenRules: () => void;
+  onOpenSettings: () => void;
+}) {
+  const { db, t } = useApp();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+
+  const [collapsed, setCollapsed] = useState(
+    () => localStorage.getItem("sidebarCollapsed") === "1",
+  );
+  const [width, setWidth] = useState(savedWidth);
+  const [dragging, setDragging] = useState(false);
+  const paneRef = useRef<HTMLElement>(null);
+  const dragRef = useRef<{ startX: number; startW: number } | null>(null);
+
+  const [counts, setCounts] = useState({
+    flagged: 0,
+    overdue: 0,
+    due: 0,
+    clients: 0,
+    cars: 0,
+    contracts: 0,
+  });
+
+  useEffect(() => {
+    let alive = true;
+    const today = todayIso();
+    const [start, end] = monthBounds(today);
+    const one = async (sql: string) => (await db.select<{ c: number }>(sql))[0]?.c ?? 0;
+
+    Promise.all([
+      activeInstallments(db),
+      one("SELECT COUNT(*) AS c FROM clients"),
+      one("SELECT COUNT(*) AS c FROM cars WHERE status = 'available'"),
+      one("SELECT COUNT(*) AS c FROM contracts WHERE status = 'active'"),
+    ])
+      .then(([rows, clients, cars, contracts]) => {
+        if (!alive) return;
+        const owing = (r: DashboardRow) => outstanding(r.amount_due, r.late_fee, r.paid_total) > 0;
+        const byContract = new Map<number, DashboardRow[]>();
+        for (const row of rows) {
+          const list = byContract.get(row.contract_id) ?? [];
+          list.push(row);
+          byContract.set(row.contract_id, list);
+        }
+        const flagged = [...byContract.values()].filter(
+          (list) =>
+            contractFlag(overdueCount(list.map(overdueRow), today), contractRules(list[0])) ===
+            "REPOSSESS_ELIGIBLE",
+        ).length;
+        const overdue = rows.filter((r) => r.due_date < today && owing(r)).length;
+        const due = rows.filter((r) => r.due_date >= start && r.due_date <= end && owing(r)).length;
+        setCounts({ flagged, overdue, due, clients, cars, contracts });
+      })
+      .catch(() => {});
+
+    return () => {
+      alive = false;
+    };
+  }, [db, pathname, search]);
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem("sidebarCollapsed", next ? "1" : "0");
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b") {
+        const tag = (event.target as HTMLElement | null)?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+        event.preventDefault();
+        toggleCollapsed();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const onDragStart = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const curW = collapsed ? 0 : (paneRef.current?.getBoundingClientRect().width ?? width);
+    dragRef.current = { startX: event.clientX, startW: curW };
+    setDragging(true);
+    if (collapsed) setCollapsed(false);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const onDragMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current) return;
+    const nextW = Math.max(0, Math.min(MAX_WIDTH, dragRef.current.startW + (event.clientX - dragRef.current.startX)));
+    if (paneRef.current) paneRef.current.style.width = `${nextW}px`;
+  };
+
+  const onDragEnd = () => {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    setDragging(false);
+    const curW = paneRef.current?.getBoundingClientRect().width ?? width;
+    if (curW < COLLAPSE_THRESHOLD) {
+      setCollapsed(true);
+      localStorage.setItem("sidebarCollapsed", "1");
+    } else {
+      const clamped = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(curW)));
+      setWidth(clamped);
+      setCollapsed(false);
+      localStorage.setItem("sidebarWidth", String(clamped));
+      localStorage.setItem("sidebarCollapsed", "0");
+    }
+  };
+
+  const params = new URLSearchParams(search);
+  const activeQueue = pathname === "/" ? params.get("section") : null;
+  const openQueue = (section: "flagged" | "overdue" | "due") => {
+    navigate(`/?section=${section}`);
+  };
+
+  const railClass = ({ isActive }: { isActive: boolean }) => `rail-btn${isActive ? " on" : ""}`;
+  const sideClass = ({ isActive }: { isActive: boolean }) => `side-item${isActive ? " on" : ""}`;
+
+  return (
+    <div className="workspace-nav" aria-label={t("app_name")}>
+      <aside className="icon-rail">
+        <Link className="rail-brand" to="/" title={t("app_name")}>
+          OK
+        </Link>
+        <NavLink to="/" end className={railClass} title={t("dashboard")} aria-label={t("dashboard")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1.5" />
+            <rect x="14" y="3" width="7" height="5" rx="1.5" />
+            <rect x="14" y="12" width="7" height="9" rx="1.5" />
+            <rect x="3" y="16" width="7" height="5" rx="1.5" />
+          </svg>
+        </NavLink>
+        <NavLink to="/calendar" className={railClass} title={t("calendar")} aria-label={t("calendar")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="2" />
+            <path d="M16 3v4M8 3v4M3 10h18" />
+          </svg>
+        </NavLink>
+        <NavLink to="/clients" className={railClass} title={t("clients")} aria-label={t("clients")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="3.5" />
+            <path d="M5 20a7 7 0 0 1 14 0" />
+          </svg>
+        </NavLink>
+        <NavLink to="/cars" className={railClass} title={t("cars")} aria-label={t("cars")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4.5 16.5h15M6.5 11l1.4-3.5h8.2l1.4 3.5" />
+            <path d="M4.5 16.5v-4a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5v4" />
+            <path d="M7 16.5v1.5M17 16.5v1.5" />
+          </svg>
+        </NavLink>
+        <NavLink to="/contracts" className={railClass} title={t("contracts")} aria-label={t("contracts")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M7 3.5h6.5L18 8v12.5H7z" />
+            <path d="M9.5 12.5h6M9.5 16h4" />
+          </svg>
+          {counts.flagged > 0 && <span className="rail-dot" aria-hidden="true" />}
+        </NavLink>
+        <button
+          type="button"
+          className={`rail-btn${rulesOpen ? " on" : ""}`}
+          onClick={onOpenRules}
+          title={t("rules")}
+          aria-label={t("rules")}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3v18M4 8l8-4 8 4M6 8v6a6 6 0 0 0 12 0V8" />
+          </svg>
+        </button>
+
+        <span className="rail-spacer" />
+
+        <button
+          type="button"
+          className="rail-btn"
+          onClick={onOpenSettings}
+          title={t("settings")}
+          aria-label={t("settings")}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="rail-btn"
+          onClick={toggleCollapsed}
+          title={`${t("sidebar_toggle")} (⌘B)`}
+          aria-label={t("sidebar_toggle")}
+          aria-expanded={!collapsed}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9 4v16" />
+          </svg>
+        </button>
+      </aside>
+
+      <aside
+        ref={paneRef}
+        className={`side-pane${collapsed ? " collapsed" : ""}${dragging ? " dragging" : ""}`}
+        style={{ width: collapsed ? 0 : `${width}px` }}
+        aria-hidden={collapsed}
+      >
+        <div className="side-inner" style={{ width: `${width}px` }}>
+          <div className="side-head">
+            <Link className="side-brand" to="/">
+              {t("app_name")}
+            </Link>
+            <button
+              type="button"
+              className="ghost side-collapse-btn"
+              onClick={toggleCollapsed}
+              title={t("sidebar_toggle")}
+              aria-label={t("sidebar_toggle")}
+            >
+              ‹
+            </button>
+          </div>
+
+          <div className="side-group">
+            <span className="side-group-label">{t("queues")}</span>
+            <button
+              type="button"
+              className={`side-item${activeQueue === "flagged" ? " on" : ""}`}
+              onClick={() => openQueue("flagged")}
+            >
+              <span className="side-item-label">
+                <span className="status-dot alarm" aria-hidden="true" />
+                {t("repossess_eligible")}
+              </span>
+              <span className={`side-count${counts.flagged > 0 ? " alarm" : ""}`}>{counts.flagged}</span>
+            </button>
+            <button
+              type="button"
+              className={`side-item${activeQueue === "overdue" ? " on" : ""}`}
+              onClick={() => openQueue("overdue")}
+            >
+              <span className="side-item-label">
+                <span className="status-dot warn" aria-hidden="true" />
+                {t("overdue")}
+              </span>
+              <span className={`side-count${counts.overdue > 0 ? " warn" : ""}`}>{counts.overdue}</span>
+            </button>
+            <button
+              type="button"
+              className={`side-item${activeQueue === "due" ? " on" : ""}`}
+              onClick={() => openQueue("due")}
+            >
+              <span className="side-item-label">
+                <span className="status-dot info" aria-hidden="true" />
+                {t("due_this_month")}
+              </span>
+              <span className="side-count">{counts.due}</span>
+            </button>
+          </div>
+
+          <nav className="side-group" aria-label={t("records")}>
+            <span className="side-group-label">{t("records")}</span>
+            <NavLink to="/" end className={({ isActive }) => `side-item${isActive && !activeQueue ? " on" : ""}`}>
+              <span className="side-item-label">{t("dashboard")}</span>
+            </NavLink>
+            <NavLink to="/calendar" className={sideClass}>
+              <span className="side-item-label">{t("calendar")}</span>
+            </NavLink>
+            <NavLink to="/clients" className={sideClass}>
+              <span className="side-item-label">{t("clients")}</span>
+              <span className="side-count">{counts.clients}</span>
+            </NavLink>
+            <NavLink to="/cars" className={sideClass}>
+              <span className="side-item-label">{t("cars")}</span>
+              <span className="side-count">{counts.cars}</span>
+            </NavLink>
+            <NavLink to="/contracts" className={sideClass}>
+              <span className="side-item-label">{t("contracts")}</span>
+              <span className="side-count">{counts.contracts}</span>
+            </NavLink>
+            <button
+              type="button"
+              className={`side-item${rulesOpen ? " on" : ""}`}
+              onClick={onOpenRules}
+            >
+              <span className="side-item-label">{t("rules")}</span>
+            </button>
+          </nav>
+
+          <div className="side-foot">
+            <button type="button" className="ghost side-settings-btn" onClick={onOpenSettings}>
+              {t("settings")}
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <div
+        className={`drag-edge${dragging ? " active" : ""}`}
+        onPointerDown={onDragStart}
+        onPointerMove={onDragMove}
+        onPointerUp={onDragEnd}
+        onPointerCancel={onDragEnd}
+        onDoubleClick={toggleCollapsed}
+        title={t("sidebar_drag_hint")}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t("sidebar_drag_hint")}
+      >
+        <span className="drag-pill" aria-hidden="true" />
+      </div>
+    </div>
+  );
+}

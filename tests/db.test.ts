@@ -21,6 +21,7 @@ import {
   createClient,
   createContract,
   contractCoClients,
+  contractProgress,
   removeContractCoClient,
   addFeePayment,
   addFeeSchedulePart,
@@ -1891,5 +1892,21 @@ describe("upgrading a database from before the notes drawers", () => {
     expect(notes).toHaveLength(4); // the down note once, not twice
     expect((await carNotes(db, 1)).map((n) => n.note)).toEqual(["scratch on door"]);
     expect(await paymentHistory(db, contractId)).toEqual(historyBefore);
+  });
+});
+
+describe("contractProgress", () => {
+  it("counts paid, overdue, and total installments per contract", async () => {
+    const { db, id } = await contracted();
+    const list = await installmentsFor(db, id);
+    await addPayment(db, list[0].id, list[0].due_date, list[0].amount_due, "cash", null);
+    const afterThirdDue = "2099-01-01";
+    const map = await contractProgress(db, afterThirdDue);
+    const prog = map.get(id);
+    expect(prog).toEqual({
+      paid: 1,
+      overdue: list.length - 1,
+      total: list.length,
+    });
   });
 });

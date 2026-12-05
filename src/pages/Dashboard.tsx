@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import DueRows from "../DueRows";
+import { TickBar } from "../TickBar";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
 import { activeInstallments, contractRules, overdueRow, type DashboardRow } from "../db";
@@ -162,10 +163,29 @@ function GroupedRows({ items }: { items: DashboardRow[] }) {
 
 export default function Dashboard() {
   const { db, t } = useApp();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [rows, setRows] = useState<DashboardRow[]>([]);
   const [counts, setCounts] = useState({ clients: 0, cars: 0, contracts: 0 });
-  const [open, setOpen] = useState<string | null>(null);
+  const sectionParam = searchParams.get("section");
+  const [open, setOpen] = useState<string | null>(
+    sectionParam === "flagged" || sectionParam === "overdue" || sectionParam === "due"
+      ? sectionParam
+      : null,
+  );
   const today = todayIso();
+
+  useEffect(() => {
+    if (sectionParam === "flagged" || sectionParam === "overdue" || sectionParam === "due") {
+      setOpen(sectionParam);
+    }
+  }, [sectionParam]);
+
+  const toggleSection = (key: string) => {
+    const next = open === key ? null : key;
+    setOpen(next);
+    if (next) setSearchParams({ section: next }, { replace: true });
+    else setSearchParams({}, { replace: true });
+  };
 
   useEffect(() => {
     activeInstallments(db).then(setRows);
@@ -177,7 +197,7 @@ export default function Dashboard() {
     ]).then(([clients, cars, contracts]) => setCounts({ clients, cars, contracts }));
   }, [db, today]);
 
-  const { dueThisMonth, overdue, flagged } = useMemo(() => {
+  const { dueThisMonth, dueThisMonthAll, overdue, flagged } = useMemo(() => {
     const [start, end] = monthBounds(today);
     const owing = (r: DashboardRow) => outstanding(r.amount_due, r.late_fee, r.paid_total) > 0;
 
@@ -188,8 +208,10 @@ export default function Dashboard() {
       byContract.set(row.contract_id, list);
     }
 
+    const inMonth = rows.filter((r) => r.due_date >= start && r.due_date <= end);
     return {
-      dueThisMonth: rows.filter((r) => r.due_date >= start && r.due_date <= end && owing(r)),
+      dueThisMonthAll: inMonth,
+      dueThisMonth: inMonth.filter(owing),
       overdue: rows.filter((r) => r.due_date < today && owing(r)),
       flagged: [...byContract.values()]
         .filter(
@@ -203,10 +225,39 @@ export default function Dashboard() {
     };
   }, [rows, today]);
 
+  const monthPaidCount = dueThisMonthAll.length - dueThisMonth.length;
+  const activeCount = Math.max(1, counts.contracts);
   const sections = [
-    { key: "flagged", label: t("repossess_eligible"), caption: t("contracts"), items: flagged },
-    { key: "overdue", label: t("overdue"), caption: t("installments"), items: overdue },
-    { key: "due", label: t("due_this_month"), caption: t("installments"), items: dueThisMonth },
+    {
+      key: "flagged",
+      label: t("repossess_eligible"),
+      caption: t("contracts"),
+      items: flagged,
+      tone: "alarm" as const,
+      filled: flagged.length > 0 ? Math.max(1, Math.round((flagged.length / activeCount) * 14)) : 0,
+    },
+    {
+      key: "overdue",
+      label: t("overdue"),
+      caption: t("installments"),
+      items: overdue,
+      tone: "warn" as const,
+      filled:
+        overdue.length > 0
+          ? Math.max(1, Math.round((overdue.length / Math.max(1, rows.length)) * 14))
+          : 0,
+    },
+    {
+      key: "due",
+      label: t("due_this_month"),
+      caption: t("installments"),
+      items: dueThisMonth,
+      tone: "good" as const,
+      filled:
+        dueThisMonthAll.length > 0
+          ? Math.round((monthPaidCount / dueThisMonthAll.length) * 14)
+          : 0,
+    },
   ];
   const shown = sections.find((s) => s.key === open) ?? null;
 
@@ -264,7 +315,7 @@ export default function Dashboard() {
       <ul className="counts sections">
         {sections.map((s) => (
           <li key={s.key} className={`count section${open === s.key ? " on" : ""}`}>
-            <button type="button" onClick={() => setOpen(open === s.key ? null : s.key)}>
+            <button type="button" onClick={() => toggleSection(s.key)}>
               <span className="head">
                 {s.label}
                 <Icon>
@@ -272,6 +323,7 @@ export default function Dashboard() {
                 </Icon>
               </span>
               <strong>{s.items.length}</strong>
+              <TickBar total={14} filled={s.filled} tone={s.tone} label={s.label} />
               <small>{s.caption}</small>
             </button>
           </li>
