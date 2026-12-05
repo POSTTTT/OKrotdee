@@ -129,6 +129,29 @@
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23b4ad9f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
+/* Warm: sepia paper and brown ink for long sessions and evening light. Less
+   blue, softer contrast than light. Only the neutrals change; the state
+   markers are the light ones, which read on this paper too. */
+:root[data-theme="warm"] {
+  --paper: #f5ecdc;
+  --surface: #faf3e6;
+  --line: #e6d9c3;
+  --line-strong: #d9c8ad;
+  --ink: #3b2f22;
+  --ink-soft: #5e5040;
+  --ink-faint: #75654f;
+  --ink-rgb: 59, 47, 34;
+  --row-hover: #efe4d0;
+  --on-dark: #faf3e6;
+  --glass: #faf3e6b3;
+  --accent: #3b2f22;
+  --accent-deep: #52432f;
+  --accent-wash: #ece0ca;
+  --accent-edge: #d9c8ad;
+  --idle-wash: #eee3cf;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%2375654f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
 * { box-sizing: border-box; }
 
 body {

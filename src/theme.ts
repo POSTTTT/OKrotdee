@@ -1,15 +1,16 @@
-/** Light, dark, or whatever the Mac is set to. */
-export type ThemeChoice = "system" | "light" | "dark";
+/** Light, dark, warm (sepia, easy on the eyes), or whatever the Mac is set to. */
+export type ThemeChoice = "system" | "light" | "dark" | "warm";
 
 const dark =
   typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
 
 export function savedTheme(): ThemeChoice {
   const saved = localStorage.getItem("theme");
-  return saved === "light" || saved === "dark" ? saved : "system";
+  return saved === "light" || saved === "dark" || saved === "warm" ? saved : "system";
 }
 
-export function resolvedMode(choice: ThemeChoice): "light" | "dark" {
+export function resolvedMode(choice: ThemeChoice): "light" | "dark" | "warm" {
+  if (choice === "warm") return "warm";
   return choice === "dark" || (choice === "system" && Boolean(dark?.matches)) ? "dark" : "light";
 }
 

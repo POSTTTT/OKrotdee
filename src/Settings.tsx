@@ -124,7 +124,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         <>
           <h2>{t("theme")}</h2>
           <div className="toolbar">
-            {(["light", "dark", "system"] as const).map((choice) => (
+            {(["light", "warm", "dark", "system"] as const).map((choice) => (
               <button
                 key={choice}
                 type="button"
