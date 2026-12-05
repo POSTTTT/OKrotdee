@@ -197,6 +197,21 @@ header {
   background: var(--paper);
   color: var(--ink);
   border-bottom: 1px solid var(--line);
+  isolation: isolate;
+}
+/* A halftone strip along the top bar: dots on a 6px cell at 45°, densest at
+   the far edges and gone behind the nav, so the links stay on clean paper. */
+header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Two grids, the second offset half a cell: that stagger is the 45° screen. */
+  --dot: radial-gradient(circle, var(--ink-faint) 0.9px, transparent 1.3px);
+  background: var(--dot) 0 0 / 6px 6px, var(--dot) 3px 3px / 6px 6px;
+  mask: linear-gradient(90deg, black, transparent 28% 72%, black);
+  opacity: 0.35;
 }
 header a { color: var(--ink); text-decoration: none; }
 header .brand {
