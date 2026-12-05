@@ -289,7 +289,7 @@ export default function FeeForm({
       {type === "insurance" ? (
         /* Two fees paid on their own days: each amount keeps the date it was
              paid directly under it, and the two stand side by side. */
-        <div className="fees">
+        <div className={`fees${part ? " one" : ""}`}>
           {!part && (
             <button
               type="button"
@@ -358,14 +358,17 @@ export default function FeeForm({
         <button type="submit" disabled={busy}>
           {t("save")}
         </button>
-        <button
-          type="button"
-          onClick={() =>
-            editingDown ? close(setEditingDown) : done()
-          }
-        >
-          {t("cancel")}
-        </button>
+        {/* One half is edited in its own box, closed by the pop-up's ×. */}
+        {!part && (
+          <button
+            type="button"
+            onClick={() =>
+              editingDown ? close(setEditingDown) : done()
+            }
+          >
+            {t("cancel")}
+          </button>
+        )}
       </div>
     </ConfirmForm>
   );
@@ -401,7 +404,16 @@ export default function FeeForm({
               {feeForm}
             </Modal>
           )
-        : feeForm}
+        : part
+          ? (
+            <section className="paybox">
+              <h2>
+                {t("edit")} — {t(part === "officer" ? "officer_fee" : "insurance_fee")}
+              </h2>
+              {feeForm}
+            </section>
+          )
+          : feeForm}
       {type === "down" && fee && editingDue && (
         <Modal
           onClose={() => {

@@ -636,10 +636,12 @@ tbody td[colspan] {
 /* Height, not a ceiling: the frame reaches the foot of the window even when
    only three rows are in it. */
 .scroll.page { height: calc(100vh - 10.75rem); max-height: none; min-height: 12rem; }
-/* Insurance and officer fees side by side in one frame; stacked when narrow. */
+/* Insurance and officer fees side by side in one frame; stacked when narrow.
+   Wide enough for a row with its paid-date tag and both buttons, so a table
+   is never cut and scrolled sideways (as with the notes drawer open). */
 .split-tables {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
   gap: var(--s4);
   align-items: start;
   overflow: hidden;
@@ -745,6 +747,8 @@ p.total strong { color: var(--ink); font-size: 1.05rem; }
 .fees > div { display: grid; gap: var(--s4); align-content: start; }
 /* Editing one half of an insurance record: the other column is out of sight. */
 .fees > div[hidden] { display: none; }
+/* Alone, its date and amount share one line, as an installment's do. */
+.fees.one > div:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* Between the two due dates, on their line: locked, the fine falls due with
    the insurance. */
 .fees { position: relative; }

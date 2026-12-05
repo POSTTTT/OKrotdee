@@ -452,6 +452,7 @@ export default function ContractDetail() {
                   <tr>
                     <th>{t("due_date")}</th>
                     <th className="num">{t("insurance_fee")}</th>
+                    <th>{t("status")}</th>
                     <th />
                   </tr>
                 </thead>
@@ -459,9 +460,8 @@ export default function ContractDetail() {
                   {insuranceRows.map((f) => (
                     <tr key={f.id} className="clickable" onClick={openInsurance(f.id, "insurance")}>
                       <td>{formatDate(f.due_on)}</td>
-                      <td className="num">
-                        {formatBaht(f.amount)}
-                        <br />
+                      <td className="num">{formatBaht(f.amount)}</td>
+                      <td>
                         {f.paid_on ? (
                           <span className="tag PAID">{t("paid")} {formatDate(f.paid_on)}</span>
                         ) : (
@@ -482,6 +482,7 @@ export default function ContractDetail() {
                   <tr>
                     <th>{t("due_date")}</th>
                     <th className="num">{t("officer_fee")}</th>
+                    <th>{t("status")}</th>
                     <th />
                   </tr>
                 </thead>
@@ -489,9 +490,8 @@ export default function ContractDetail() {
                   {officerFees.map((f) => (
                     <tr key={f.id} className="clickable" onClick={openInsurance(f.id, "officer")}>
                       <td>{formatDate(f.officer_due_on ?? f.due_on)}</td>
-                      <td className="num">
-                        {formatBaht(f.officer_amount)}
-                        <br />
+                      <td className="num">{formatBaht(f.officer_amount)}</td>
+                      <td>
                         {f.officer_paid_on ? (
                           <span className="tag PAID">{t("paid")} {formatDate(f.officer_paid_on)}</span>
                         ) : (
