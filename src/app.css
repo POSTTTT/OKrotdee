@@ -2244,16 +2244,9 @@ dialog.modal.drawer form.stack { grid-template-columns: minmax(0, 1fr); }
   font-size: 1.1rem;
 }
 .note-toggles { display: flex; flex-wrap: wrap; gap: var(--s2); }
-/* The rules in a pop-up: the four figures side by side on one line, the
-   dialog wide enough to hold them; inputs line up when a label wraps. */
-dialog.modal:has(form.rules-form) { width: min(64rem, calc(100vw - var(--s8))); }
-dialog.modal form.rules-form {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: end;
-}
-dialog.modal form.rules-form > div:last-child { grid-column: 1 / -1; }
-/* A quarter of the row cuts off the month and the year. */
-dialog.modal form.rules-form > label:has(.date-input) { grid-column: span 2; }
+/* The rules in a pop-up: one figure per line, read top to bottom. */
+dialog.modal:has(form.rules-form) { width: min(28rem, calc(100vw - var(--s8))); }
+dialog.modal form.rules-form { grid-template-columns: minmax(0, 1fr); }
 /* The kind dropdown stands as tall as the date beside it. */
 .timeline .card .meta > .select { flex: none; }
 /* The kind's own, not the date's parts, which fill their 36px box. */
