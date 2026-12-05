@@ -32,12 +32,27 @@ export default function Clients() {
         </span>
       </div>
       <div className="toolbar">
-        <input
-          name="q"
-          value={query}
-          placeholder={t("search")}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <span className="search-wrap">
+          <input
+            name="q"
+            value={query}
+            placeholder={t("search")}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              className="search-clear"
+              aria-label={t("clear")}
+              onClick={() => setQuery("")}
+            >
+              ×
+            </button>
+          )}
+        </span>
+        <span className="toolbar-count">
+          {clients.length} {t("clients")}
+        </span>
       </div>
       <div className="scroll page">
         <table>

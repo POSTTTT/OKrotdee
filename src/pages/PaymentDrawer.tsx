@@ -458,11 +458,6 @@ export default function PaymentDrawer({
         </div>
         {/* What of the money has not been given to anything yet: saving waits
             until it comes to nothing. */}
-        {picked.length > 0 && !Number.isNaN(left) && (
-          <p className={`total${left !== 0 ? " off" : ""}`}>
-            {t("pay_left")} <strong>{formatBaht(left)}</strong>
-          </p>
-        )}
       </section>
 
       {/* By the button that was pressed: at the top of a long drawer it was
@@ -472,13 +467,23 @@ export default function PaymentDrawer({
           {error}
         </p>
       )}
-      <div className="form-end">
+      <div className="form-end drawer-footer">
+        <span className="drawer-footer-status">
+          {picked.length > 0 && !Number.isNaN(left) && (
+            <span className={`total-inline${left !== 0 ? " off" : " ok"}`}>
+              {t("pay_left")} <strong>{formatBaht(left)}</strong>
+            </span>
+          )}
+        </span>
         <button
           type="submit"
           className="pay-submit-btn"
           disabled={busy || picked.length === 0}
         >
-          <span>{t("save")}</span>
+          <span>
+            {t("save")}
+            {received > 0 ? ` · ${formatBaht(received)}` : ""}
+          </span>
           <kbd className="kbd-hint">⌘↵</kbd>
         </button>
       </div>

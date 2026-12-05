@@ -310,7 +310,14 @@ export default function ContractForm() {
           moment. The buttons still submit the form above, by its id. */}
       {createPortal(
         <div className="toolbar action-bar">
-          <button type="submit" form="contract-form" name="action" value="preview" disabled={busy}>
+          <button
+            type="submit"
+            form="contract-form"
+            name="action"
+            value="preview"
+            className="ghost"
+            disabled={busy}
+          >
             {t("preview_schedule")}
           </button>
           <button type="submit" form="contract-form" name="action" value="create" disabled={busy}>

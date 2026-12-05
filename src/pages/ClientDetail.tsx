@@ -83,6 +83,10 @@ export default function ClientDetail() {
           {client.nickname ? ` (${client.nickname})` : ""}
         </h1>
         <span className="actions">
+          <button type="button" className="ghost" onClick={() => setNotesOpen(true)}>
+            {t("notes")}
+            {noteCount > 0 && <span className="note-count">{noteCount}</span>}
+          </button>
           <button type="button" onClick={() => setEditing(true)}>
             {t("edit")}
           </button>
@@ -167,7 +171,9 @@ export default function ClientDetail() {
                   </button>
                 )}
               </td>
-              <td>{c.plate_number ?? ""}</td>
+              <td>
+                {c.plate_number ? <span className="plate-badge">{c.plate_number}</span> : ""}
+              </td>
               <td className="num">{formatBaht(c.installment_amount)}</td>
               <td>
                 <span className={`tag ${c.status}`}>{t(c.status)}</span>
@@ -201,14 +207,6 @@ export default function ClientDetail() {
         }}
       />
 
-      {/* Notes are written in the drawer, as on a contract; they still show
-          in the history above. */}
-      <div className="fab">
-        <button className="ghost" onClick={() => setNotesOpen(true)}>
-          {t("notes")}
-          {noteCount > 0 && <span className="note-count">{noteCount}</span>}
-        </button>
-      </div>
       {notesOpen && (
         <Modal
           className="drawer"

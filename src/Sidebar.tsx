@@ -43,6 +43,24 @@ export default function Sidebar({
   const paneRef = useRef<HTMLElement>(null);
   const dragRef = useRef<{ startX: number; startW: number } | null>(null);
 
+  // Keep fixed bottom action bars centered over the page content rather than
+  // spanning underneath the sidebar.
+  useEffect(() => {
+    const navPx = collapsed ? 48 : 48 + width;
+    document.documentElement.style.setProperty("--nav-width", `${navPx}px`);
+  }, [collapsed, width]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("sidebar-dragging", dragging);
+    return () => document.documentElement.classList.remove("sidebar-dragging");
+  }, [dragging]);
+
+  useEffect(() => {
+    return () => {
+      document.documentElement.style.removeProperty("--nav-width");
+    };
+  }, []);
+
   const [counts, setCounts] = useState({
     flagged: 0,
     overdue: 0,
@@ -123,6 +141,7 @@ export default function Sidebar({
     if (!dragRef.current) return;
     const nextW = Math.max(0, Math.min(MAX_WIDTH, dragRef.current.startW + (event.clientX - dragRef.current.startX)));
     if (paneRef.current) paneRef.current.style.width = `${nextW}px`;
+    document.documentElement.style.setProperty("--nav-width", `${48 + Math.round(nextW)}px`);
   };
 
   const onDragEnd = () => {
@@ -133,12 +152,14 @@ export default function Sidebar({
     if (curW < COLLAPSE_THRESHOLD) {
       setCollapsed(true);
       localStorage.setItem("sidebarCollapsed", "1");
+      document.documentElement.style.setProperty("--nav-width", "48px");
     } else {
       const clamped = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(curW)));
       setWidth(clamped);
       setCollapsed(false);
       localStorage.setItem("sidebarWidth", String(clamped));
       localStorage.setItem("sidebarCollapsed", "0");
+      document.documentElement.style.setProperty("--nav-width", `${48 + clamped}px`);
     }
   };
 

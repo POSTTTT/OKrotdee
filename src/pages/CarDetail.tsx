@@ -76,6 +76,10 @@ export default function CarDetail() {
           {car.brand} {car.series ?? ""} {car.model_year ?? ""}
         </h1>
         <span className="actions">
+          <button type="button" className="ghost" onClick={() => setNotesOpen(true)}>
+            {t("notes")}
+            {noteCount > 0 && <span className="note-count">{noteCount}</span>}
+          </button>
           <button type="button" onClick={() => setEditing(true)}>
             {t("edit")}
           </button>
@@ -103,7 +107,9 @@ export default function CarDetail() {
       <dl className="facts">
         <div>
           <dt>{t("plate_number")}</dt>
-          <dd>{car.plate_number ?? "-"}</dd>
+          <dd>
+            {car.plate_number ? <span className="plate-badge">{car.plate_number}</span> : "-"}
+          </dd>
         </div>
         <div>
           <dt>{t("color")}</dt>
@@ -189,14 +195,6 @@ export default function CarDetail() {
         }}
       />
 
-      {/* Notes are written in the drawer, as on a contract; they still show
-          in the history above. */}
-      <div className="fab">
-        <button className="ghost" onClick={() => setNotesOpen(true)}>
-          {t("notes")}
-          {noteCount > 0 && <span className="note-count">{noteCount}</span>}
-        </button>
-      </div>
       {notesOpen && (
         <Modal
           className="drawer"

@@ -34,12 +34,24 @@ export default function Cars() {
         </span>
       </div>
       <div className="toolbar">
-        <input
-          name="q"
-          value={query}
-          placeholder={t("search")}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <span className="search-wrap">
+          <input
+            name="q"
+            value={query}
+            placeholder={t("search")}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              className="search-clear"
+              aria-label={t("clear")}
+              onClick={() => setQuery("")}
+            >
+              ×
+            </button>
+          )}
+        </span>
         <div className="seg-group" role="tablist" aria-label={t("status")}>
           <button
             type="button"
@@ -63,6 +75,9 @@ export default function Cars() {
             </button>
           ))}
         </div>
+        <span className="toolbar-count">
+          {cars.length} {t("cars")}
+        </span>
       </div>
       <div className="scroll page">
         <table>

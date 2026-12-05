@@ -97,7 +97,8 @@ function GroupedRows({ items }: { items: DashboardRow[] }) {
                   </Link>
                 </td>
                 <td>
-                  {head.brand} {head.plate_number ?? ""}
+                  {head.brand}{" "}
+                  {head.plate_number && <span className="plate-badge">{head.plate_number}</span>}
                 </td>
                 <td className="num">{formatBaht(owed(list))}</td>
                 <td>
@@ -165,6 +166,7 @@ export default function Dashboard() {
   const { db, t } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const [rows, setRows] = useState<DashboardRow[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [counts, setCounts] = useState({ clients: 0, cars: 0, contracts: 0 });
   const sectionParam = searchParams.get("section");
   const [open, setOpen] = useState<string | null>(
@@ -172,23 +174,29 @@ export default function Dashboard() {
       ? sectionParam
       : null,
   );
+  const [userPicked, setUserPicked] = useState(Boolean(sectionParam));
   const today = todayIso();
 
   useEffect(() => {
     if (sectionParam === "flagged" || sectionParam === "overdue" || sectionParam === "due") {
       setOpen(sectionParam);
+      setUserPicked(true);
     }
   }, [sectionParam]);
 
   const toggleSection = (key: string) => {
     const next = open === key ? null : key;
+    setUserPicked(true);
     setOpen(next);
     if (next) setSearchParams({ section: next }, { replace: true });
     else setSearchParams({}, { replace: true });
   };
 
   useEffect(() => {
-    activeInstallments(db).then(setRows);
+    activeInstallments(db).then((data) => {
+      setRows(data);
+      setLoaded(true);
+    });
     const one = async (sql: string) => (await db.select<{ c: number }>(sql))[0]?.c ?? 0;
     Promise.all([
       one("SELECT COUNT(*) AS c FROM clients"),
@@ -227,12 +235,25 @@ export default function Dashboard() {
 
   const monthPaidCount = dueThisMonthAll.length - dueThisMonth.length;
   const activeCount = Math.max(1, counts.contracts);
+  const sumOwing = (list: DashboardRow[]) =>
+    list.reduce((sum, r) => sum + outstanding(r.amount_due, r.late_fee, r.paid_total), 0);
+
+  // Open the highest-priority non-empty queue automatically on initial load so
+  // counter staff immediately see who to call without an extra click.
+  useEffect(() => {
+    if (!loaded || userPicked || open !== null) return;
+    if (overdue.length > 0) setOpen("overdue");
+    else if (flagged.length > 0) setOpen("flagged");
+    else if (dueThisMonth.length > 0) setOpen("due");
+  }, [loaded, userPicked, open, overdue.length, flagged.length, dueThisMonth.length]);
+
   const sections = [
     {
       key: "flagged",
       label: t("repossess_eligible"),
       caption: t("contracts"),
       items: flagged,
+      total: sumOwing(flagged),
       tone: "alarm" as const,
       filled: flagged.length > 0 ? Math.max(1, Math.round((flagged.length / activeCount) * 14)) : 0,
     },
@@ -241,6 +262,7 @@ export default function Dashboard() {
       label: t("overdue"),
       caption: t("installments"),
       items: overdue,
+      total: sumOwing(overdue),
       tone: "warn" as const,
       filled:
         overdue.length > 0
@@ -252,6 +274,7 @@ export default function Dashboard() {
       label: t("due_this_month"),
       caption: t("installments"),
       items: dueThisMonth,
+      total: sumOwing(dueThisMonth),
       tone: "good" as const,
       filled:
         dueThisMonthAll.length > 0
@@ -265,46 +288,54 @@ export default function Dashboard() {
     <>
       <div className="pagehead">
         <h1>{t("dashboard")}</h1>
+        <span className="actions">
+          <Link className="button ghost" to="/calendar">
+            {t("calendar")}
+          </Link>
+          <Link className="button" to="/contracts/new">
+            + {t("create_contract")}
+          </Link>
+        </span>
       </div>
-      <ul className="counts">
+      <ul className="counts overview">
         <li className="count clients">
           <Link to="/clients">
-            <span className="head">
-              {t("clients")}
-              <Icon>
-                <circle cx="12" cy="8.5" r="3.5" />
-                <path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
-              </Icon>
+            <Icon>
+              <circle cx="12" cy="8.5" r="3.5" />
+              <path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
+            </Icon>
+            <span className="overview-meta">
+              <span className="head">{t("clients")}</span>
+              <small>{t("registered")}</small>
             </span>
             <strong>{counts.clients}</strong>
-            <small>{t("registered")}</small>
           </Link>
         </li>
         <li className="count cars">
           <Link to="/cars">
-            <span className="head">
-              {t("cars")}
-              <Icon>
-                <path d="M4.5 16.5h15M6.5 11l1.4-3.5h8.2l1.4 3.5" />
-                <path d="M4.5 16.5v-4a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5v4" />
-                <path d="M7 16.5v1.5M17 16.5v1.5" />
-              </Icon>
+            <Icon>
+              <path d="M4.5 16.5h15M6.5 11l1.4-3.5h8.2l1.4 3.5" />
+              <path d="M4.5 16.5v-4a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5v4" />
+              <path d="M7 16.5v1.5M17 16.5v1.5" />
+            </Icon>
+            <span className="overview-meta">
+              <span className="head">{t("cars")}</span>
+              <small>{t("available")}</small>
             </span>
             <strong>{counts.cars}</strong>
-            <small>{t("available")}</small>
           </Link>
         </li>
         <li className="count contracts">
           <Link to="/contracts">
-            <span className="head">
-              {t("contracts")}
-              <Icon>
-                <path d="M7 3.5h6.5L18 8v12.5H7z" />
-                <path d="M9.5 12.5h6M9.5 16h4" />
-              </Icon>
+            <Icon>
+              <path d="M7 3.5h6.5L18 8v12.5H7z" />
+              <path d="M9.5 12.5h6M9.5 16h4" />
+            </Icon>
+            <span className="overview-meta">
+              <span className="head">{t("contracts")}</span>
+              <small>{t("active")}</small>
             </span>
             <strong>{counts.contracts}</strong>
-            <small>{t("active")}</small>
           </Link>
         </li>
       </ul>
@@ -324,7 +355,10 @@ export default function Dashboard() {
               </span>
               <strong>{s.items.length}</strong>
               <TickBar total={14} filled={s.filled} tone={s.tone} label={s.label} />
-              <small>{s.caption}</small>
+              <span className="section-foot">
+                <small>{s.caption}</small>
+                {s.total > 0 && <span className="section-sum">{formatBaht(s.total)}</span>}
+              </span>
             </button>
           </li>
         ))}

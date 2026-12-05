@@ -78,7 +78,14 @@ export default function DueRows({ items }: { items: DashboardRow[] }) {
           </Link>
         )}
       </td>
-      <td>{!inGroup && `${i.brand} ${i.plate_number ?? ""}`}</td>
+      <td>
+        {!inGroup && (
+          <>
+            {i.brand}{" "}
+            {i.plate_number && <span className="plate-badge">{i.plate_number}</span>}
+          </>
+        )}
+      </td>
       <td className="num">{i.kind === "expiry" ? "-" : formatBaht(owed(i))}</td>
       <td>
         <span className={`tag ${state(i)}`}>
@@ -134,7 +141,8 @@ export default function DueRows({ items }: { items: DashboardRow[] }) {
                   </Link>
                 </td>
                 <td>
-                  {first.brand} {first.plate_number ?? ""}
+                  {first.brand}{" "}
+                  {first.plate_number && <span className="plate-badge">{first.plate_number}</span>}
                 </td>
                 <td className="num">{formatBaht(list.reduce((sum, i) => sum + owed(i), 0))}</td>
                 <td>

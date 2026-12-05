@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { errorMessage } from "../errors";
 import { Link } from "react-router-dom";
 
@@ -20,12 +20,22 @@ const STATUSES = ["active", "completed", "repossessed", "cancelled", "refinanced
 
 export default function Contracts() {
   const { db, t } = useApp();
+  const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const [progress, setProgress] = useState<Map<number, ContractProgress>>(new Map());
   // A delete that quietly does nothing is worse than one that says why.
   const [error, setError] = useState<string | null>(null);
-  const { rows, toggle } = useChains(contracts);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return contracts;
+    return contracts.filter((c) =>
+      `${c.first_name} ${c.last_name} ${c.brand} ${c.series ?? ""} ${c.plate_number ?? ""}`
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [contracts, query]);
+  const { rows, toggle } = useChains(filtered);
 
   useEffect(() => {
     Promise.all([listContracts(db, status || undefined), contractProgress(db, todayIso())]).then(
@@ -48,6 +58,24 @@ export default function Contracts() {
       </div>
       {error && <p className="flash alarm">{error}</p>}
       <div className="toolbar">
+        <span className="search-wrap">
+          <input
+            name="q"
+            value={query}
+            placeholder={t("search")}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              className="search-clear"
+              aria-label={t("clear")}
+              onClick={() => setQuery("")}
+            >
+              ×
+            </button>
+          )}
+        </span>
         <div className="seg-group" role="tablist" aria-label={t("status")}>
           <button
             type="button"
@@ -71,6 +99,9 @@ export default function Contracts() {
             </button>
           ))}
         </div>
+        <span className="toolbar-count">
+          {rows.length} {t("contracts")}
+        </span>
       </div>
       <div className="scroll page">
         <table>
@@ -155,9 +186,9 @@ export default function Contracts() {
                 </RowLink>
               );
             })}
-            {contracts.length === 0 && (
+            {rows.length === 0 && (
               <tr>
-                <td colSpan={7}>{t("none_yet")}</td>
+                <td colSpan={7}>{query ? t("no_results") : t("none_yet")}</td>
               </tr>
             )}
           </tbody>

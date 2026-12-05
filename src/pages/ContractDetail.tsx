@@ -250,8 +250,14 @@ export default function ContractDetail() {
           </span>
           <Link className="party" to={`/cars/${contract.car_id}`}>
             <span className="role">{t("car")}</span>
-            {contract.brand} {contract.series ?? ""}
-            {contract.plate_number && <span className="sub">{contract.plate_number}</span>}
+            <span>
+              {contract.brand} {contract.series ?? ""}
+            </span>
+            {contract.plate_number && (
+              <span className="sub">
+                <span className="plate-badge">{contract.plate_number}</span>
+              </span>
+            )}
           </Link>
         </h1>
         <span className="actions">
@@ -617,7 +623,10 @@ export default function ContractDetail() {
           </button>
           {/* Only a running contract takes money. */}
           {contract.status === "active" && (
-            <button onClick={() => setDrawer(true)}>{t("record_payment")}</button>
+            <>
+              <span className="action-sep" aria-hidden="true" />
+              <button onClick={() => setDrawer(true)}>+ {t("record_payment")}</button>
+            </>
           )}
         </div>,
         document.body,
