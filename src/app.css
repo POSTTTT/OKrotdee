@@ -1842,6 +1842,7 @@ button.info {
   align-self: center;
   width: 1.5rem;
   height: 1.5rem;
+  min-height: 0;
   padding: 0;
   border: 1px solid var(--line-strong);
   border-radius: 50%;
@@ -1849,6 +1850,7 @@ button.info {
   color: var(--ink-soft);
   font-weight: 700;
   font-size: 0.8rem;
+  line-height: 1;
   flex: none;
 }
 button.info:hover { background: var(--surface); color: var(--ink); }
