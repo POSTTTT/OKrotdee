@@ -107,6 +107,8 @@
   --speed: 150ms;
   /* Stronger than the built-in curves: movement starts at once, then settles. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* A spring (damping 0.8, response 0.4s) sampled for CSS: overshoots 1.5%
      and settles, the way SwiftUI moves things that arrive. Pair with 500ms. */
   --spring: linear(0, 0.045, 0.15, 0.283, 0.421, 0.551, 0.664, 0.76, 0.836, 0.895, 0.938, 0.969, 0.99, 1.003, 1.011, 1.014, 1.015, 1.014, 1.013, 1.011, 1.009, 1.007, 1.005, 1.004, 1);
@@ -1034,11 +1036,13 @@ ul.counts li {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   overflow: hidden;
-  transition: transform 500ms var(--spring), box-shadow var(--speed) var(--ease-out);
+  transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
-ul.counts li:has(a):hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-lift);
+@media (hover: hover) and (pointer: fine) {
+  ul.counts li:has(a):hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lift);
+  }
 }
 /* The card is the whole tile, link or not, so all four sit the same. */
 ul.counts li > * {
@@ -1163,7 +1167,7 @@ ul.counts .section.on .icon { transform: rotate(180deg); }
 ul.counts .section .icon { transition: transform var(--speed) var(--ease-out); }
 .panel { margin: 0 0 var(--s6); }
 @media (prefers-reduced-motion: no-preference) {
-  .panel { animation: panel-in 500ms var(--spring); }
+  .panel { animation: panel-in 240ms var(--ease-out); }
 }
 /* The list is uncovered from the top down, the way a drawer comes out from
    under the card that holds it — a 4px nudge was too small to be seen on a
@@ -1430,13 +1434,14 @@ dialog.modal::backdrop { background: var(--scrim); }
 
 /* Nothing in the world appears out of nothing: the dialog arrives from a size
    it already had, fast enough not to be waited on. */
+dialog.modal[open] { animation: arrive 160ms var(--ease-out); }
+dialog.modal[open]::backdrop { animation: backdrop-in 180ms var(--ease-out); }
 @media (prefers-reduced-motion: no-preference) {
-  dialog.modal[open] { animation: modal-in 500ms var(--spring); }
-  dialog.modal[open]::backdrop { animation: backdrop-in 240ms var(--ease-out); }
+  dialog.modal[open] { animation: modal-in 240ms var(--ease-out); }
+  dialog.modal[open]::backdrop { animation: backdrop-in 200ms var(--ease-out); }
 }
 @keyframes modal-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.95); }
-  30% { opacity: 1; }
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
 }
 @keyframes backdrop-in {
   from { opacity: 0; }
@@ -1740,19 +1745,18 @@ button.party.pick.locked:hover { border-color: var(--line-strong); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .route { animation: arrive-up 500ms var(--spring); }
-  .sheet.next { animation: arrive-next 500ms var(--spring); }
-  .sheet.prev { animation: arrive-prev 500ms var(--spring); }
+  .route { animation: arrive-up 220ms var(--ease-out); }
+  .sheet.next { animation: arrive-next 220ms var(--ease-out); }
+  .sheet.prev { animation: arrive-prev 220ms var(--ease-out); }
 }
 @keyframes arrive-up {
-  from { opacity: 0; transform: translateY(10px); }
-  40% { opacity: 1; }
+  from { opacity: 0; transform: translateY(6px); }
 }
 @keyframes arrive-next {
-  from { opacity: 0; transform: translateX(1.25rem); }
+  from { opacity: 0; transform: translateX(1rem); }
 }
 @keyframes arrive-prev {
-  from { opacity: 0; transform: translateX(-1.25rem); }
+  from { opacity: 0; transform: translateX(-1rem); }
 }
 
 /* A notes drawer's write and history views swap in place: a fade, no travel,
@@ -2241,7 +2245,7 @@ dialog.modal.drawer {
   border-radius: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  dialog.modal.drawer[open] { animation: drawer-in 240ms var(--ease-out); }
+  dialog.modal.drawer[open] { animation: drawer-in 280ms var(--ease-drawer); }
 }
 @keyframes drawer-in {
   from { transform: translateX(100%); }
@@ -2381,7 +2385,13 @@ p.ask .ask-head {
   line-height: 1.2;
 }
 .pay-entry > button.pay-toggle:hover { color: var(--accent); }
-.pay-toggle i { display: inline-block; margin-left: var(--s1); font-style: normal; color: var(--ink-soft); }
+.pay-toggle i {
+  display: inline-block;
+  margin-left: var(--s1);
+  font-style: normal;
+  color: var(--ink-soft);
+  transition: transform 160ms var(--ease-out);
+}
 .pay-toggle[aria-expanded="true"] i { transform: rotate(180deg); }
 /* One part of the payment above it. */
 .pay-history .pay-entry.part { width: auto; margin-left: var(--s5); }
@@ -4088,5 +4098,178 @@ button.party.pick:hover:not(.locked) .pick-chevron {
   .parties-card .arrow {
     justify-self: center;
     transform: rotate(90deg);
+  }
+}
+
+/* ---------- Motion polish ----------
+   Purposeful, sub-300ms GPU motion tuned for counter-side speed: trigger-aware
+   popovers, staggered card hierarchy, segmented tick-bar sweep, and tactile
+   press feedback. Hover lifts are pointer-gated; reduced motion keeps gentle
+   opacity cues and drops movement. */
+
+/* Origin-aware dropdown list (<Select>) */
+.select-list {
+  transform-origin: top center;
+  animation: arrive 140ms var(--ease-out);
+}
+.select-list[data-side="top"] {
+  transform-origin: bottom center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .select-list {
+    animation: select-in-down 180ms var(--ease-out);
+  }
+  .select-list[data-side="top"] {
+    animation: select-in-up 180ms var(--ease-out);
+  }
+}
+@keyframes select-in-down {
+  from { opacity: 0; transform: translateY(-4px) scale(0.96); }
+}
+@keyframes select-in-up {
+  from { opacity: 0; transform: translateY(4px) scale(0.96); }
+}
+
+/* Origin-aware info tooltip (<Info>) */
+.info .tip {
+  transform-origin: top left;
+  transition: opacity 150ms var(--ease-out), visibility 150ms;
+}
+.info .tip[data-side="top"] {
+  transform-origin: bottom left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .info .tip {
+    transform: translateY(-3px) scale(0.97);
+    transition:
+      opacity 150ms var(--ease-out),
+      transform 150ms var(--ease-out),
+      visibility 150ms;
+  }
+  .info .tip[data-side="top"] {
+    transform: translateY(3px) scale(0.97);
+  }
+  .info .tip[data-open] {
+    transform: none;
+  }
+}
+
+/* Staggered dashboard cards, detail fact strips, and page form cards.
+   Skip the parent .route travel when the page's own cards stagger in, so
+   cards do not double-fade or travel twice as far. */
+@media (prefers-reduced-motion: no-preference) {
+  .route:has(> .bento, > .form-shell) {
+    animation: none;
+  }
+  .bento > .card,
+  ul.counts.sections > li,
+  .route > dl.facts > div,
+  .route > .form-shell > .form-card {
+    animation: card-in 240ms var(--ease-out) backwards;
+  }
+  .bento > .card:nth-child(2) { animation-delay: 50ms; }
+  ul.counts.sections > li:nth-child(1) { animation-delay: 75ms; }
+  ul.counts.sections > li:nth-child(2) { animation-delay: 120ms; }
+  ul.counts.sections > li:nth-child(3) { animation-delay: 165ms; }
+
+  .route > dl.facts > div:nth-child(2) { animation-delay: 35ms; }
+  .route > dl.facts > div:nth-child(3) { animation-delay: 70ms; }
+  .route > dl.facts > div:nth-child(4) { animation-delay: 105ms; }
+  .route > dl.facts > div:nth-child(n + 5) { animation-delay: 140ms; }
+
+  .route > .form-shell > .form-card:nth-child(2) { animation-delay: 50ms; }
+
+  /* Dynamic form items & live total strip */
+  .phone-grid.multi .repeat,
+  .parties-card .slot,
+  .terms-summary {
+    animation: item-in 180ms var(--ease-out) backwards;
+  }
+
+  /* Segmented TickBar fill sweep */
+  .tick-bar .tick:is(.good, .warn, .alarm, .info, .accent) {
+    transform-origin: bottom;
+    animation: tick-in 220ms var(--ease-out) backwards;
+  }
+
+  /* Calendar selected-day bar */
+  .cal-day-bar {
+    animation: card-in 200ms var(--ease-out) backwards;
+  }
+
+  /* Payment drawer part input reveal & floating action bar */
+  .drawer-form .pay-option input.part {
+    animation: part-in 160ms var(--ease-out) backwards;
+  }
+  .toolbar.action-bar {
+    animation: bar-in 220ms var(--ease-out) backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-day-bar,
+  .terms-summary,
+  .toolbar.action-bar {
+    animation: arrive 140ms ease;
+  }
+}
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes item-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+@keyframes tick-in {
+  from { opacity: 0.25; transform: scaleY(0.35); }
+}
+@keyframes part-in {
+  from { opacity: 0; transform: translateX(6px); }
+}
+@keyframes bar-in {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+}
+
+/* Tactile press feedback on interactive controls and cards */
+.seg-btn,
+.views button.ghost,
+.quick-chip,
+.subtiles a,
+.calendar .day.pick,
+.parties-card .pair.picker .party.pick,
+a.party,
+ul.counts .section button {
+  transition:
+    background 140ms var(--ease-out),
+    color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+.seg-btn:active,
+.views button.ghost:active,
+.quick-chip:active {
+  transform: scale(0.97);
+}
+.subtiles a:active,
+.calendar .day.pick:active,
+.parties-card .pair.picker .party.pick:not(.locked):active,
+a.party:active,
+ul.counts .section button:active {
+  transform: scale(0.985);
+}
+
+.fab > button {
+  transition:
+    background var(--speed) var(--ease-out),
+    transform 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
+}
+.fab > button:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fab > button:hover {
+    transform: translateY(-1px);
   }
 }

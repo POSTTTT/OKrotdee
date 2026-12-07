@@ -30,7 +30,13 @@ export function TickBar({
     >
       {Array.from({ length: safeTotal }, (_, i) => {
         const cls = i < clampedFill ? tone : i < clampedFill + clampedLate ? "alarm" : "";
-        return <span key={i} className={`tick${cls ? ` ${cls}` : ""}`} />;
+        return (
+          <span
+            key={i}
+            className={`tick${cls ? ` ${cls}` : ""}`}
+            style={cls ? { animationDelay: `${Math.min(i, 20) * 12}ms` } : undefined}
+          />
+        );
       })}
     </span>
   );

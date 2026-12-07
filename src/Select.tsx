@@ -79,10 +79,11 @@ export default function Select({
     el.style.minWidth = `${at.width}px`;
     el.style.left = `${Math.max(gap, Math.min(at.left, innerWidth - el.offsetWidth - gap))}px`;
     const below = innerHeight - at.bottom - gap;
-    el.style.top =
-      el.offsetHeight <= below || below >= at.top
-        ? `${at.bottom + gap}px`
-        : `${Math.max(gap, at.top - gap - el.offsetHeight)}px`;
+    const opensBelow = el.offsetHeight <= below || below >= at.top;
+    el.dataset.side = opensBelow ? "bottom" : "top";
+    el.style.top = opensBelow
+      ? `${at.bottom + gap}px`
+      : `${Math.max(gap, at.top - gap - el.offsetHeight)}px`;
     el.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [open, anchor]);
 

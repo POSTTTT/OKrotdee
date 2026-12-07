@@ -20,7 +20,9 @@ export default function Info({ children }: { children: ReactNode }) {
     const gap = 8;
     const left = Math.min(Math.max(gap, at.left - gap), innerWidth - size.width - gap);
     const below = at.bottom + gap;
-    const top = below + size.height + gap > innerHeight ? at.top - gap - size.height : below;
+    const opensBelow = below + size.height + gap <= innerHeight;
+    const top = opensBelow ? below : at.top - gap - size.height;
+    tip.current.dataset.side = opensBelow ? "bottom" : "top";
     tip.current.style.left = `${Math.max(gap, left)}px`;
     tip.current.style.top = `${Math.max(gap, top)}px`;
   }, [open]);
