@@ -3337,11 +3337,15 @@ dialog.modal table, .paybox table { box-shadow: none; border: 1px solid var(--li
 /* ---------- Dialogs and the payment drawer ---------- */
 
 dialog.modal { border: 0; border-radius: var(--radius-lg); }
+/* The drawer sits on the window's right edge, full height: no strip of the
+   canvas around it, only its inner edge rounded and drawn. */
 dialog.modal.drawer {
-  inset: 10px 10px 10px auto;
-  height: calc(100vh - 20px);
-  max-height: calc(100vh - 20px);
-  border-radius: var(--radius-lg);
+  inset: 0 0 0 auto;
+  height: 100vh;
+  max-height: 100vh;
+  border-left: 1px solid var(--line);
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  box-shadow: -12px 0 32px rgba(var(--ink-rgb), 0.08);
 }
 .drawer-form .paybox { border-radius: var(--radius); }
 .pay-top-card .amount-input {
