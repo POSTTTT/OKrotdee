@@ -3485,13 +3485,17 @@ details.menu > summary.button {
 }
 details.menu > summary.button:hover { background: var(--row-hover); }
 details.menu .menu-items { border: 0; border-radius: var(--radius); }
-details.menu .menu-items > button:not(.danger) {
+details.menu .menu-items > button {
   justify-content: flex-start;
   background: transparent;
   color: var(--ink);
+  border: 0;
   border-radius: var(--radius-sm);
 }
-details.menu .menu-items > button:not(.danger):hover { background: var(--row-hover); }
+details.menu .menu-items > button:hover { background: var(--row-hover); }
+/* A risky item stays a plain row too; only its words turn red. */
+details.menu .menu-items > button.danger { color: var(--alarm); }
+details.menu .menu-items > button.danger:hover { background: color-mix(in srgb, var(--alarm) 10%, transparent); color: var(--alarm-deep); }
 
 /* Side-by-side fee tables keep their row buttons inside the frame. */
 .split-tables table { overflow: visible; }
