@@ -116,96 +116,130 @@ export default function ClientForm({
       <ConfirmForm
         // "Save anyway" already answers the question.
         skip={() => saveAnyway.current}
-        className="stack paired" key={client?.id ?? "new"} onSubmit={onSubmit}>
-        <label>
-          {t("first_name")}
-          <input name="first_name" defaultValue={client?.first_name ?? ""} required />
-        </label>
-        <label>
-          {t("last_name")}
-          <input name="last_name" defaultValue={client?.last_name ?? ""} required />
-        </label>
-        <label>
-          {t("nickname")}
-          <input name="nickname" defaultValue={client?.nickname ?? ""} />
-        </label>
-        <label>
-          {t("thai_id")}
-          <input name="thai_id" inputMode="numeric" defaultValue={client?.thai_id ?? ""} />
-        </label>
-        <label>
-          {t("phone")}
-          {phones.map((phone, index) => (
-            <span className="repeat" key={index}>
-              <input
-                name="phone"
-                value={phone}
-                onChange={(e) =>
-                  setPhones(phones.map((p, i) => (i === index ? e.target.value : p)))
-                }
-              />
-              {phones.length > 1 && (
-                <button
-                  type="button"
-                  className="ghost"
-                  onClick={() => setPhones(phones.filter((_, i) => i !== index))}
-                  aria-label={t("delete")}
-                >
-                  <Icon name="x" size={14} />
-                </button>
-              )}
-            </span>
-          ))}
-          <span>
-            <button
-              type="button"
-              className="ghost add-more"
-              onClick={() => setPhones([...phones, ""])}
-            >
-              <Icon name="plus" size={14} />
-              {t("phone")}
-            </button>
-          </span>
-        </label>
-        <label>
-          {t("address")}
-          <textarea name="address" rows={3} defaultValue={client?.address ?? ""} />
-        </label>
-        <label>
-          {t("lo_work")}
-          <textarea name="lo_work" rows={3} defaultValue={client?.lo_work ?? ""} />
-        </label>
-        {similar.length > 0 && (
-          <div className="flash duplicate">
-            <p>{t("dup_client")}</p>
-            <ul>
-              {similar.map((c) => (
-                <li key={c.id}>
-                  <Link to={`/clients/${c.id}`}>
-                    {c.first_name} {c.last_name}
-                    {c.nickname && ` (${c.nickname})`}
-                  </Link>
-                  {c.phone && <small>{c.phone.split("\n").join(", ")}</small>}
-                </li>
-              ))}
-            </ul>
+        className="form-shell"
+        key={client?.id ?? "new"}
+        onSubmit={onSubmit}
+      >
+        <div className="form-card">
+          <section className="form-section">
+            <div className="form-section-title">{t("section_client")}</div>
+            <div className="form-grid">
+              <label className="span-6">
+                <span>
+                  {t("first_name")}
+                  <span className="req" aria-hidden="true">*</span>
+                </span>
+                <input name="first_name" defaultValue={client?.first_name ?? ""} required />
+              </label>
+              <label className="span-6">
+                <span>
+                  {t("last_name")}
+                  <span className="req" aria-hidden="true">*</span>
+                </span>
+                <input name="last_name" defaultValue={client?.last_name ?? ""} required />
+              </label>
+              <label className="span-4">
+                <span>{t("nickname")}</span>
+                <input name="nickname" defaultValue={client?.nickname ?? ""} />
+              </label>
+              <label className="span-8">
+                <span>{t("thai_id")}</span>
+                <input
+                  name="thai_id"
+                  className="mono-input"
+                  inputMode="numeric"
+                  defaultValue={client?.thai_id ?? ""}
+                />
+              </label>
+              <div className="field span-12 phone-field">
+                <span className="field-head">
+                  <span>{t("phone")}</span>
+                  <button
+                    type="button"
+                    className="ghost add-more"
+                    onClick={() => setPhones([...phones, ""])}
+                  >
+                    <Icon name="plus" size={13} />
+                    {t("phone")}
+                  </button>
+                </span>
+                <div className={phones.length > 1 ? "phone-grid multi" : "phone-grid"}>
+                  {phones.map((phone, index) => (
+                    <span className="repeat" key={index}>
+                      <input
+                        name="phone"
+                        type="tel"
+                        inputMode="tel"
+                        aria-label={t("phone")}
+                        value={phone}
+                        onChange={(e) =>
+                          setPhones(phones.map((p, i) => (i === index ? e.target.value : p)))
+                        }
+                      />
+                      {phones.length > 1 && (
+                        <button
+                          type="button"
+                          className="ghost remove-row"
+                          onClick={() => setPhones(phones.filter((_, i) => i !== index))}
+                          aria-label={t("delete")}
+                        >
+                          <Icon name="x" size={14} />
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="form-section">
+            <div className="form-section-title">{t("section_locations")}</div>
+            <div className="form-grid">
+              <label className="span-6">
+                <span>{t("address")}</span>
+                <textarea name="address" rows={3} defaultValue={client?.address ?? ""} />
+              </label>
+              <label className="span-6">
+                <span>{t("lo_work")}</span>
+                <textarea name="lo_work" rows={3} defaultValue={client?.lo_work ?? ""} />
+              </label>
+            </div>
+          </section>
+
+          {similar.length > 0 && (
+            <div className="flash duplicate">
+              <p>{t("dup_client")}</p>
+              <ul>
+                {similar.map((c) => (
+                  <li key={c.id}>
+                    <Link to={`/clients/${c.id}`}>
+                      {c.first_name} {c.last_name}
+                      {c.nickname && ` (${c.nickname})`}
+                    </Link>
+                    {c.phone && <small>{c.phone.split("\n").join(", ")}</small>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="form-end">
+            {onClose && (
+              <button type="button" className="ghost" onClick={onClose}>
+                {t("cancel")}
+              </button>
+            )}
+            {similar.length > 0 ? (
+              <button type="submit" disabled={busy} onClick={() => (saveAnyway.current = true)}>
+                {t("save_anyway")}
+              </button>
+            ) : (
+              <button type="submit" disabled={busy}>
+                {t("save")}
+              </button>
+            )}
           </div>
-        )}
-        <div className="form-end">
-          {onClose && (
-            <button type="button" className="ghost" onClick={onClose}>
-              {t("cancel")}
-            </button>
-          )}
-          {similar.length > 0 ? (
-            <button type="submit" disabled={busy} onClick={() => (saveAnyway.current = true)}>
-              {t("save_anyway")}
-            </button>
-          ) : (
-            <button type="submit" disabled={busy}>
-              {t("save")}
-            </button>
-          )}
         </div>
       </ConfirmForm>
     </>

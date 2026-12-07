@@ -74,7 +74,13 @@ export default function DateInput({
     if (then && done(digits)) inputs.current[then]?.focus();
   };
 
-  const box = (key: Part, size: number, onType: (v: string) => void, shown = text[key]) => (
+  const box = (
+    key: Part,
+    size: number,
+    onType: (v: string) => void,
+    shown = text[key],
+    placeholder?: string,
+  ) => (
     <input
       ref={(el) => {
         inputs.current[key] = el;
@@ -83,6 +89,7 @@ export default function DateInput({
       aria-label={t(key)}
       inputMode="numeric"
       maxLength={size}
+      placeholder={placeholder}
       value={shown}
       onChange={(e) => onType(e.target.value)}
       onFocus={(e) => e.currentTarget.select()}
@@ -106,7 +113,7 @@ export default function DateInput({
       />
       <span className="date-part-box">
         {/* Whole once no more digits could follow: 4 can only be the 4th. */}
-        {box("day", 2, (v) => typed("day", v, (d) => d.length === 2 || Number(d) > 3, "month"))}
+        {box("day", 2, (v) => typed("day", v, (d) => d.length === 2 || Number(d) > 3, "month"), text.day, t("day"))}
         <Select
           arrowOnly
           anchor=".date-part-box"

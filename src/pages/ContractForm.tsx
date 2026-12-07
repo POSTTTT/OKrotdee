@@ -57,6 +57,26 @@ export default function ContractForm() {
   const [rules, setRules] = useState<Rules | null>(null);
   const [editRules, setEditRules] = useState(false);
 
+  // Tracked live for a calm total read-back as staff enter terms.
+  const [downText, setDownText] = useState("");
+  const [installmentText, setInstallmentText] = useState("");
+  const [countText, setCountText] = useState("");
+
+  const parseSatang = (raw: string) => {
+    try {
+      return raw.trim() ? toSatang(raw) : 0;
+    } catch {
+      return 0;
+    }
+  };
+  const installmentSatang = parseSatang(installmentText);
+  const downSatang = parseSatang(downText);
+  const countNum = Number(countText);
+  const installmentsTotal =
+    installmentSatang > 0 && Number.isInteger(countNum) && countNum > 0
+      ? installmentSatang * countNum
+      : 0;
+
   useEffect(() => {
     listClients(db).then(setClients);
     availableCars(db).then(setCars);
@@ -178,7 +198,7 @@ export default function ContractForm() {
         </>
       )}
       <ConfirmForm
-        className="stack terms"
+        className="form-shell contract-shell"
         id="contract-form"
         onSubmit={onSubmit}
         // A preview only draws the schedule; it saves nothing.
@@ -187,109 +207,177 @@ export default function ContractForm() {
         {/* Who and what the contract ties together, kept apart from the money
             terms below: the client on the left, the car on the right, and
             anyone signing alongside them in a card of the same size beneath. */}
-        <div className="pair picker parties">
-          <Picker
-            name="client_id"
-            label={t("client")}
-            value={clientId}
-            onPick={setClientId}
-            locked={previous !== null}
-            items={clients.map((c) => ({
-              id: c.id,
-              text: `${c.first_name} ${c.last_name}`,
-              sub: [c.nickname, ...phoneList(c.phone)].filter(Boolean).join(" · ") || null,
-            }))}
-          />
-          <span className="arrow" aria-hidden="true">
-            &rarr;
-          </span>
-          <Picker
-            name="car_id"
-            label={t("car")}
-            value={carId}
-            onPick={setCarId}
-            locked={previous !== null}
-            items={cars.map((c) => ({
-              id: c.id,
-              text: `${c.brand} ${c.series ?? ""}`.trim(),
-              sub:
-                [c.plate_number, c.color, c.model_year].filter(Boolean).join(" · ") || null,
-            }))}
-          />
-          {coIds.map((id, index) => (
-            <span className="slot" key={index}>
-              <Picker
-                label={t("co_signers")}
-                value={id}
-                onPick={(picked) =>
-                  setCoIds(coIds.map((old, i) => (i === index ? picked : old)))
-                }
-                items={clients
-                  // Nobody signs twice: not the main client, not another row.
-                  .filter((c) => c.id === id || (c.id !== clientId && !coIds.includes(c.id)))
-                  .map((c) => ({
-                    id: c.id,
-                    text: `${c.first_name} ${c.last_name}`,
-                    sub: [c.nickname, ...phoneList(c.phone)].filter(Boolean).join(" · ") || null,
-                  }))}
-              />
-              <button
-                type="button"
-                className="drop"
-                aria-label={t("delete")}
-                onClick={() => setCoIds(coIds.filter((_, i) => i !== index))}
-              >
-                &times;
-              </button>
+        <section className="form-card parties-card">
+          <div className="form-section-title">{t("section_parties")}</div>
+          <div className="pair picker parties">
+            <Picker
+              name="client_id"
+              label={t("client")}
+              icon="users"
+              required
+              value={clientId}
+              onPick={setClientId}
+              locked={previous !== null}
+              items={clients.map((c) => ({
+                id: c.id,
+                text: `${c.first_name} ${c.last_name}`,
+                sub: [c.nickname, ...phoneList(c.phone)].filter(Boolean).join(" · ") || null,
+              }))}
+            />
+            <span className="arrow" aria-hidden="true">
+              <Icon name="arrow" size={18} />
             </span>
-          ))}
-          <button type="button" className="ghost" onClick={() => setCoIds([...coIds, null])}>
-            <Icon name="plus" />
-            {t("add_co_signer")}
-          </button>
-        </div>
-        <label>
-          {t("car_price")}
-          <input name="car_price" />
-        </label>
-        <label>
-          {t("down_payment")}
-          <input name="down_payment" />
-        </label>
-        <label>
-          {t("installment_amount")}
-          <input name="installment_amount" required />
-        </label>
-        <label className="half">
-          {t("installment_count")}
-          <input name="installment_count" type="number" required />
-        </label>
-        <label className="half">
-          {t("first_due_date")}
-          <DateInput name="first_due_date" required />
-        </label>
-        {rules && (
-          /* Laid out as a field: its name on the labels' line, its box
-             starting where the inputs beside it start. */
-          <section className="field">
-            <span className="field-head">
-              {t("contract_rules")}
-              <button type="button" className="ghost edit" onClick={() => setEditRules(true)}>
-                {t("edit")}
-              </button>
-            </span>
-            <div className="rules-box">
-              <span>{t("rule_grace")}</span>
-              <b>{t("rule_days").replace("{n}", String(rules.graceDays))}</b>
-              <span>{t("rule_fee")}</span>
-              <b>{rules.feePercent}%</b>
-              <span>{t("rule_down_fee")}</span>
-              <b>{rules.downFeePercent}%</b>
-              <span>{t("rule_after")}</span>
-              <b>{t("rule_installments").replace("{n}", String(rules.repossessAfter))}</b>
+            <Picker
+              name="car_id"
+              label={t("car")}
+              icon="car"
+              required
+              value={carId}
+              onPick={setCarId}
+              locked={previous !== null}
+              items={cars.map((c) => ({
+                id: c.id,
+                text: `${c.brand} ${c.series ?? ""}`.trim(),
+                sub:
+                  [c.plate_number, c.color, c.model_year].filter(Boolean).join(" · ") || null,
+              }))}
+            />
+            {coIds.map((id, index) => (
+              <span className="slot" key={index}>
+                <Picker
+                  label={t("co_signers")}
+                  icon="users"
+                  value={id}
+                  onPick={(picked) =>
+                    setCoIds(coIds.map((old, i) => (i === index ? picked : old)))
+                  }
+                  items={clients
+                    // Nobody signs twice: not the main client, not another row.
+                    .filter((c) => c.id === id || (c.id !== clientId && !coIds.includes(c.id)))
+                    .map((c) => ({
+                      id: c.id,
+                      text: `${c.first_name} ${c.last_name}`,
+                      sub: [c.nickname, ...phoneList(c.phone)].filter(Boolean).join(" · ") || null,
+                    }))}
+                />
+                <button
+                  type="button"
+                  className="drop"
+                  aria-label={t("delete")}
+                  onClick={() => setCoIds(coIds.filter((_, i) => i !== index))}
+                >
+                  <Icon name="x" size={13} />
+                </button>
+              </span>
+            ))}
+            <button type="button" className="ghost add-more" onClick={() => setCoIds([...coIds, null])}>
+              <Icon name="plus" size={13} />
+              {t("add_co_signer")}
+            </button>
+          </div>
+        </section>
+
+        <section className="form-card terms-card">
+          <div className="form-section-title">{t("section_terms")}</div>
+          <div className="form-grid">
+            <label className="span-4">
+              <span>{t("car_price")}</span>
+              <span className="input-affix">
+                <span className="affix-lead" aria-hidden="true">฿</span>
+                <input name="car_price" inputMode="decimal" />
+              </span>
+            </label>
+            <label className="span-4">
+              <span>{t("down_payment")}</span>
+              <span className="input-affix">
+                <span className="affix-lead" aria-hidden="true">฿</span>
+                <input
+                  name="down_payment"
+                  inputMode="decimal"
+                  value={downText}
+                  onChange={(e) => setDownText(e.target.value)}
+                />
+              </span>
+            </label>
+            <label className="span-4">
+              <span>
+                {t("installment_amount")}
+                <span className="req" aria-hidden="true">*</span>
+              </span>
+              <span className="input-affix">
+                <span className="affix-lead" aria-hidden="true">฿</span>
+                <input
+                  name="installment_amount"
+                  inputMode="decimal"
+                  value={installmentText}
+                  onChange={(e) => setInstallmentText(e.target.value)}
+                  required
+                />
+              </span>
+            </label>
+            <label className="span-4">
+              <span>
+                {t("installment_count")}
+                <span className="req" aria-hidden="true">*</span>
+              </span>
+              <span className="input-affix">
+                <input
+                  name="installment_count"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  value={countText}
+                  onChange={(e) => setCountText(e.target.value)}
+                  required
+                />
+                <span className="affix-trail" aria-hidden="true">{t("installment_unit")}</span>
+              </span>
+            </label>
+            <label className="span-8">
+              <span>
+                {t("first_due_date")}
+                <span className="req" aria-hidden="true">*</span>
+              </span>
+              <DateInput name="first_due_date" required />
+            </label>
+          </div>
+
+          {installmentsTotal > 0 && (
+            <div className="terms-summary" aria-live="polite">
+              <span>
+                <small>{t("total_installments")}</small>
+                <strong>฿{formatBaht(installmentsTotal)}</strong>
+              </span>
+              {downSatang > 0 && (
+                <span>
+                  <small>{t("total_with_down")}</small>
+                  <strong>฿{formatBaht(installmentsTotal + downSatang)}</strong>
+                </span>
+              )}
             </div>
-          </section>
-        )}
+          )}
+
+          {rules && (
+            <section className="field rules-section">
+              <span className="field-head">
+                <span>{t("contract_rules")}</span>
+                <button type="button" className="ghost edit" onClick={() => setEditRules(true)}>
+                  {t("edit")}
+                </button>
+              </span>
+              <div className="rules-box">
+                <span>{t("rule_grace")}</span>
+                <b>{t("rule_days").replace("{n}", String(rules.graceDays))}</b>
+                <span>{t("rule_fee")}</span>
+                <b>{rules.feePercent}%</b>
+                <span>{t("rule_down_fee")}</span>
+                <b>{rules.downFeePercent}%</b>
+                <span>{t("rule_after")}</span>
+                <b>{t("rule_installments").replace("{n}", String(rules.repossessAfter))}</b>
+              </div>
+            </section>
+          )}
+        </section>
       </ConfirmForm>
       {/* Outside the contract's form: the rules have a form of their own. */}
       {rules && editRules && (

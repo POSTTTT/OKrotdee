@@ -127,86 +127,108 @@ export default function CarForm({
         <h1>{onClose && !carId ? t("add_car") : onClose ? t("edit") : t("cars")}</h1>
       </div>
       {error && <p className="flash">{error}</p>}
-      <ConfirmForm className="stack" key={car?.id ?? "new"} onSubmit={onSubmit}>
-        <label>
-          {t("brand")}
-          <input name="brand" defaultValue={car?.brand ?? ""} required />
-        </label>
-        <label>
-          {t("series")}
-          <input name="series" defaultValue={car?.series ?? ""} />
-        </label>
-        <label>
-          {t("plate_number")}
-          {/* The letters and number, then the province from the list: one
-              spelling for each province, so plates compare and search alike. */}
-          <span className="with-unit plate">
-            <input name="plate_number" defaultValue={plate.number} placeholder="กข1234" />
-            <Select
-              name="plate_province"
-              aria-label={t("province")}
-              defaultValue={plate.province}
-              options={[
-                { value: "", label: t("province") },
-                ...PROVINCES.map((p) => ({ value: p, label: p })),
-              ]}
-            />
-          </span>
-        </label>
-        <label>
-          {t("model_year")}
-          <input name="model_year" type="number" defaultValue={car?.model_year ?? ""} />
-        </label>
-        <label>
-          {t("color")}
-          <input name="color" defaultValue={car?.color ?? ""} />
-        </label>
-        <label>
-          {t("mileage")}
-          {/* The number and what it counts in, read together as one field. */}
-          <span className="with-unit">
-            <input
-              name="mileage"
-              inputMode="numeric"
-              defaultValue={car?.mileage != null ? car.mileage.toLocaleString("en-US") : ""}
-            />
-            <Select
-              name="mileage_unit"
-              aria-label={t("mileage")}
-              defaultValue={car?.mileage_unit ?? "km"}
-              options={[
-                { value: "km", label: t("km") },
-                { value: "mi", label: t("mi") },
-              ]}
-            />
-          </span>
-        </label>
-        <label>
-          {t("insurance_expires_on")}
-          <DateInput name="insurance_expires_on" defaultValue={car?.insurance_expires_on ?? ""} />
-        </label>
-        {car && (
-          <label>
-            {t("status")}
-            <Select
-              name="status"
-              aria-label={t("status")}
-              defaultValue={car.status}
-              options={STATUSES.map((s) => ({ value: s, label: t(s) }))}
-              disabled={onContract}
-            />
-            {onContract && <small className="muted">{t("err_car_has_active_contract")}</small>}
-          </label>
-        )}
-        <div className="form-end">
-          {onClose && (
-            <button type="button" className="ghost" onClick={onClose}>
-              {t("cancel")}
+      <ConfirmForm className="form-shell" key={car?.id ?? "new"} onSubmit={onSubmit}>
+        <div className="form-card">
+          <section className="form-section">
+            <div className="form-section-title">{t("section_vehicle")}</div>
+            <div className="form-grid">
+              <label className="span-6">
+                <span>
+                  {t("brand")}
+                  <span className="req" aria-hidden="true">*</span>
+                </span>
+                <input name="brand" defaultValue={car?.brand ?? ""} required />
+              </label>
+              <label className="span-6">
+                <span>{t("series")}</span>
+                <input name="series" defaultValue={car?.series ?? ""} />
+              </label>
+              <label className="span-6">
+                <span>{t("plate_number")}</span>
+                {/* The letters and number, then the province from the list: one
+                    spelling for each province, so plates compare and search alike. */}
+                <span className="with-unit plate">
+                  <input name="plate_number" defaultValue={plate.number} placeholder="กข1234" />
+                  <Select
+                    name="plate_province"
+                    aria-label={t("province")}
+                    defaultValue={plate.province}
+                    options={[
+                      { value: "", label: t("province") },
+                      ...PROVINCES.map((p) => ({ value: p, label: p })),
+                    ]}
+                  />
+                </span>
+              </label>
+              <label className="span-3">
+                <span>{t("color")}</span>
+                <input name="color" defaultValue={car?.color ?? ""} />
+              </label>
+              <label className="span-3">
+                <span>{t("model_year")}</span>
+                <input
+                  name="model_year"
+                  type="number"
+                  inputMode="numeric"
+                  defaultValue={car?.model_year ?? ""}
+                />
+              </label>
+            </div>
+          </section>
+
+          <section className="form-section">
+            <div className="form-section-title">{t("section_specs")}</div>
+            <div className="form-grid">
+              <label className="span-5">
+                <span>{t("mileage")}</span>
+                {/* The number and what it counts in, read together as one field. */}
+                <span className="with-unit">
+                  <input
+                    name="mileage"
+                    inputMode="numeric"
+                    defaultValue={car?.mileage != null ? car.mileage.toLocaleString("en-US") : ""}
+                  />
+                  <Select
+                    name="mileage_unit"
+                    aria-label={t("mileage")}
+                    defaultValue={car?.mileage_unit ?? "km"}
+                    options={[
+                      { value: "km", label: t("km") },
+                      { value: "mi", label: t("mi") },
+                    ]}
+                  />
+                </span>
+              </label>
+              <label className="span-7">
+                <span>{t("insurance_expires_on")}</span>
+                <DateInput name="insurance_expires_on" defaultValue={car?.insurance_expires_on ?? ""} />
+              </label>
+              {car && (
+                <label className="span-6">
+                  <span>{t("status")}</span>
+                  <Select
+                    name="status"
+                    aria-label={t("status")}
+                    defaultValue={car.status}
+                    options={STATUSES.map((s) => ({ value: s, label: t(s) }))}
+                    disabled={onContract}
+                  />
+                  {onContract && <small className="muted">{t("err_car_has_active_contract")}</small>}
+                </label>
+              )}
+            </div>
+          </section>
+
+          <div className="form-end">
+            {onClose && (
+              <button type="button" className="ghost" onClick={onClose}>
+                {t("cancel")}
+              </button>
+            )}
+            <button type="submit" disabled={busy}>
+              {t("save")}
             </button>
-          )}
-          <button type="submit" disabled={busy}>
-            {t("save")}
-          </button>
+          </div>
         </div>
       </ConfirmForm>
     </>

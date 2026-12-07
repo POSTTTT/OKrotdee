@@ -3467,7 +3467,7 @@ ul.counts .head .tag { font-size: 0.76rem; }
 
 /* Thai has no capitals, and spacing its letters apart lifts the tone marks
    off the consonants they belong to: Thai labels keep the body face. */
-:root:lang(th) :is(.micro, th, dl.facts dt, .pair .role, .side-group-label, .calendar .weekday) {
+:root:lang(th) :is(.micro, th, dl.facts dt, .pair .role, .side-group-label, .calendar .weekday, .form-section-title) {
   font-family: inherit;
   letter-spacing: 0;
   text-transform: none;
@@ -3572,3 +3572,519 @@ section > h2:has(> button.disclose) { margin: var(--s6) 0 var(--s3); padding: 0;
 /* With the drawer open the page panel stops short of it by the same gap as
    from the sidebar, so the drawer reads as a third panel on the canvas. */
 :root.drawer-open body { padding-right: calc(var(--drawer-width) + 10px); }
+
+/* ---------- Form input blocks (v2) ----------
+   Page forms live in elevated surface cards matching tables and dashboard
+   cards; modal forms use the dialog itself as that card. Editable fields sink
+   into a soft paper well and lift back to surface with the focus ring when
+   active, so every input reads clearly across Light, Dark, and Warm themes. */
+
+.flash:has(+ .form-shell) { max-width: 58rem; margin-inline: auto; }
+
+.form-shell {
+  display: grid;
+  gap: var(--s4);
+  max-width: 58rem;
+  margin-inline: auto;
+}
+dialog.modal .form-shell {
+  max-width: none;
+  margin-inline: 0;
+}
+dialog.modal:has(.form-shell) .pagehead {
+  margin-bottom: var(--s4);
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+
+.form-card {
+  display: grid;
+  gap: var(--s5);
+  padding: var(--s5);
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+dialog.modal .form-card {
+  gap: var(--s4);
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.form-section {
+  display: grid;
+  gap: var(--s3);
+}
+.form-section + .form-section {
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.form-section-title {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--s3) var(--s4);
+  align-items: start;
+}
+.form-grid > * { min-width: 0; }
+.form-grid > .span-3 { grid-column: span 3; }
+.form-grid > .span-4 { grid-column: span 4; }
+.form-grid > .span-5 { grid-column: span 5; }
+.form-grid > .span-6 { grid-column: span 6; }
+.form-grid > .span-7 { grid-column: span 7; }
+.form-grid > .span-8 { grid-column: span 8; }
+.form-grid > .span-12 { grid-column: span 12; }
+
+.form-shell label,
+.form-shell .field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.form-shell label > span:first-child,
+.form-shell .field-head > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.req {
+  color: var(--action);
+  font-weight: 700;
+}
+.form-shell label > :is(input, textarea, select, .select, .date-input, .with-unit, .input-affix) {
+  width: 100%;
+  min-width: 0;
+}
+
+.form-shell :is(input:not(.date-part):not(.select-field), textarea) {
+  min-height: 2.625rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: 0.94rem;
+  font-weight: 400;
+  transition:
+    background var(--speed) var(--ease-out),
+    border-color var(--speed) var(--ease-out),
+    box-shadow var(--speed) var(--ease-out);
+}
+.form-shell textarea {
+  min-height: 5rem;
+  line-height: 1.5;
+}
+.form-shell :is(input:not(.date-part):not(.select-field), textarea):hover {
+  border-color: var(--ink-faint);
+}
+.form-shell :is(input:not(.date-part):not(.select-field), textarea):focus {
+  background: var(--surface);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-glow);
+}
+.form-shell input.mono-input {
+  font-family: var(--mono);
+  letter-spacing: 0.03em;
+}
+.form-shell input[type="number"]::-webkit-inner-spin-button,
+.form-shell input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.form-shell input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* Unified focus language for custom selects and date inputs. */
+.select-button:focus-visible,
+.select-button[aria-expanded="true"] {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-glow);
+}
+.form-shell .select-button:not(.arrow-only) {
+  min-height: 2.625rem;
+  background: var(--paper) var(--arrow) no-repeat right var(--s3) center;
+  border-color: var(--line-strong);
+  font-weight: 400;
+  transition:
+    background var(--speed) var(--ease-out),
+    border-color var(--speed) var(--ease-out),
+    box-shadow var(--speed) var(--ease-out);
+}
+.form-shell .select-button:not(.arrow-only):hover {
+  background: var(--paper) var(--arrow) no-repeat right var(--s3) center;
+  border-color: var(--ink-faint);
+}
+.form-shell .select-button:not(.arrow-only):focus-visible,
+.form-shell .select-button:not(.arrow-only)[aria-expanded="true"] {
+  background: var(--surface) var(--arrow) no-repeat right var(--s3) center;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-glow);
+}
+.form-shell .select-button:not(.arrow-only):disabled:hover {
+  background: var(--paper) var(--arrow) no-repeat right var(--s3) center;
+  border-color: var(--line-strong);
+}
+
+.form-shell .date-input {
+  background: var(--paper);
+  border-color: var(--line-strong);
+  transition:
+    background var(--speed) var(--ease-out),
+    border-color var(--speed) var(--ease-out),
+    box-shadow var(--speed) var(--ease-out);
+}
+.form-shell .date-input:hover {
+  border-color: var(--ink-faint);
+}
+.form-shell .date-input:has(:focus, [aria-expanded="true"]) {
+  background: var(--surface);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-glow);
+}
+.date-input .date-part-box:has(:focus, [aria-expanded="true"]) {
+  background: var(--focus-glow);
+  box-shadow: inset 0 0 0 1.5px var(--focus);
+}
+.date-input .date-part::placeholder {
+  color: var(--ink-faint);
+  opacity: 0.85;
+}
+
+/* Composite input blocks: plate + province and mileage + unit share one frame. */
+.form-shell .with-unit {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  min-height: 2.625rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  overflow: hidden;
+  transition:
+    background var(--speed) var(--ease-out),
+    border-color var(--speed) var(--ease-out),
+    box-shadow var(--speed) var(--ease-out);
+}
+.form-shell .with-unit:hover {
+  border-color: var(--ink-faint);
+}
+.form-shell .with-unit:has(:focus, [aria-expanded="true"]) {
+  background: var(--surface);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-glow);
+}
+.form-shell .with-unit input:not(.select-field),
+.form-shell .with-unit input:not(.select-field):hover,
+.form-shell .with-unit input:not(.select-field):focus {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.form-shell .with-unit .select {
+  flex: 0 0 auto;
+  min-width: 5.25rem;
+  border-left: 1px solid var(--line);
+}
+.form-shell .with-unit .select-button:not(.arrow-only),
+.form-shell .with-unit .select-button:not(.arrow-only):hover,
+.form-shell .with-unit .select-button:not(.arrow-only):focus-visible,
+.form-shell .with-unit .select-button:not(.arrow-only)[aria-expanded="true"] {
+  min-height: 0;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent var(--arrow) no-repeat right var(--s2) center;
+  padding: 0 1.85rem 0 0.65rem;
+  box-shadow: none;
+}
+.form-shell .with-unit.plate input:not(.select-field) {
+  flex: 0 0 7rem;
+  font-family: var(--mono);
+  font-weight: 500;
+}
+.form-shell .with-unit.plate .select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Affixed currency / unit inputs inside contract terms. */
+.input-affix {
+  display: flex;
+  align-items: center;
+  min-height: 2.625rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  overflow: hidden;
+  transition:
+    background var(--speed) var(--ease-out),
+    border-color var(--speed) var(--ease-out),
+    box-shadow var(--speed) var(--ease-out);
+}
+.input-affix:hover {
+  border-color: var(--ink-faint);
+}
+.input-affix:focus-within {
+  background: var(--surface);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-glow);
+}
+.form-shell .input-affix input:not(.select-field),
+.form-shell .input-affix input:not(.select-field):hover,
+.form-shell .input-affix input:not(.select-field):focus {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.affix-lead,
+.affix-trail {
+  flex: none;
+  color: var(--ink-faint);
+  font-weight: 500;
+  user-select: none;
+  pointer-events: none;
+}
+.affix-lead {
+  padding-left: 0.75rem;
+  font-family: var(--mono);
+  font-size: 0.9rem;
+}
+.affix-lead + input {
+  padding-left: 0.4rem;
+}
+.affix-trail {
+  padding-right: 0.75rem;
+  font-size: 0.82rem;
+}
+
+/* Repeatable phone rows and compact inline form controls. */
+.phone-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s2);
+}
+.phone-grid.multi {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.form-shell .repeat {
+  gap: var(--s2);
+}
+.form-shell button.add-more,
+.form-shell .field-head button.edit {
+  min-height: 26px;
+  height: 26px;
+  padding: 0 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  gap: 4px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  color: var(--ink-soft);
+}
+.form-shell button.add-more:hover,
+.form-shell .field-head button.edit:hover {
+  background: var(--surface);
+  border-color: var(--ink-faint);
+  color: var(--ink);
+}
+.form-shell .repeat button.remove-row {
+  flex: none;
+  min-height: 0;
+  width: 2.625rem;
+  height: 2.625rem;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  color: var(--ink-faint);
+}
+.form-shell .repeat button.remove-row:hover {
+  background: var(--alarm-wash);
+  border-color: var(--alarm-edge);
+  color: var(--alarm);
+}
+
+/* Contract parties card and interactive selector blocks. */
+.parties-card {
+  gap: var(--s3);
+}
+.parties-card .parties {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  gap: var(--s3);
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.parties-card .parties > button.add-more {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.parties-card .pair.picker .party.pick {
+  width: 100%;
+  min-height: 4.5rem;
+  padding: var(--s3) var(--s4);
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: none;
+  transition:
+    background var(--speed) var(--ease-out),
+    border-color var(--speed) var(--ease-out),
+    box-shadow var(--speed) var(--ease-out);
+}
+.parties-card .pair.picker .party.pick:hover:not(.locked) {
+  background: var(--surface);
+  border-color: var(--ink-faint);
+  box-shadow: var(--shadow);
+}
+.parties-card .pair.picker .party.pick.chosen {
+  background: var(--surface);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow);
+}
+.parties-card .pair.picker .party.pick:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-glow);
+}
+.pick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: var(--s2);
+}
+.pick-head .role {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pick-chevron {
+  color: var(--ink-faint);
+  flex: none;
+  transition: color var(--speed) var(--ease-out);
+}
+button.party.pick:hover:not(.locked) .pick-chevron {
+  color: var(--ink);
+}
+.parties-card .slot .pick-head {
+  padding-right: 1.75rem;
+}
+.parties-card .slot .drop {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-height: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-faint);
+}
+.parties-card .slot .drop:hover {
+  background: var(--alarm-wash);
+  color: var(--alarm);
+}
+.parties-card .arrow {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink-faint);
+}
+
+/* Live contract total strip and integrated late-fee rules bar. */
+.terms-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s6);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.terms-summary > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+.terms-summary small {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+.terms-summary strong {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rules-section {
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+  gap: var(--s2);
+}
+.rules-section .rules-box {
+  background: var(--paper);
+  border-color: var(--line);
+  border-radius: var(--radius-sm);
+  padding: var(--s2) var(--s4);
+}
+
+.form-shell .form-end {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 640px) {
+  .form-grid > *,
+  .phone-grid.multi {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .parties-card .parties {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .parties-card .arrow {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+}

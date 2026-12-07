@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import Icon, { type IconName } from "./Icon";
 import Modal from "./Modal";
 import { useApp } from "./context";
 
@@ -22,6 +23,8 @@ export default function Picker({
   value,
   onPick,
   locked = false,
+  icon,
+  required = false,
 }: {
   /** Set to carry the choice in a plain form; omit when state is enough. */
   name?: string;
@@ -31,6 +34,10 @@ export default function Picker({
   onPick: (id: number) => void;
   /** Show the choice but do not let it be changed. */
   locked?: boolean;
+  /** Optional leading icon to distinguish party types at a glance. */
+  icon?: IconName;
+  /** Visually mark required pickers on forms. */
+  required?: boolean;
 }) {
   const { t } = useApp();
   const [open, setOpen] = useState(false);
@@ -46,11 +53,18 @@ export default function Picker({
     <>
       <button
         type="button"
-        className={locked ? "party pick locked" : "party pick"}
+        className={`party pick${locked ? " locked" : ""}${chosen ? " chosen" : ""}`}
         disabled={locked}
         onClick={() => setOpen(true)}
       >
-        <span className="role">{label}</span>
+        <span className="pick-head">
+          <span className="role">
+            {icon && <Icon name={icon} size={13} />}
+            {label}
+            {required && <span className="req" aria-hidden="true">*</span>}
+          </span>
+          {!locked && <Icon name="down" size={14} className="pick-chevron" />}
+        </span>
         {chosen ? (
           <>
             <span className="name">{chosen.text}</span>
