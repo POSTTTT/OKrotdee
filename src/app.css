@@ -3565,3 +3565,6 @@ section > h2:has(> button.disclose) { margin: var(--s6) 0 var(--s3); padding: 0;
   box-shadow: 0 0 0 4px var(--focus-glow);
 }
 .calendar .tag.count { font-size: 0.74rem; padding: 0.1rem 0.5rem; }
+/* With the drawer open the page panel stops short of it by the same gap as
+   from the sidebar, so the drawer reads as a third panel on the canvas. */
+:root.drawer-open body { padding-right: calc(var(--drawer-width) + 10px); }
