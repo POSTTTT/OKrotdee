@@ -283,20 +283,6 @@ export default function PaymentDrawer({
     apply: () => void;
   }[] = [];
 
-  if (firstInst) {
-    presets.push({
-      key: "one",
-      label: `${t("quick_one_month")} · ${formatBaht(firstInst.balance)}`,
-      amount: firstInst.balance,
-      apply: () => {
-        setReceivedText(formatBaht(firstInst.balance));
-        setPicked(["installments"]);
-        setTicked((now) => ({ ...now, installments: [String(firstInst.row.id)] }));
-        setParts({ installments: formatBaht(firstInst.balance) });
-      },
-    });
-  }
-
   if (overdueInsts.length >= 2) {
     presets.push({
       key: "overdue",
@@ -336,18 +322,6 @@ export default function PaymentDrawer({
       },
     });
   }
-
-  // Counter staff think in months, not baht: step the number of installments
-  // being paid, oldest first, and the amount and ticks follow.
-  const tickedInstallments = (ticked.installments ?? []).length;
-  const payInstallments = (n: number) => {
-    const list = installments.slice(0, Math.max(1, Math.min(installments.length, n)));
-    const sum = list.reduce((total, i) => total + i.balance, 0);
-    setReceivedText(formatBaht(sum));
-    setPicked(["installments"]);
-    setTicked((now) => ({ ...now, installments: list.map((i) => String(i.row.id)) }));
-    setParts({ installments: formatBaht(sum) });
-  };
 
   return (
     <form
@@ -392,35 +366,6 @@ export default function PaymentDrawer({
                 {p.label}
               </button>
             ))}
-          </div>
-        )}
-        {installments.length > 1 && (
-          <div className="button-field stepper-field">
-            <span>{t("installments")}</span>
-            <span className="stepper" role="group" aria-label={t("installments")}>
-              <button
-                type="button"
-                className="ghost"
-                aria-label={t("previous")}
-                disabled={tickedInstallments <= 1}
-                onClick={() => payInstallments(tickedInstallments - 1)}
-              >
-                <Icon name="minus" />
-              </button>
-              <output aria-live="polite">
-                {tickedInstallments}
-                <small>/{installments.length}</small>
-              </output>
-              <button
-                type="button"
-                className="ghost"
-                aria-label={t("next")}
-                disabled={tickedInstallments >= installments.length}
-                onClick={() => payInstallments(tickedInstallments + 1)}
-              >
-                <Icon name="plus" />
-              </button>
-            </span>
           </div>
         )}
       </section>
