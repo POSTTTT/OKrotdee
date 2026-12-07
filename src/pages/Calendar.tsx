@@ -145,7 +145,9 @@ export default function Calendar() {
           aria-expanded={!folded.has(label)}
           onClick={() => fold(label)}
         >
-          <Icon name={folded.has(label) ? "right" : "down"} size={14} /> {t(label)} ({rows.length})
+          <Icon name={folded.has(label) ? "right" : "down"} size={14} />
+          {t(label)}
+          <span className="disclose-count">{rows.length}</span>
         </button>
       </h2>
       {!folded.has(label) && (
@@ -332,7 +334,7 @@ export default function Calendar() {
               return (
                 <div
                   key={iso}
-                  className={`day pick${iso === today ? " today" : ""}${iso === selectedDay ? " selected" : ""}`}
+                  className={`day pick${iso === today ? " today" : ""}${iso < today ? " past" : ""}${[0, 6].includes(new Date(`${iso}T00:00:00Z`).getUTCDay()) ? " weekend" : ""}${iso === selectedDay ? " selected" : ""}`}
                   role="button"
                   tabIndex={0}
                   aria-pressed={iso === selectedDay}

@@ -3495,3 +3495,71 @@ details.menu .menu-items > button:not(.danger):hover { background: var(--row-hov
 .split-tables :is(th, td) { padding-inline: var(--s3); }
 /* The two fee tables stack sooner, so each row keeps both of its buttons. */
 .split-tables { grid-template-columns: repeat(auto-fit, minmax(31rem, 1fr)); }
+
+/* ---------- Calendar, easier to read ----------
+   A section heading is a heading: no button frame, flush with the table, the
+   count a quiet pill. In the month grid, days with something on them are
+   raised white cards; empty days sink back; past days and weekends go quiet;
+   today is ringed, its number a small dot rather than a bar. */
+
+h2 button.ghost.disclose,
+h2 button.ghost.disclose:hover {
+  min-height: 0;
+  gap: var(--s2);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+h2 button.ghost.disclose .i { color: var(--ink-faint); }
+.disclose-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.35rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--paper-recess);
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+section > h2:has(> button.disclose) { margin: var(--s6) 0 var(--s3); padding: 0; }
+
+.calendar .day {
+  border: 1px solid var(--line-strong);
+  background: transparent;
+}
+.calendar .day.past:not(:has(.counts .tag)) { border-style: dashed; border-color: var(--line); }
+.calendar .day:has(.counts .tag) {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: var(--shadow);
+}
+.calendar .day.blank { background: transparent; border-color: transparent; box-shadow: none; }
+.calendar .day .n { align-self: flex-start; font-weight: 600; color: var(--ink); }
+.calendar .day.weekend .n { color: var(--ink-faint); }
+.calendar .day.past .n { color: var(--ink-faint); font-weight: 500; }
+.calendar .day.past .counts { opacity: 0.8; }
+.calendar .day.pick:hover { background: var(--surface); border-color: var(--line-strong); }
+.calendar .day.today {
+  background: var(--surface);
+  border-color: var(--action);
+  box-shadow: 0 0 0 3px var(--action-wash);
+}
+.calendar .day.today .n {
+  min-width: 1.7rem;
+  height: 1.7rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--action);
+  color: var(--action-ink);
+}
+.calendar .day.selected {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 4px var(--focus-glow);
+}
+.calendar .tag.count { font-size: 0.74rem; padding: 0.1rem 0.5rem; }

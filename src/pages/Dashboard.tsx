@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import DueRows from "../DueRows";
@@ -165,7 +165,6 @@ export default function Dashboard() {
   const [loaded, setLoaded] = useState(false);
   const [counts, setCounts] = useState({ clients: 0, cars: 0, contracts: 0 });
   const [collected, setCollected] = useState(0);
-  const panelRef = useRef<HTMLDivElement>(null);
   const sectionParam = searchParams.get("section");
   const [open, setOpen] = useState<string | null>(
     sectionParam === "flagged" || sectionParam === "overdue" || sectionParam === "due"
@@ -290,15 +289,6 @@ export default function Dashboard() {
   const waiting = sumOwing(overdue);
   const dueMonth = dueThisMonthAll.reduce((sum, r) => sum + r.amount_due + r.late_fee, 0);
   const settledMonth = Math.max(0, dueMonth - sumOwing(dueThisMonth));
-  const startCalls = () => {
-    const first = flagged.length > 0 ? "flagged" : overdue.length > 0 ? "overdue" : "due";
-    setUserPicked(true);
-    setOpen(first);
-    setSearchParams({ section: first }, { replace: true });
-    requestAnimationFrame(() =>
-      panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-    );
-  };
   const [headCalls, headWaiting] = [
     toCall > 0 ? t("dash_calls").replace("{n}", String(toCall)) : t("dash_calls_none"),
     waiting > 0 ? t("dash_waiting").split("{amount}") : [t("dash_waiting_none")],
@@ -327,17 +317,11 @@ export default function Dashboard() {
             </span>
           </h1>
           <div className="hero-actions">
-            {toCall > 0 && (
-              <button type="button" className="primary" onClick={startCalls}>
-                {t("start_calls")}
-                <Icon name="arrow" />
-              </button>
-            )}
             <Link className="button ghost" to="/calendar">
               <Icon name="calendar" />
               {t("calendar")}
             </Link>
-            <Link className={`button${toCall > 0 ? " ghost" : " primary"}`} to="/contracts/new">
+            <Link className="button" to="/contracts/new">
               <Icon name="plus" />
               {t("create_contract")}
             </Link>
@@ -406,7 +390,7 @@ export default function Dashboard() {
         /* Keyed on the section so moving from one list to the next opens
            again, instead of the rows changing under a panel that never
            moved. */
-        <div className="panel" key={shown.key} ref={panelRef}>
+        <div className="panel" key={shown.key}>
           {shown.key === "overdue" ? (
             <GroupedRows items={shown.items} />
           ) : (
