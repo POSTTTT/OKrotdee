@@ -3533,7 +3533,6 @@ section > h2:has(> button.disclose) { margin: var(--s6) 0 var(--s3); padding: 0;
   border: 1px solid var(--line-strong);
   background: transparent;
 }
-.calendar .day.past:not(:has(.counts .tag)) { border-color: var(--line); }
 .calendar .day:has(.counts .tag) {
   background: var(--surface);
   border-color: var(--line);
