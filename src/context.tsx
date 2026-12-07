@@ -29,6 +29,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (localStorage.getItem("lang") as LangCode) || DEFAULT_LANG,
   );
 
+  // The page says which language it is in, so the stylesheet can set Thai
+  // labels without the wide letter-spacing that pulls tone marks apart.
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   useEffect(() => {
     // Open first: opening only applies the idempotent schema, so the copy still
     // predates anything this session writes, and a checkpoint needs a

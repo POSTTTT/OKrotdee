@@ -6,6 +6,7 @@ import CarForm from "./CarForm";
 import RowLink from "../RowLink";
 import { useApp } from "../context";
 import { listCars, type Car } from "../db";
+import Icon from "../Icon";
 
 const STATUSES = ["available", "on_contract", "sold", "repossessed"] as const;
 
@@ -30,7 +31,10 @@ export default function Cars() {
           <button className="ghost" onClick={() => setImporting(true)}>
             {t("import")}
           </button>
-          <button onClick={() => setAdding(true)}>+ {t("new")}</button>
+          <button onClick={() => setAdding(true)}>
+            <Icon name="plus" />
+            {t("new")}
+          </button>
         </span>
       </div>
       <div className="toolbar">
@@ -48,7 +52,7 @@ export default function Cars() {
               aria-label={t("clear")}
               onClick={() => setQuery("")}
             >
-              ×
+              <Icon name="x" size={14} />
             </button>
           )}
         </span>

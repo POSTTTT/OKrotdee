@@ -1,11 +1,18 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import DueRows from "../DueRows";
 import { TickBar } from "../TickBar";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
-import { activeInstallments, contractRules, overdueRow, type DashboardRow } from "../db";
+import Baht from "../Baht";
+import {
+  activeInstallments,
+  collectedBetween,
+  contractRules,
+  overdueRow,
+  type DashboardRow,
+} from "../db";
 import {
   contractFlag,
   formatBaht,
@@ -14,6 +21,7 @@ import {
   overdueCount,
   todayIso,
 } from "../money";
+import Icon from "../Icon";
 
 /** First and last day of the month containing `today`, as ISO dates. */
 function monthBounds(today: string): [string, string] {
@@ -21,18 +29,6 @@ function monthBounds(today: string): [string, string] {
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const pad = (n: number) => String(n).padStart(2, "0");
   return [`${year}-${pad(month)}-01`, `${year}-${pad(month)}-${pad(lastDay)}`];
-}
-
-/** The card's mark: one stroke glyph, drawn rather than loaded. */
-function Icon({ children }: { children: ReactNode }) {
-  return (
-    <span className="icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
-        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {children}
-      </svg>
-    </span>
-  );
 }
 
 /**
@@ -86,7 +82,7 @@ function GroupedRows({ items }: { items: DashboardRow[] }) {
                 <td>
                   {list.length > 1 && (
                     <span className={`caret${shown ? " on" : ""}`} aria-hidden="true">
-                      ▸
+                      <Icon name="right" size={14} />
                     </span>
                   )}
                   {formatDate(head.due_date)}
@@ -168,6 +164,8 @@ export default function Dashboard() {
   const [rows, setRows] = useState<DashboardRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [counts, setCounts] = useState({ clients: 0, cars: 0, contracts: 0 });
+  const [collected, setCollected] = useState(0);
+  const panelRef = useRef<HTMLDivElement>(null);
   const sectionParam = searchParams.get("section");
   const [open, setOpen] = useState<string | null>(
     sectionParam === "flagged" || sectionParam === "overdue" || sectionParam === "due"
@@ -203,6 +201,8 @@ export default function Dashboard() {
       one("SELECT COUNT(*) AS c FROM cars WHERE status = 'available'"),
       one("SELECT COUNT(*) AS c FROM contracts WHERE status = 'active'"),
     ]).then(([clients, cars, contracts]) => setCounts({ clients, cars, contracts }));
+    const [start, end] = monthBounds(today);
+    collectedBetween(db, start, end).then(setCollected, () => setCollected(0));
   }, [db, today]);
 
   const { dueThisMonth, dueThisMonthAll, overdue, flagged } = useMemo(() => {
@@ -284,61 +284,98 @@ export default function Dashboard() {
   ];
   const shown = sections.find((s) => s.key === open) ?? null;
 
+  // The headline answers the one question the staff open the app with: how
+  // many people to ring, and how much money is waiting on them.
+  const toCall = new Set([...overdue, ...flagged].map((r) => r.contract_id)).size;
+  const waiting = sumOwing(overdue);
+  const dueMonth = dueThisMonthAll.reduce((sum, r) => sum + r.amount_due + r.late_fee, 0);
+  const settledMonth = Math.max(0, dueMonth - sumOwing(dueThisMonth));
+  const startCalls = () => {
+    const first = flagged.length > 0 ? "flagged" : overdue.length > 0 ? "overdue" : "due";
+    setUserPicked(true);
+    setOpen(first);
+    setSearchParams({ section: first }, { replace: true });
+    requestAnimationFrame(() =>
+      panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  };
+  const [headCalls, headWaiting] = [
+    toCall > 0 ? t("dash_calls").replace("{n}", String(toCall)) : t("dash_calls_none"),
+    waiting > 0 ? t("dash_waiting").split("{amount}") : [t("dash_waiting_none")],
+  ];
+
   return (
     <>
-      <div className="pagehead">
-        <h1>{t("dashboard")}</h1>
-        <span className="actions">
-          <Link className="button ghost" to="/calendar">
-            {t("calendar")}
-          </Link>
-          <Link className="button" to="/contracts/new">
-            + {t("create_contract")}
-          </Link>
-        </span>
-      </div>
-      <ul className="counts overview">
-        <li className="count clients">
-          <Link to="/clients">
-            <Icon>
-              <circle cx="12" cy="8.5" r="3.5" />
-              <path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
-            </Icon>
-            <span className="overview-meta">
-              <span className="head">{t("clients")}</span>
-              <small>{t("registered")}</small>
+      <section className="bento" aria-label={t("dashboard")}>
+        <div className="card hero">
+          <span className="micro live">
+            <Icon name="live" size={10} />
+            {t("dash_today")} · {formatDate(today)}
+          </span>
+          <h1 className="headline">
+            {headCalls}
+            <span>
+              {headWaiting.length > 1 ? (
+                <>
+                  {headWaiting[0]}
+                  <Baht value={waiting} />
+                  {headWaiting[1]}
+                </>
+              ) : (
+                headWaiting[0]
+              )}
             </span>
-            <strong>{counts.clients}</strong>
-          </Link>
-        </li>
-        <li className="count cars">
-          <Link to="/cars">
-            <Icon>
-              <path d="M4.5 16.5h15M6.5 11l1.4-3.5h8.2l1.4 3.5" />
-              <path d="M4.5 16.5v-4a1.5 1.5 0 0 1 1.5-1.5h12a1.5 1.5 0 0 1 1.5 1.5v4" />
-              <path d="M7 16.5v1.5M17 16.5v1.5" />
-            </Icon>
-            <span className="overview-meta">
-              <span className="head">{t("cars")}</span>
-              <small>{t("available")}</small>
-            </span>
-            <strong>{counts.cars}</strong>
-          </Link>
-        </li>
-        <li className="count contracts">
-          <Link to="/contracts">
-            <Icon>
-              <path d="M7 3.5h6.5L18 8v12.5H7z" />
-              <path d="M9.5 12.5h6M9.5 16h4" />
-            </Icon>
-            <span className="overview-meta">
-              <span className="head">{t("contracts")}</span>
-              <small>{t("active")}</small>
-            </span>
-            <strong>{counts.contracts}</strong>
-          </Link>
-        </li>
-      </ul>
+          </h1>
+          <div className="hero-actions">
+            {toCall > 0 && (
+              <button type="button" className="primary" onClick={startCalls}>
+                {t("start_calls")}
+                <Icon name="arrow" />
+              </button>
+            )}
+            <Link className="button ghost" to="/calendar">
+              <Icon name="calendar" />
+              {t("calendar")}
+            </Link>
+            <Link className={`button${toCall > 0 ? " ghost" : " primary"}`} to="/contracts/new">
+              <Icon name="plus" />
+              {t("create_contract")}
+            </Link>
+          </div>
+        </div>
+        <div className="card focus-card">
+          <span className="micro">{t("collected_month")}</span>
+          <strong className="figure">
+            <Baht value={collected} />
+          </strong>
+          <small className="faint">
+            {t("collected_of").split("{amount}")[0]}
+            <Baht value={dueMonth} />
+            {t("collected_of").split("{amount}")[1]}
+            {dueMonth > 0 && ` · ${Math.round((settledMonth / dueMonth) * 100)}% ${t("collection_rate")}`}
+          </small>
+          <TickBar
+            total={32}
+            filled={dueMonth > 0 ? (settledMonth / dueMonth) * 32 : 0}
+            tone="accent"
+            label={t("collection_rate")}
+          />
+          <div className="subtiles">
+            <Link to="/clients">
+              <span className="micro">{t("clients")}</span>
+              <b>{counts.clients}</b>
+            </Link>
+            <Link to="/cars">
+              <span className="micro">{t("available")}</span>
+              <b>{counts.cars}</b>
+            </Link>
+            <Link to="/contracts">
+              <span className="micro">{t("active")}</span>
+              <b>{counts.contracts}</b>
+            </Link>
+          </div>
+        </div>
+      </section>
 
       {/* The three lists that matter, folded into the same card the counts
           wear. Only one is open at a time: the staff are answering one
@@ -348,16 +385,18 @@ export default function Dashboard() {
           <li key={s.key} className={`count section${open === s.key ? " on" : ""}`}>
             <button type="button" onClick={() => toggleSection(s.key)}>
               <span className="head">
-                {s.label}
-                <Icon>
-                  <path d="M8 10.5l4 4 4-4" />
-                </Icon>
+                <span className={`tag ${s.tone === "alarm" ? "REPOSSESS_ELIGIBLE" : s.tone === "warn" ? "OVERDUE" : "PAID"} dot`}>
+                  {s.label}
+                </span>
+                <span className="icon">
+                  <Icon name="down" size={16} />
+                </span>
               </span>
               <strong>{s.items.length}</strong>
               <TickBar total={14} filled={s.filled} tone={s.tone} label={s.label} />
               <span className="section-foot">
                 <small>{s.caption}</small>
-                {s.total > 0 && <span className="section-sum">{formatBaht(s.total)}</span>}
+                {s.total > 0 && <Baht className="section-sum" value={s.total} />}
               </span>
             </button>
           </li>
@@ -367,7 +406,7 @@ export default function Dashboard() {
         /* Keyed on the section so moving from one list to the next opens
            again, instead of the rows changing under a panel that never
            moved. */
-        <div className="panel" key={shown.key}>
+        <div className="panel" key={shown.key} ref={panelRef}>
           {shown.key === "overdue" ? (
             <GroupedRows items={shown.items} />
           ) : (

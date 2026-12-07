@@ -16,26 +16,42 @@
    tag, a flash and a quiet button all agree. */
 
 :root {
-  --paper: #fbfbfa;
+  --paper: #f5f5f6;
   --surface: #ffffff;
-  --line: #e3e2df;
-  --line-strong: #d6d5d2;
-  --ink: #1f1f1e;
-  --ink-soft: #5f5e5b;
-  --ink-faint: #73726e;
+  --line: #e7e7ea;
+  --line-strong: #d4d4d9;
+  --ink: #111214;
+  --ink-soft: #5f6068;
+  --ink-faint: #6e6f77;
   /* The ink as channels: every shadow and scrim in the app is it, thinned. */
   --ink-rgb: 17, 17, 17;
-  --row-hover: #f7f6f3;
+  --row-hover: #f6f6f7;
+
+  /* Design system v2: the window is a canvas, the sidebar and page are two
+     panels on it. One warm colour for the action that moves the work on, a
+     blue glow for wherever the keyboard is, and a solid card for the one
+     figure a page leads with. */
+  --canvas: #e9e9ec;
+  --action: #c8461b;
+  --action-deep: #ad3a14;
+  --action-ink: #ffffff;
+  --action-wash: #fbe9e2;
+  --focus: #3b82f6;
+  --focus-glow: rgba(59, 130, 246, 0.2);
+  --solid: #141518;
+  --solid-ink: #f4f4f5;
+  --solid-soft: #9a9ba3;
+  --radius-lg: 20px;
 
   /* Type laid over a filled accent surface. */
   --on-dark: #ffffff;
   --glass: #ffffffb3;
 
   /* What can be acted on is written in the ink itself. */
-  --accent: #1f1f1e;
-  --accent-deep: #3a3a38;
-  --accent-wash: #f1f0ed;
-  --accent-edge: #d6d5d2;
+  --accent: #111214;
+  --accent-deep: #2a2b30;
+  --accent-wash: #f0f0f2;
+  --accent-edge: #d4d4d9;
 
   /* A contract that is running. */
   --info: #1f6c9f;
@@ -59,14 +75,14 @@
   --alarm-wash: #fdebec;
   --alarm-edge: #f2cfd0;
   --alarm-ink: #842423;
-  --idle-wash: #f3f2ef;
-  --paper-recess: #efeee9;
-  --rail: #191918;
-  --rail-ink: #a1a09b;
-  --rail-active-bg: #2e2e2c;
+  --idle-wash: #f1f1f3;
+  --paper-recess: #ececef;
+  --rail: transparent;
+  --rail-ink: #6e6f77;
+  --rail-active-bg: #141518;
   --rail-active-ink: #ffffff;
-  --rail-brand-bg: #ffffff;
-  --rail-brand-ink: #191918;
+  --rail-brand-bg: #141518;
+  --rail-brand-ink: #ffffff;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   /* The scrim over the page behind a dialog. Charcoal with only a trace of
      the pen in it: the ink at full chroma turned the whole window blue. */
@@ -83,11 +99,11 @@
   --s7: 2.75rem;
   --s8: 4rem;
 
-  --radius: 8px;
-  --radius-sm: 5px;
+  --radius: 14px;
+  --radius-sm: 10px;
   /* Cards sit a hair above the paper; what can be pressed lifts further. */
-  --shadow: 0 1px 2px rgba(var(--ink-rgb), 0.04), 0 2px 6px rgba(var(--ink-rgb), 0.04);
-  --shadow-lift: 0 2px 4px rgba(var(--ink-rgb), 0.05), 0 10px 24px rgba(var(--ink-rgb), 0.09);
+  --shadow: 0 1px 2px rgba(var(--ink-rgb), 0.04), 0 4px 14px rgba(var(--ink-rgb), 0.05);
+  --shadow-lift: 0 2px 6px rgba(var(--ink-rgb), 0.06), 0 18px 40px rgba(var(--ink-rgb), 0.12);
   --speed: 150ms;
   /* Stronger than the built-in curves: movement starts at once, then settles. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -100,29 +116,40 @@
 
   /* Georgia for the display line only. It carries no Thai, so a Thai heading
      falls through to the same face the rest of the app is set in. */
-  --display: Georgia, "Times New Roman", "Sarabun", "Noto Serif Thai", serif;
+  --display: -apple-system, "SF Pro Display", "Segoe UI", "Sarabun", "Noto Sans Thai",
+    "Leelawadee UI", "Thonburi", system-ui, sans-serif;
 }
 
 /* The same look at night. Every colour in the app comes from these names, so
    this block is the whole of it. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #191919;
-  --surface: #202020;
-  --line: #2f2f2e;
-  --line-strong: #444442;
-  --ink: #ebebe9;
-  --ink-soft: #adaca8;
-  --ink-faint: #8f8e8a;
+  --paper: #101114;
+  --surface: #17181c;
+  --line: #24252b;
+  --line-strong: #393a42;
+  --ink: #ededf0;
+  --ink-soft: #a3a4ad;
+  --ink-faint: #8f9099;
+  --canvas: #08090b;
+  --action: #ff7a4d;
+  --action-deep: #ff906a;
+  --action-ink: #1a0a03;
+  --action-wash: #3a1d13;
+  --focus: #6aa5ff;
+  --focus-glow: rgba(106, 165, 255, 0.24);
+  --solid: #ededf0;
+  --solid-ink: #111214;
+  --solid-soft: #5f6068;
   /* Shadows and scrims are black at night, not ink: white would glow. */
   --ink-rgb: 0, 0, 0;
-  --row-hover: #272726;
-  --on-dark: #191919;
-  --glass: #202020b3;
-  --accent: #ebebe9;
+  --row-hover: #1e1f24;
+  --on-dark: #111214;
+  --glass: #17181cb3;
+  --accent: #ededf0;
   --accent-deep: #ffffff;
-  --accent-wash: #2b2b2a;
-  --accent-edge: #4c4c4a;
+  --accent-wash: #22232a;
+  --accent-edge: #464750;
   --info: #86b7d6;
   --info-wash: #1d2b34;
   --info-edge: #2f4757;
@@ -141,14 +168,14 @@
   --alarm-wash: #3a2320;
   --alarm-edge: #6c3b35;
   --alarm-ink: #f1a198;
-  --idle-wash: #2b2b2a;
-  --paper-recess: #141413;
-  --rail: #101010;
-  --rail-ink: #7f7e7a;
-  --rail-active-bg: #292927;
-  --rail-active-ink: #f4f4f2;
-  --rail-brand-bg: #ebebe9;
-  --rail-brand-ink: #141413;
+  --idle-wash: #22232a;
+  --paper-recess: #1e1f24;
+  --rail: transparent;
+  --rail-ink: #8f9099;
+  --rail-active-bg: #ededf0;
+  --rail-active-ink: #111214;
+  --rail-brand-bg: #ededf0;
+  --rail-brand-ink: #111214;
   --scrim: rgba(0, 0, 0, 0.55);
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23b4ad9f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
@@ -157,29 +184,39 @@
    blue, softer contrast than light. Only the neutrals change; the state
    markers are the light ones, which read on this paper too. */
 :root[data-theme="warm"] {
-  --paper: #f5ecdc;
-  --surface: #faf3e6;
-  --line: #e6d9c3;
-  --line-strong: #d9c8ad;
+  --paper: #f3eee5;
+  --surface: #fcf9f3;
+  --line: #e5dccd;
+  --line-strong: #d3c7b3;
+  --canvas: #e6dfd2;
+  --action: #b0441d;
+  --action-deep: #963815;
+  --action-ink: #ffffff;
+  --action-wash: #f6e2d6;
+  --focus: #b8742f;
+  --focus-glow: rgba(184, 116, 47, 0.22);
+  --solid: #2a2219;
+  --solid-ink: #f6f0e6;
+  --solid-soft: #a39684;
   --ink: #3b2f22;
   --ink-soft: #5e5040;
   --ink-faint: #75654f;
   --ink-rgb: 59, 47, 34;
-  --row-hover: #efe4d0;
-  --on-dark: #faf3e6;
-  --glass: #faf3e6b3;
+  --row-hover: #f1ebe0;
+  --on-dark: #fcf9f3;
+  --glass: #fcf9f3b3;
   --accent: #3b2f22;
   --accent-deep: #52432f;
   --accent-wash: #ece0ca;
   --accent-edge: #d9c8ad;
-  --idle-wash: #eee3cf;
-  --paper-recess: #eadcc4;
-  --rail: #2c2319;
-  --rail-ink: #b6a691;
-  --rail-active-bg: #453728;
-  --rail-active-ink: #faf3e6;
-  --rail-brand-bg: #faf3e6;
-  --rail-brand-ink: #2c2319;
+  --idle-wash: #efe8dc;
+  --paper-recess: #ebe3d5;
+  --rail: transparent;
+  --rail-ink: #75654f;
+  --rail-active-bg: #2a2219;
+  --rail-active-ink: #f6f0e6;
+  --rail-brand-bg: #2a2219;
+  --rail-brand-ink: #f6f0e6;
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%2375654f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
@@ -3037,3 +3074,424 @@ dialog.modal:has(.confirm-hold-card) .close {
   .drag-edge { display: none; }
   .toolbar.action-bar { left: 48px; }
 }
+
+/* ==========================================================================
+   Design system v2
+   The window is a canvas; the sidebar and the page are two rounded panels on
+   it. One warm colour moves the work on, a blue glow marks where the keyboard
+   is, labels are small mono capitals, and money keeps its satang quiet.
+   Everything here only restyles: no screen changes what it does.
+   ========================================================================== */
+
+body { background: var(--canvas); }
+::selection { background: var(--focus-glow); color: var(--ink); }
+input, textarea { caret-color: var(--focus); }
+
+/* Icons drawn by <Icon>: they take the text colour and sit on its line. */
+.i { flex: none; vertical-align: -0.15em; }
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+input:focus, select:focus, textarea:focus,
+.date-input:has(:focus) {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 4px var(--focus-glow);
+}
+input, select, textarea { border-radius: var(--radius-sm); }
+
+/* ---------- Shell ---------- */
+
+.app-shell { padding: 10px; gap: 10px; }
+.workspace-nav {
+  top: 10px;
+  height: calc(100vh - 20px);
+  background: var(--paper);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.icon-rail { background: transparent; padding: var(--s3) 0; }
+.rail-brand { border-radius: 10px; width: 32px; height: 32px; font-family: var(--display); }
+.rail-btn { border-radius: 10px; }
+.rail-btn.on { border-color: transparent; box-shadow: var(--shadow); }
+.rail-btn:hover:not(.on) { background: var(--surface); color: var(--ink); }
+.side-pane { background: transparent; border-right: 0; }
+.side-pane.collapsed { border-right-color: transparent; }
+.side-brand { font-family: var(--display); font-size: 1rem; letter-spacing: -0.02em; }
+.side-group-label {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+.side-item { border-radius: var(--radius-sm); padding: 0.4rem var(--s2); }
+.side-item:hover { background: var(--surface); }
+.side-item.on {
+  background: var(--surface);
+  border-color: transparent;
+  box-shadow: var(--shadow);
+}
+.side-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--paper-recess);
+  color: var(--ink-soft);
+}
+.side-item.on .side-icon { background: var(--solid); color: var(--solid-ink); }
+.side-icon.alarm { color: var(--alarm); background: var(--alarm-wash); }
+.side-icon.warn { color: var(--warn); background: var(--warn-wash); }
+.side-icon.info { color: var(--info); background: var(--info-wash); }
+.side-count { background: transparent; padding: 0 0.2rem; }
+.side-foot { display: grid; gap: var(--s2); border-top: 0; }
+.side-settings-btn { display: inline-flex; gap: var(--s2); border: 0; }
+.theme-switch { display: flex; width: 100%; background: var(--paper-recess); border: 0; }
+.theme-switch .seg-btn { flex: 1; gap: 5px; padding: 0 0.4rem; font-size: 0.78rem; }
+.theme-switch .seg-btn.on { border-color: transparent; }
+
+.app-content {
+  background: var(--paper);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  min-height: calc(100vh - 20px);
+}
+.app-content > main { margin-top: var(--s5); max-width: 1320px; }
+
+/* ---------- Type ---------- */
+
+h1 { font-family: var(--display); font-size: 1.9rem; letter-spacing: -0.03em; line-height: 1.15; }
+.pagehead { border-bottom: 0; padding-bottom: 0; margin-bottom: var(--s5); }
+.pagehead.record h1 { font-size: 1.9rem; }
+.micro,
+th,
+dl.facts dt,
+.pair .role {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.baht { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.baht .satang { color: var(--ink-faint); font-weight: 400; }
+
+/* ---------- Buttons ---------- */
+
+button, .button {
+  min-height: 36px;
+  padding: 0 var(--s4);
+  border-radius: 999px;
+  background: var(--action);
+  color: var(--action-ink);
+  font-weight: 600;
+  gap: 7px;
+}
+button:hover, .button:hover { background: var(--action-deep); }
+button:disabled:hover { background: var(--action); }
+button.ghost, .button.ghost {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  padding: 0 var(--s4);
+}
+button.ghost:hover, .button.ghost:hover { background: var(--row-hover); color: var(--ink); }
+button.danger { background: var(--alarm-bar); color: #fff; }
+button.danger:hover { background: var(--alarm); }
+td button, td .button { min-height: 30px; padding: 0 0.75rem; }
+dialog.modal .close {
+  min-height: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--paper-recess);
+  color: var(--ink-soft);
+}
+dialog.modal .close:hover { background: var(--line); color: var(--ink); }
+.search-clear { min-height: 0; border-radius: 50%; }
+.kbd-hint { border-radius: 6px; }
+
+/* ---------- Status tags: pills with a dot ---------- */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.12rem 0.6rem;
+  border-radius: 999px;
+  border-color: transparent;
+  font-size: 0.76rem;
+}
+.tag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.calendar .tag.count::before { display: none; }
+.plate-badge {
+  border-radius: 7px;
+  background: var(--surface);
+  border-color: var(--line-strong);
+  font-size: 0.8rem;
+}
+
+/* ---------- Cards, facts and tables ---------- */
+
+dl.facts > div:not(.stacked), dl.facts > .stacked > div {
+  border: 0;
+  border-radius: var(--radius-lg);
+  padding: var(--s4) var(--s4);
+}
+dl.facts dd { font-size: 1.25rem; font-weight: 500; letter-spacing: -0.02em; margin-top: 0.35rem; }
+.pair .party { border: 0; border-radius: var(--radius); box-shadow: var(--shadow); }
+
+/* A table is one white card with hairlines between its rows. */
+table {
+  border: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  padding: 0;
+  background: var(--bar);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+th, td { padding: 0.7rem var(--s4); }
+th { background: var(--bar); border-bottom: 1px solid var(--line); }
+td,
+td:first-child,
+td:last-child,
+td:only-child {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { --bar: var(--row-hover); }
+tbody tr:hover td { background: var(--row-hover); }
+table a { color: var(--ink); font-weight: 600; }
+h2:has(+ table), h2:has(+ .scroll > table), h2:has(+ .split-tables) {
+  height: auto;
+  margin: var(--s5) 0 var(--s2);
+  padding: 0 var(--s1);
+  background: none;
+  font-size: 1rem;
+}
+h2 + table { padding-top: 0; }
+h2 + .scroll th { padding-top: 0.7rem; }
+.scroll {
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.scroll > table, .split-tables table { box-shadow: none; border-radius: 0; }
+.scroll:has(> table), .scroll.split-tables { border-radius: var(--radius-lg); background: var(--surface); }
+dialog.modal table, .paybox table { box-shadow: none; border: 1px solid var(--line); }
+
+/* ---------- Toolbar, search and segmented pills ---------- */
+
+.search-wrap input[name="q"] {
+  min-height: 36px;
+  border-color: transparent;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.seg-group, .views {
+  border: 0;
+  border-radius: 12px;
+  background: var(--paper-recess);
+  padding: 3px;
+}
+.seg-btn, .views button.ghost { border-radius: 9px; min-height: 0; }
+.seg-btn.on, .views button.ghost.on { border-color: transparent; box-shadow: var(--shadow); }
+.quick-chip { min-height: 0; border-radius: 999px; background: var(--surface); }
+.quick-chip.on { border-color: var(--focus); background: var(--focus-glow); }
+
+/* The long form's buttons float in one pill at the foot of the page, like a
+   breadcrumb bar, instead of a full-width strip. */
+.toolbar.action-bar {
+  left: calc(var(--nav-width, 0px) + 20px + (100vw - var(--nav-width, 0px) - 30px) / 2);
+  right: auto;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - var(--nav-width, 0px) - 60px);
+  flex-wrap: wrap;
+  padding: 6px;
+  gap: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: var(--shadow-lift);
+}
+
+/* ---------- Dialogs and the payment drawer ---------- */
+
+dialog.modal { border: 0; border-radius: var(--radius-lg); }
+dialog.modal.drawer {
+  inset: 10px 10px 10px auto;
+  height: calc(100vh - 20px);
+  max-height: calc(100vh - 20px);
+  border-radius: var(--radius-lg);
+}
+.drawer-form .paybox { border-radius: var(--radius); }
+.pay-top-card .amount-input {
+  min-height: 52px;
+  font-size: 1.4rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  padding-left: 2rem;
+}
+.pay-top-card .amount-currency { font-family: var(--mono); font-size: 1.1rem; color: var(--ink-faint); }
+.stepper-field { grid-template-columns: 1fr auto; align-items: center; }
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--paper-recess);
+}
+.stepper button.ghost {
+  width: 32px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: var(--shadow);
+}
+.stepper output {
+  min-width: 3.2rem;
+  text-align: center;
+  font-family: var(--mono);
+  font-weight: 600;
+  color: var(--ink);
+}
+.stepper output small { color: var(--ink-faint); font-weight: 400; }
+
+/* ---------- Calendar ---------- */
+
+.calendar { gap: 6px; background: transparent; border: 0; overflow: visible; }
+.calendar .weekday { background: transparent; font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.calendar .day { border-radius: var(--radius); background: var(--surface); }
+.calendar .day.blank { background: transparent; }
+.calendar .day.today { background: var(--surface); }
+.calendar .day.today .n { background: var(--action); color: var(--action-ink); }
+.calendar .day.selected { background: var(--surface); box-shadow: 0 0 0 1.5px var(--focus), 0 0 0 5px var(--focus-glow); }
+.cal-day-bar { border: 0; border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+
+/* ---------- Dashboard ---------- */
+
+.bento {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.card {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  padding: var(--s5);
+  box-shadow: var(--shadow);
+}
+.hero { display: flex; flex-direction: column; justify-content: space-between; gap: var(--s5); }
+.micro.live { display: inline-flex; align-items: center; gap: 6px; }
+.micro.live .i { color: var(--good-bar); }
+.headline {
+  display: block;
+  font-size: 2rem;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.headline > span { display: block; color: var(--ink-faint); }
+.headline .baht .satang { color: inherit; opacity: 0.6; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.focus-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  background: var(--solid);
+  color: var(--solid-ink);
+}
+.focus-card .micro, .focus-card .faint, .focus-card .satang { color: var(--solid-soft); }
+.focus-card .figure { font-size: 2.6rem; font-weight: 500; letter-spacing: -0.04em; line-height: 1.05; }
+.focus-card .tick-bar { margin: var(--s2) 0; height: 12px; }
+.focus-card .tick-bar .tick:not(.accent) { background: rgba(127, 127, 127, 0.28); }
+.tick-bar .tick.accent { background: var(--action); }
+.subtiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.subtiles a {
+  display: grid;
+  gap: 4px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  background: rgba(127, 127, 127, 0.14);
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--speed) var(--ease-out);
+}
+.subtiles a:hover { background: rgba(127, 127, 127, 0.24); }
+.subtiles b { font-size: 1.3rem; font-weight: 500; letter-spacing: -0.02em; }
+
+ul.counts li { border: 0; border-radius: var(--radius-lg); }
+ul.counts .section button { background: var(--surface); color: var(--ink); min-height: 0; padding: var(--s4) var(--s5); border-radius: 0; font-weight: 400; }
+ul.counts .section button:hover { background: var(--surface); }
+ul.counts .section.on { outline: 2px solid var(--ink); outline-offset: -2px; }
+ul.counts .section.on button { background: var(--surface); }
+ul.counts .icon { border: 0; background: var(--paper-recess); width: 1.9rem; height: 1.9rem; }
+ul.counts .section strong { font-size: 2.6rem; font-weight: 500; letter-spacing: -0.04em; }
+ul.counts .head .tag { font-size: 0.76rem; }
+.section-sum { font-family: inherit; font-size: 0.95rem; font-weight: 600; }
+
+@media (max-width: 980px) {
+  .bento { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .app-shell { padding: 0; gap: 0; }
+  .app-content { border-radius: 0; }
+  .toolbar.action-bar { left: 50%; max-width: calc(100vw - 24px); }
+}
+
+/* Thai has no capitals, and spacing its letters apart lifts the tone marks
+   off the consonants they belong to: Thai labels keep the body face. */
+:root:lang(th) :is(.micro, th, dl.facts dt, .pair .role, .side-group-label, .calendar .weekday) {
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.78rem;
+}
+.side-collapse-btn { min-height: 0; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 9px; background: transparent; }
+.side-collapse-btn:hover { background: var(--surface); }
+
+/* A menu of rare actions is never the page's main one: it wears the quiet
+   button, and its items read as a list rather than a stack of loud pills. */
+details.menu > summary.button {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+}
+details.menu > summary.button:hover { background: var(--row-hover); }
+details.menu .menu-items { border: 0; border-radius: var(--radius); }
+details.menu .menu-items > button:not(.danger) {
+  justify-content: flex-start;
+  background: transparent;
+  color: var(--ink);
+  border-radius: var(--radius-sm);
+}
+details.menu .menu-items > button:not(.danger):hover { background: var(--row-hover); }
+
+/* Side-by-side fee tables keep their row buttons inside the frame. */
+.split-tables table { overflow: visible; }
+.split-tables :is(th, td) { padding-inline: var(--s3); }
+/* The two fee tables stack sooner, so each row keeps both of its buttons. */
+.split-tables { grid-template-columns: repeat(auto-fit, minmax(31rem, 1fr)); }

@@ -28,6 +28,7 @@ import {
 import { formatBaht, generateSchedule, outstanding, toSatang, type Rules } from "../money";
 import Modal from "../Modal";
 import RulesForm from "../RulesForm";
+import Icon from "../Icon";
 
 export default function ContractForm() {
   const { db, t } = useApp();
@@ -243,7 +244,8 @@ export default function ContractForm() {
             </span>
           ))}
           <button type="button" className="ghost" onClick={() => setCoIds([...coIds, null])}>
-            + {t("add_co_signer")}
+            <Icon name="plus" />
+            {t("add_co_signer")}
           </button>
         </div>
         <label>

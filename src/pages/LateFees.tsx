@@ -34,6 +34,7 @@ import {
   type RuleChange,
 } from "../money";
 import { payment as validatePayment } from "../validate";
+import Icon from "../Icon";
 
 /**
  * The late fee owed on a contract, and what has been paid against it. Opened
@@ -149,7 +150,7 @@ export default function LateFees({
               {contract.first_name} {contract.last_name}
             </span>
             <span className="arrow" aria-hidden="true">
-              →
+              <Icon name="arrow" />
             </span>
             <span className="party">
               <span className="role">{t("car")}</span>

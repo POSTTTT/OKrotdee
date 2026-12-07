@@ -8,6 +8,7 @@ import { errorMessage } from "../errors";
 import Modal from "../Modal";
 import { formatBaht } from "../money";
 import Select from "../Select";
+import Icon from "../Icon";
 
 const LABEL: Record<PaidKind, string> = {
   installment: "seq",
@@ -148,7 +149,7 @@ export default function PaymentHistory({
                     }
                   >
                     <span>
-                      {formatDate(rows[0].paid_on)} <i aria-hidden="true">▾</i>
+                      {formatDate(rows[0].paid_on)} <Icon name="down" size={14} />
                     </span>
                     <span className="num">{sum(rows)}</span>
                   </button>

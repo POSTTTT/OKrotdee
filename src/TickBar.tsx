@@ -12,7 +12,7 @@ export function TickBar({
   total?: number;
   filled: number;
   late?: number;
-  tone?: "good" | "warn" | "alarm" | "info";
+  tone?: "good" | "warn" | "alarm" | "info" | "accent";
   label?: string;
 }) {
   const safeTotal = Math.max(1, total);

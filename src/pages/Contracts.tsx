@@ -15,6 +15,7 @@ import {
   type ContractRow,
 } from "../db";
 import { formatBaht, todayIso } from "../money";
+import Icon from "../Icon";
 
 const STATUSES = ["active", "completed", "repossessed", "cancelled", "refinanced"] as const;
 
@@ -52,7 +53,8 @@ export default function Contracts() {
         <h1>{t("contracts")}</h1>
         <span className="actions">
           <Link className="button" to="/contracts/new">
-            + {t("new")}
+            <Icon name="plus" />
+            {t("new")}
           </Link>
         </span>
       </div>
@@ -72,7 +74,7 @@ export default function Contracts() {
               aria-label={t("clear")}
               onClick={() => setQuery("")}
             >
-              ×
+              <Icon name="x" size={14} />
             </button>
           )}
         </span>

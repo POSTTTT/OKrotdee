@@ -12,6 +12,7 @@ import {
   todayIso,
   type InstallmentState,
 } from "./money";
+import Icon from "./Icon";
 
 // The state a group shows is its worst one: one overdue month makes the
 // contract overdue, however many are paid.
@@ -131,7 +132,7 @@ export default function DueRows({ items }: { items: DashboardRow[] }) {
                       toggle(contractId);
                     }}
                   >
-                    <span aria-hidden="true">{isOpen ? "▾" : "▸"}</span> {list.length}{" "}
+                    <Icon name={isOpen ? "down" : "right"} size={14} /> {list.length}{" "}
                     {t("installments")}
                   </button>
                 </td>

@@ -63,6 +63,7 @@ import {
   todayIso,
   type RuleChange,
 } from "../money";
+import Icon from "../Icon";
 
 export default function ContractDetail() {
   // The installment whose payments are open in the dialog, if any. Recording
@@ -246,8 +247,8 @@ export default function ContractDetail() {
             {contract.first_name} {contract.last_name}
           </Link>
           <span className="arrow" aria-hidden="true">
-            →
-          </span>
+              <Icon name="arrow" />
+            </span>
           <Link className="party" to={`/cars/${contract.car_id}`}>
             <span className="role">{t("car")}</span>
             <span>
@@ -275,7 +276,7 @@ export default function ContractDetail() {
           {/* The ways a running contract ends, under one button: each is rare,
               and three loud buttons in the head read as the page's purpose. */}
           {contract.status === "active" && (
-            <Menu label={<>{t("contract_actions")} ▾</>}>
+            <Menu label={<>{t("contract_actions")} <Icon name="down" size={14} /></>}>
               {/* The client keeps the car and starts again on new terms: this
                   contract closes and the next one is written from it. */}
               <ConfirmButton
@@ -625,7 +626,10 @@ export default function ContractDetail() {
           {contract.status === "active" && (
             <>
               <span className="action-sep" aria-hidden="true" />
-              <button onClick={() => setDrawer(true)}>+ {t("record_payment")}</button>
+              <button onClick={() => setDrawer(true)}>
+                <Icon name="plus" />
+                {t("record_payment")}
+              </button>
             </>
           )}
         </div>,

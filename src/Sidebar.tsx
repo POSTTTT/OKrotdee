@@ -2,12 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import { useApp } from "./context";
+import Icon from "./Icon";
+import type { ThemeChoice } from "./theme";
 import { activeInstallments, contractRules, overdueRow, type DashboardRow } from "./db";
 import { contractFlag, outstanding, overdueCount, todayIso } from "./money";
 
-const DEFAULT_WIDTH = 204;
+const THEMES: [Exclude<ThemeChoice, "system">, "sun" | "moon" | "sunset"][] = [
+  ["light", "sun"],
+  ["dark", "moon"],
+  ["warm", "sunset"],
+];
+
+const DEFAULT_WIDTH = 220;
 const MIN_WIDTH = 168;
-const MAX_WIDTH = 264;
+const MAX_WIDTH = 280;
 const COLLAPSE_THRESHOLD = 108;
 
 function monthBounds(today: string): [string, string] {
@@ -31,7 +39,7 @@ export default function Sidebar({
   onOpenRules: () => void;
   onOpenSettings: () => void;
 }) {
-  const { db, t } = useApp();
+  const { db, t, theme, setTheme } = useApp();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
 
@@ -271,7 +279,7 @@ export default function Sidebar({
               title={t("sidebar_toggle")}
               aria-label={t("sidebar_toggle")}
             >
-              ‹
+              <Icon name="panel" />
             </button>
           </div>
 
@@ -283,7 +291,9 @@ export default function Sidebar({
               onClick={() => openQueue("flagged")}
             >
               <span className="side-item-label">
-                <span className="status-dot alarm" aria-hidden="true" />
+                <span className="side-icon alarm">
+                  <Icon name="truck" size={14} />
+                </span>
                 {t("repossess_eligible")}
               </span>
               <span className={`side-count${counts.flagged > 0 ? " alarm" : ""}`}>{counts.flagged}</span>
@@ -294,7 +304,9 @@ export default function Sidebar({
               onClick={() => openQueue("overdue")}
             >
               <span className="side-item-label">
-                <span className="status-dot warn" aria-hidden="true" />
+                <span className="side-icon warn">
+                  <Icon name="alert" size={14} />
+                </span>
                 {t("overdue")}
               </span>
               <span className={`side-count${counts.overdue > 0 ? " warn" : ""}`}>{counts.overdue}</span>
@@ -305,7 +317,9 @@ export default function Sidebar({
               onClick={() => openQueue("due")}
             >
               <span className="side-item-label">
-                <span className="status-dot info" aria-hidden="true" />
+                <span className="side-icon info">
+                  <Icon name="clock" size={14} />
+                </span>
                 {t("due_this_month")}
               </span>
               <span className="side-count">{counts.due}</span>
@@ -315,21 +329,46 @@ export default function Sidebar({
           <nav className="side-group" aria-label={t("records")}>
             <span className="side-group-label">{t("records")}</span>
             <NavLink to="/" end className={({ isActive }) => `side-item${isActive && !activeQueue ? " on" : ""}`}>
-              <span className="side-item-label">{t("dashboard")}</span>
+              <span className="side-item-label">
+                <span className="side-icon">
+                  <Icon name="dashboard" size={14} />
+                </span>
+                {t("dashboard")}
+              </span>
             </NavLink>
             <NavLink to="/calendar" className={sideClass}>
-              <span className="side-item-label">{t("calendar")}</span>
+              <span className="side-item-label">
+                <span className="side-icon">
+                  <Icon name="calendar" size={14} />
+                </span>
+                {t("calendar")}
+              </span>
             </NavLink>
             <NavLink to="/clients" className={sideClass}>
-              <span className="side-item-label">{t("clients")}</span>
+              <span className="side-item-label">
+                <span className="side-icon">
+                  <Icon name="users" size={14} />
+                </span>
+                {t("clients")}
+              </span>
               <span className="side-count">{counts.clients}</span>
             </NavLink>
             <NavLink to="/cars" className={sideClass}>
-              <span className="side-item-label">{t("cars")}</span>
+              <span className="side-item-label">
+                <span className="side-icon">
+                  <Icon name="car" size={14} />
+                </span>
+                {t("cars")}
+              </span>
               <span className="side-count">{counts.cars}</span>
             </NavLink>
             <NavLink to="/contracts" className={sideClass}>
-              <span className="side-item-label">{t("contracts")}</span>
+              <span className="side-item-label">
+                <span className="side-icon">
+                  <Icon name="file" size={14} />
+                </span>
+                {t("contracts")}
+              </span>
               <span className="side-count">{counts.contracts}</span>
             </NavLink>
             <button
@@ -337,12 +376,34 @@ export default function Sidebar({
               className={`side-item${rulesOpen ? " on" : ""}`}
               onClick={onOpenRules}
             >
-              <span className="side-item-label">{t("rules")}</span>
+              <span className="side-item-label">
+                <span className="side-icon">
+                  <Icon name="scale" size={14} />
+                </span>
+                {t("rules")}
+              </span>
             </button>
           </nav>
 
           <div className="side-foot">
+            <div className="seg-group theme-switch" role="radiogroup" aria-label={t("theme")}>
+              {THEMES.map(([choice, icon]) => (
+                <button
+                  key={choice}
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === choice}
+                  className={`seg-btn${theme === choice ? " on" : ""}`}
+                  title={t(`theme_${choice}`)}
+                  onClick={() => setTheme(choice)}
+                >
+                  <Icon name={icon} size={14} />
+                  <span className="theme-label">{t(`theme_${choice}`)}</span>
+                </button>
+              ))}
+            </div>
             <button type="button" className="ghost side-settings-btn" onClick={onOpenSettings}>
+              <Icon name="settings" size={14} />
               {t("settings")}
             </button>
           </div>

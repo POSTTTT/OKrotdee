@@ -19,6 +19,7 @@ import {
 import { errorMessage, errorText } from "../errors";
 import { formatBaht, splitPayment, toSatang, todayIso } from "../money";
 import { payment as validatePayment, ValidationError } from "../validate";
+import Icon from "../Icon";
 
 /** Something on the contract that still has money owing on it. */
 type Owed =
@@ -336,6 +337,18 @@ export default function PaymentDrawer({
     });
   }
 
+  // Counter staff think in months, not baht: step the number of installments
+  // being paid, oldest first, and the amount and ticks follow.
+  const tickedInstallments = (ticked.installments ?? []).length;
+  const payInstallments = (n: number) => {
+    const list = installments.slice(0, Math.max(1, Math.min(installments.length, n)));
+    const sum = list.reduce((total, i) => total + i.balance, 0);
+    setReceivedText(formatBaht(sum));
+    setPicked(["installments"]);
+    setTicked((now) => ({ ...now, installments: list.map((i) => String(i.row.id)) }));
+    setParts({ installments: formatBaht(sum) });
+  };
+
   return (
     <form
       className="drawer-form"
@@ -379,6 +392,35 @@ export default function PaymentDrawer({
                 {p.label}
               </button>
             ))}
+          </div>
+        )}
+        {installments.length > 1 && (
+          <div className="button-field stepper-field">
+            <span>{t("installments")}</span>
+            <span className="stepper" role="group" aria-label={t("installments")}>
+              <button
+                type="button"
+                className="ghost"
+                aria-label={t("previous")}
+                disabled={tickedInstallments <= 1}
+                onClick={() => payInstallments(tickedInstallments - 1)}
+              >
+                <Icon name="minus" />
+              </button>
+              <output aria-live="polite">
+                {tickedInstallments}
+                <small>/{installments.length}</small>
+              </output>
+              <button
+                type="button"
+                className="ghost"
+                aria-label={t("next")}
+                disabled={tickedInstallments >= installments.length}
+                onClick={() => payInstallments(tickedInstallments + 1)}
+              >
+                <Icon name="plus" />
+              </button>
+            </span>
           </div>
         )}
       </section>
@@ -433,7 +475,7 @@ export default function PaymentDrawer({
                       {tickedIn(o.key).length > 0 && (
                         <span className="num">{formatBaht(balanceOf(o.key))}</span>
                       )}
-                      <span aria-hidden="true">▾</span>
+                      <Icon name="down" size={14} />
                     </summary>
                     <div className="menu-items">
                       {groups[o.key].map((r) => (

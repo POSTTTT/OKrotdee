@@ -9,6 +9,7 @@ import { formatDate } from "./dates";
 import type { ContractNoteFields, NoteAction } from "./db";
 import { todayIso } from "./money";
 import Select from "./Select";
+import Icon from "./Icon";
 
 const ACTIONS: Record<NoteAction, string> = { add: "note_add", edit: "edit", delete: "delete" };
 
@@ -289,7 +290,7 @@ export default function NotesDrawer({
                     if (f === "subject") setSubject("");
                   }}
                 >
-                  {shown[f] ? "− " : "+ "}
+                  <Icon name={shown[f] ? "minus" : "plus"} size={14} />
                   {t(TOGGLE_LABEL[f === "date" && bySeq ? "seq" : f])}
                 </button>
               ))}
@@ -330,7 +331,7 @@ export default function NotesDrawer({
           {/* The field below belongs to the item above it. */}
           {shown.subject && shown.date && (
             <span className="note-link" aria-hidden="true">
-              ↓
+              <Icon name="arrowDown" size={14} />
             </span>
           )}
           {shown.date && (

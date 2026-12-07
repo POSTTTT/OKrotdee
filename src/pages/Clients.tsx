@@ -7,6 +7,7 @@ import RowLink from "../RowLink";
 import { useApp } from "../context";
 import { phoneList } from "../phone";
 import { listClients, type Client } from "../db";
+import Icon from "../Icon";
 
 export default function Clients() {
   const { db, t } = useApp();
@@ -28,7 +29,10 @@ export default function Clients() {
           <button className="ghost" onClick={() => setImporting(true)}>
             {t("import")}
           </button>
-          <button onClick={() => setAdding(true)}>+ {t("new")}</button>
+          <button onClick={() => setAdding(true)}>
+            <Icon name="plus" />
+            {t("new")}
+          </button>
         </span>
       </div>
       <div className="toolbar">
@@ -46,7 +50,7 @@ export default function Clients() {
               aria-label={t("clear")}
               onClick={() => setQuery("")}
             >
-              ×
+              <Icon name="x" size={14} />
             </button>
           )}
         </span>

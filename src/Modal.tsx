@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode, type SyntheticEvent } from "react";
+import Icon from "./Icon";
 
 /**
  * A native dialog, so Escape, focus trapping and the backdrop come from the
@@ -65,7 +66,7 @@ export default function Modal({
       {/* Last in the DOM so opening the dialog puts the caret in the first
           field, not on the way out. Placed in the corner by the stylesheet. */}
       <button type="button" className="ghost close" onClick={onClose} aria-label="close">
-        ×
+        <Icon name="x" />
       </button>
     </dialog>
   );

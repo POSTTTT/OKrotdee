@@ -41,6 +41,7 @@ import {
   type RuleChange,
 } from "../money";
 import { payment as validatePayment } from "../validate";
+import Icon from "../Icon";
 
 /**
  * A fee on a contract. Opened as its own page from a link, or handed the
@@ -385,7 +386,7 @@ export default function FeeForm({
               {contract.first_name} {contract.last_name}
             </span>
             <span className="arrow" aria-hidden="true">
-              →
+              <Icon name="arrow" />
             </span>
             <span className="party">
               <span className="role">{t("car")}</span>

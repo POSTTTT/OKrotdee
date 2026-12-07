@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import Icon from "./Icon";
 
 export interface Choice {
   value: string;
@@ -166,7 +167,7 @@ export default function Select({
         }}
         onKeyDown={onKeyDown}
       >
-        {arrowOnly ? "▾" : (chosen?.label ?? "")}
+        {arrowOnly ? <Icon name="down" size={14} /> : (chosen?.label ?? "")}
       </button>
       {/* What the form submits and validates. Invisible, but not hidden:
           a hidden input is never checked for `required`. */}

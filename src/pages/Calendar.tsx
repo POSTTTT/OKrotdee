@@ -15,6 +15,7 @@ import {
   todayIso,
   type InstallmentState,
 } from "../money";
+import Icon from "../Icon";
 
 type View = "day" | "week" | "month" | "year";
 
@@ -144,7 +145,7 @@ export default function Calendar() {
           aria-expanded={!folded.has(label)}
           onClick={() => fold(label)}
         >
-          <span aria-hidden="true">{folded.has(label) ? "▸" : "▾"}</span> {t(label)} ({rows.length})
+          <Icon name={folded.has(label) ? "right" : "down"} size={14} /> {t(label)} ({rows.length})
         </button>
       </h2>
       {!folded.has(label) && (
@@ -223,7 +224,8 @@ export default function Calendar() {
                 setFrom(null);
               }}
             >
-              ← {t("back")}
+              <Icon name="back" />
+              {t("back")}
             </button>
           </span>
         )}
@@ -250,8 +252,8 @@ export default function Calendar() {
             ))}
           </span>
           <span className="views stepper">
-            <button className="ghost" onClick={() => step(-1)}>
-              ‹
+            <button className="ghost" onClick={() => step(-1)} aria-label={t("previous")}>
+              <Icon name="left" />
             </button>
             <button
               className="ghost"
@@ -263,8 +265,8 @@ export default function Calendar() {
             >
               {t("today")}
             </button>
-            <button className="ghost" onClick={() => step(1)}>
-              ›
+            <button className="ghost" onClick={() => step(1)} aria-label={t("next")}>
+              <Icon name="right" />
             </button>
           </span>
         </span>

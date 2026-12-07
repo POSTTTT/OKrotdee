@@ -15,6 +15,7 @@ import {
   type Client,
 } from "../db";
 import { thaiId, ValidationError } from "../validate";
+import Icon from "../Icon";
 
 /**
  * Given onClose, renders as a dialog: adding over the list, or editing over
@@ -150,7 +151,7 @@ export default function ClientForm({
                   onClick={() => setPhones(phones.filter((_, i) => i !== index))}
                   aria-label={t("delete")}
                 >
-                  ×
+                  <Icon name="x" size={14} />
                 </button>
               )}
             </span>
@@ -161,7 +162,8 @@ export default function ClientForm({
               className="ghost add-more"
               onClick={() => setPhones([...phones, ""])}
             >
-              + {t("phone")}
+              <Icon name="plus" size={14} />
+              {t("phone")}
             </button>
           </span>
         </label>
