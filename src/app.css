@@ -3343,6 +3343,9 @@ dialog.modal.drawer {
   max-height: calc(100vh - 20px);
   border-radius: var(--radius-lg);
 }
+/* The same panel as the sidebar on the left: same gap, corners and light
+   shadow, so the two edges of the window match. */
+dialog.modal.drawer { border: 0; box-shadow: var(--shadow); }
 .drawer-form .paybox { border-radius: var(--radius); }
 .pay-top-card .amount-input {
   min-height: 52px;
