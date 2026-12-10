@@ -2039,29 +2039,7 @@ details.menu .menu-items > button { width: 100%; text-align: left; }
 /* A table's closing sums read as sums, not as one more row. */
 tbody tr.total td { font-weight: 600; background: var(--paper); }
 
-/* Settings' three kinds, as the same track the calendar's views sit in. */
-.views.settings-tabs { display: flex; margin-bottom: var(--s2); }
-/* The data tab: each place on a line of its own, its full path wrapped
-   rather than cut off, and a rule between data, backups and the log. */
-.settings-data dd.text { overflow-wrap: anywhere; }
-.settings-data h2:not(:first-child) {
-  margin-top: var(--s5);
-  padding-top: var(--s4);
-  border-top: 1px solid var(--line);
-}
-/* The full width of the dialog, each kind an equal share, its name centred. */
-.views.settings-tabs button { flex: 1; justify-content: center; }
-
-/* The same on both sides: one width for every tab, everything centred, and a
-   row of buttons shared out evenly like the tabs. */
-dialog.modal:has(> .views.settings-tabs) {
-  width: min(46rem, calc(100vw - var(--s8)));
-  padding-inline: var(--s6);
-  scrollbar-gutter: stable both-edges;
-  text-align: center;
-}
-dialog.modal:has(> .settings-tabs) .pagehead { justify-content: center; padding-inline: 2.25rem; }
-.settings-tabs ~ .toolbar > button, .settings-data .toolbar > button { flex: 1 1 0; padding: 0.45rem var(--s3); }
+/* Settings modal styling lives in Design system v2 below (.settings-modal). */
 
 /* Something read, not typed, standing in a form's grid as a field would:
    a label-style head on the labels' line, a box under it. */
@@ -2415,12 +2393,6 @@ dialog.modal dl.facts,
   /* Never narrower than what a card holds: the due dates, each beside its
      sum, ran out past the edge of an even share. */
   grid-auto-columns: minmax(max-content, 1fr);
-}
-/* Not the settings' data tab: its paths each take a line of their own. */
-dialog.modal .settings-data dl.facts {
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-flow: row;
-  grid-auto-columns: auto;
 }
 /* A promised part of the down payment: paid, or late and still short. */
 dl.facts > div.rules dd .part-paid { color: var(--good); }
@@ -3479,7 +3451,7 @@ ul.counts .head .tag { font-size: 0.76rem; }
 
 /* Thai has no capitals, and spacing its letters apart lifts the tone marks
    off the consonants they belong to: Thai labels keep the body face. */
-:root:lang(th) :is(.micro, th, dl.facts dt, .pair .role, .side-group-label, .calendar .weekday, .form-section-title) {
+:root:lang(th) :is(.micro, th, dl.facts dt, .pair .role, .side-group-label, .calendar .weekday, .form-section-title, .settings-section-label, .settings-path-label) {
   font-family: inherit;
   letter-spacing: 0;
   text-transform: none;
@@ -4626,6 +4598,464 @@ a.button.icon-action:active {
     background: var(--alarm-wash);
     border-color: var(--alarm-edge);
     color: var(--alarm);
+  }
+}
+
+/* ---------- Settings dialog ---------- */
+
+dialog.modal.settings-modal {
+  width: min(38rem, calc(100vw - var(--s8)));
+  padding: var(--s5);
+  background: var(--paper);
+  text-align: left;
+  scrollbar-gutter: stable;
+}
+dialog.modal.settings-modal .close {
+  top: var(--s5);
+  right: var(--s5);
+}
+.settings-head {
+  margin-bottom: var(--s4);
+  padding-bottom: 0;
+}
+.settings-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.settings-head-ico {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  flex: none;
+}
+
+.seg-group.settings-tabs {
+  display: flex;
+  width: 100%;
+  margin-bottom: var(--s4);
+}
+.seg-group.settings-tabs > .seg-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  font-size: 0.86rem;
+}
+
+.settings-flash {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 var(--s4);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+.settings-flash .i {
+  margin-top: 3px;
+}
+
+.settings-panel {
+  min-height: 15.5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .settings-panel {
+    animation: settings-panel-in 160ms var(--ease-out);
+  }
+}
+@keyframes settings-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.settings-stack {
+  display: grid;
+  gap: var(--s4);
+}
+.settings-section {
+  display: grid;
+  gap: var(--s2);
+}
+.settings-section-label {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  padding-left: var(--s1);
+}
+
+.settings-group {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  padding: 0.78rem var(--s4);
+  min-height: 56px;
+}
+.settings-row + .settings-row {
+  border-top: 1px solid var(--line);
+}
+.settings-row-main {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+.settings-ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--paper-recess);
+  color: var(--ink-soft);
+}
+.settings-row-label {
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.settings-row-stack .settings-row-label {
+  white-space: normal;
+}
+.settings-row-stack {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.settings-row-sub {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+.settings-version {
+  font-size: 0.82rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  padding: 0.22rem 0.65rem;
+  border-radius: 8px;
+  background: var(--paper-recess);
+  white-space: nowrap;
+}
+.settings-row-link {
+  text-decoration: none;
+  color: inherit;
+  transition: background 140ms ease;
+}
+.settings-chevron {
+  color: var(--ink-faint);
+  transition: transform 150ms var(--ease-out), color 140ms ease;
+}
+
+.seg-group.settings-seg {
+  min-height: 34px;
+  flex-wrap: nowrap;
+  flex: none;
+}
+.seg-group.settings-seg > .seg-btn {
+  height: 28px;
+  padding: 0 0.75rem;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+/* Visual theme preview cards */
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3);
+}
+button.theme-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  justify-items: stretch;
+  align-items: stretch;
+  gap: var(--s2);
+  width: 100%;
+  padding: var(--s3);
+  min-height: 0;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  font-weight: 500;
+  box-shadow: var(--shadow);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 130ms var(--ease-out);
+}
+button.theme-card:active {
+  transform: scale(0.985);
+}
+button.theme-card.on {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-glow), var(--shadow);
+}
+
+.theme-swatch {
+  display: grid;
+  grid-template-columns: 28% 1fr;
+  gap: 6px;
+  width: 100%;
+  height: 76px;
+  padding: 7px;
+  border-radius: 10px;
+  background: var(--sw-canvas);
+  border: 1px solid rgba(128, 128, 128, 0.18);
+  overflow: hidden;
+  pointer-events: none;
+}
+.theme-swatch .sw-rail {
+  border-radius: 5px;
+  background: var(--sw-paper);
+  border: 1px solid var(--sw-line);
+}
+.theme-swatch .sw-page {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 5px;
+  padding: 5px;
+  border-radius: 5px;
+  background: var(--sw-paper);
+  border: 1px solid var(--sw-line);
+}
+.theme-swatch .sw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.theme-swatch .sw-bar {
+  width: 48%;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--sw-ink);
+  opacity: 0.25;
+}
+.theme-swatch .sw-dot {
+  width: 14px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--sw-accent);
+}
+.theme-swatch .sw-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+.theme-swatch .sw-card {
+  border-radius: 4px;
+  background: var(--sw-surface);
+  border: 1px solid var(--sw-line);
+}
+
+.swatch-light {
+  --sw-canvas: #e9e9ec;
+  --sw-paper: #f5f5f6;
+  --sw-surface: #ffffff;
+  --sw-line: #e2e2e6;
+  --sw-ink: #111214;
+  --sw-accent: #c8461b;
+}
+.swatch-warm {
+  --sw-canvas: #e6dfd2;
+  --sw-paper: #f3eee5;
+  --sw-surface: #fcf9f3;
+  --sw-line: #e0d5c3;
+  --sw-ink: #3b2f22;
+  --sw-accent: #b0441d;
+}
+.swatch-dark {
+  --sw-canvas: #08090b;
+  --sw-paper: #101114;
+  --sw-surface: #1c1d22;
+  --sw-line: #2a2b33;
+  --sw-ink: #ededf0;
+  --sw-accent: #ff7a4d;
+}
+.swatch-system {
+  background: linear-gradient(135deg, #e9e9ec 50%, #0d0e11 50%);
+  --sw-paper: rgba(245, 245, 246, 0.92);
+  --sw-surface: rgba(255, 255, 255, 0.96);
+  --sw-line: rgba(128, 128, 136, 0.28);
+  --sw-ink: #111214;
+  --sw-accent: #c8461b;
+}
+.swatch-system .sw-page {
+  background: linear-gradient(135deg, #f5f5f6 50%, #14151a 50%);
+}
+.swatch-system .sw-card:last-child {
+  background: #1d1e24;
+  border-color: #2f3039;
+}
+
+.theme-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  width: 100%;
+  padding: 2px 2px 0;
+}
+.theme-card-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+.theme-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  color: transparent;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+button.theme-card.on .theme-check {
+  background: var(--focus);
+  border-color: var(--focus);
+  color: #ffffff;
+}
+
+/* Data & backup cards */
+.settings-card {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.settings-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+dialog.modal.settings-modal .settings-card-head h2 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+.settings-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+button.settings-btn {
+  min-height: 32px;
+  padding: 0 0.78rem;
+  font-size: 0.82rem;
+  border-radius: 9px;
+  gap: 6px;
+}
+button.settings-icon-btn {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+.settings-paths {
+  display: grid;
+  gap: var(--s2);
+}
+.settings-path-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: 0.5rem 0.6rem 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.settings-path-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.settings-path-label {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.settings-path-value {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+button.settings-copy-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+button.settings-copy-btn.copied {
+  color: var(--good);
+  background: var(--good-wash);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .settings-row-link:hover {
+    background: var(--row-hover);
+  }
+  .settings-row-link:hover .settings-chevron {
+    transform: translateX(2px);
+    color: var(--ink);
+  }
+  button.theme-card:hover {
+    background: var(--surface);
+    border-color: var(--line-strong);
+  }
+  button.theme-card.on:hover {
+    border-color: var(--focus);
+  }
+}
+
+@media (max-width: 540px) {
+  .settings-row {
+    flex-wrap: wrap;
+  }
+  .theme-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

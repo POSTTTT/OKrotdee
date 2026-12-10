@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "./errors";
 import { invoke } from "@tauri-apps/api/core";
 import { appConfigDir, appLogDir, join } from "@tauri-apps/api/path";
@@ -6,12 +6,68 @@ import { getVersion } from "@tauri-apps/api/app";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Link } from "react-router-dom";
 
+import Icon, { type IconName } from "./Icon";
 import Modal from "./Modal";
+import { SlidingPill } from "./SlidingIndicator";
 import { backupTo, moveDataTo, showBackups } from "./backup";
 import { dataDir } from "./datadir";
 import { useApp } from "./context";
+import type { ThemeChoice } from "./theme";
 
-const TABS = ["general", "visual", "data"] as const;
+const TABS: { id: "general" | "visual" | "data"; icon: IconName }[] = [
+  { id: "general", icon: "sliders" },
+  { id: "visual", icon: "contrast" },
+  { id: "data", icon: "database" },
+];
+
+const THEMES: { id: ThemeChoice; icon: IconName }[] = [
+  { id: "light", icon: "sun" },
+  { id: "warm", icon: "sunset" },
+  { id: "dark", icon: "moon" },
+  { id: "system", icon: "monitor" },
+];
+
+function PathRow({ label, value }: { label: string; value: string }) {
+  const { t } = useApp();
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const onCopy = () => {
+    if (!value) return;
+    navigator.clipboard?.writeText(value).catch(() => {});
+    setCopied(true);
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setCopied(false), 1400);
+  };
+
+  return (
+    <div className="settings-path-row">
+      <div className="settings-path-meta">
+        <span className="settings-path-label">{label}</span>
+        <code className="settings-path-value" title={value || undefined}>
+          {value || "…"}
+        </code>
+      </div>
+      {value && (
+        <button
+          type="button"
+          className={`icon-action settings-copy-btn${copied ? " copied" : ""}`}
+          onClick={onCopy}
+          title={copied ? t("copied") : t("copy")}
+          aria-label={copied ? t("copied") : `${t("copy")} ${label}`}
+        >
+          <Icon name={copied ? "check" : "copy"} size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
 
 /**
  * Upkeep, not the day's work: language, where the data sits, how to copy it
@@ -28,7 +84,11 @@ export default function Settings({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [shown, setShown] = useState<(typeof TABS)[number]>("general");
+  const [shown, setShown] = useState<(typeof TABS)[number]["id"]>("general");
+
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const langSegRef = useRef<HTMLDivElement>(null);
+  const orderSegRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     getVersion().then(setVersion, (e) => setError(errorMessage(e, t)));
@@ -53,195 +113,365 @@ export default function Settings({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const dbFile = folder
+    ? `${folder}${folder.includes("\\") ? "\\" : "/"}okrotdee.db`
+    : "";
+
   return (
-    <Modal onClose={onClose}>
-      <div className="pagehead">
-        <h1>{t("settings")}</h1>
+    <Modal onClose={onClose} className="settings-modal">
+      <div className="pagehead settings-head">
+        <div className="settings-title">
+          <span className="settings-head-ico" aria-hidden="true">
+            <Icon name="settings" size={17} />
+          </span>
+          <h1>{t("settings")}</h1>
+        </div>
       </div>
-      {done && <p className="flash">{done}</p>}
-      {error && <p className="flash alarm">{error}</p>}
 
       {/* Upkeep in three kinds: how the app reads, how it looks, and where
           the shop's records live. One at a time, so none is a long scroll. */}
-      <span className="views settings-tabs">
-        {TABS.map((tab) => (
+      <div
+        className="seg-group settings-tabs"
+        ref={tabsRef}
+        role="tablist"
+        aria-label={t("settings")}
+      >
+        <SlidingPill containerRef={tabsRef} activeKey={`${shown}:${lang}`} />
+        {TABS.map(({ id, icon }) => (
           <button
-            key={tab}
-            className={`ghost${tab === shown ? " on" : ""}`}
-            onClick={() => setShown(tab)}
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={id === shown}
+            className={`seg-btn${id === shown ? " on" : ""}`}
+            onClick={() => setShown(id)}
           >
-            {t(`settings_${tab}`)}
+            <Icon name={icon} size={14} />
+            <span>{t(`settings_${id}`)}</span>
           </button>
         ))}
-      </span>
+      </div>
 
-      {shown === "general" && (
-        <>
-          <h2>{t("language")}</h2>
-          <div className="toolbar">
-            <button className={lang === "th" ? undefined : "ghost"} onClick={() => setLang("th")}>
-              ไทย
-            </button>
-            <button className={lang === "en" ? undefined : "ghost"} onClick={() => setLang("en")}>
-              English
-            </button>
-          </div>
+      {done && (
+        <p className="flash settings-flash" role="status">
+          <Icon name="check" size={15} />
+          <span>{done}</span>
+        </p>
+      )}
+      {error && (
+        <p className="flash alarm settings-flash" role="alert">
+          <Icon name="alert" size={15} />
+          <span>{error}</span>
+        </p>
+      )}
 
-          <h2>{t("log_order")}</h2>
-          <div className="toolbar">
-            <button
-              className={newestFirst ? "ghost" : undefined}
-              onClick={() => setNewestFirst(false)}
-            >
-              {t("log_oldest_first")}
-            </button>
-            <button
-              className={newestFirst ? undefined : "ghost"}
-              onClick={() => setNewestFirst(true)}
-            >
-              {t("log_newest_first")}
-            </button>
-          </div>
+      <div className="settings-panel" key={shown} role="tabpanel">
+        {shown === "general" && (
+          <div className="settings-stack">
+            <section className="settings-group">
+              <div className="settings-row">
+                <div className="settings-row-main">
+                  <span className="settings-ico" aria-hidden="true">
+                    <Icon name="globe" size={15} />
+                  </span>
+                  <span className="settings-row-label">{t("language")}</span>
+                </div>
+                <div
+                  className="seg-group settings-seg"
+                  ref={langSegRef}
+                  role="radiogroup"
+                  aria-label={t("language")}
+                >
+                  <SlidingPill containerRef={langSegRef} activeKey={lang} />
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={lang === "th"}
+                    className={`seg-btn${lang === "th" ? " on" : ""}`}
+                    onClick={() => setLang("th")}
+                  >
+                    ไทย
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={lang === "en"}
+                    className={`seg-btn${lang === "en" ? " on" : ""}`}
+                    onClick={() => setLang("en")}
+                  >
+                    English
+                  </button>
+                </div>
+              </div>
 
-          <h2>{t("about")}</h2>
-          <dl className="facts">
-            <div>
-              <dt>{t("app_name")}</dt>
-              <dd className="text">{version ? `${t("version")} ${version}` : "…"}</dd>
-            </div>
-            <div>
-              <dt>{t("updates")}</dt>
-              <dd className="text">
-                <Link to="/updates" onClick={onClose}>
-                  {t("view_updates")}
+              <div className="settings-row">
+                <div className="settings-row-main">
+                  <span className="settings-ico" aria-hidden="true">
+                    <Icon name="sort" size={15} />
+                  </span>
+                  <span className="settings-row-label">{t("log_order")}</span>
+                </div>
+                <div
+                  className="seg-group settings-seg"
+                  ref={orderSegRef}
+                  role="radiogroup"
+                  aria-label={t("log_order")}
+                >
+                  <SlidingPill
+                    containerRef={orderSegRef}
+                    activeKey={`${newestFirst}:${lang}`}
+                  />
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!newestFirst}
+                    className={`seg-btn${newestFirst ? "" : " on"}`}
+                    onClick={() => setNewestFirst(false)}
+                  >
+                    {t("log_oldest_first")}
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={newestFirst}
+                    className={`seg-btn${newestFirst ? " on" : ""}`}
+                    onClick={() => setNewestFirst(true)}
+                  >
+                    {t("log_newest_first")}
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <div className="settings-section">
+              <span className="settings-section-label">{t("about")}</span>
+              <section className="settings-group">
+                <div className="settings-row">
+                  <div className="settings-row-main">
+                    <span className="settings-ico" aria-hidden="true">
+                      <Icon name="info" size={15} />
+                    </span>
+                    <span className="settings-row-label">{t("app_name")}</span>
+                  </div>
+                  <span className="settings-version">
+                    {version ? `${t("version")} ${version}` : "…"}
+                  </span>
+                </div>
+
+                <Link
+                  to="/updates"
+                  onClick={onClose}
+                  className="settings-row settings-row-link"
+                >
+                  <div className="settings-row-main">
+                    <span className="settings-ico" aria-hidden="true">
+                      <Icon name="history" size={15} />
+                    </span>
+                    <span className="settings-row-stack">
+                      <span className="settings-row-label">{t("updates")}</span>
+                      <span className="settings-row-sub">
+                        {t("view_updates")}
+                      </span>
+                    </span>
+                  </div>
+                  <Icon name="right" size={15} className="settings-chevron" />
                 </Link>
-              </dd>
+              </section>
             </div>
-          </dl>
-        </>
-      )}
-      {shown === "visual" && (
-        <>
-          <h2>{t("theme")}</h2>
-          <div className="toolbar">
-            {(["light", "warm", "dark", "system"] as const).map((choice) => (
-              <button
-                key={choice}
-                type="button"
-                className={theme === choice ? undefined : "ghost"}
-                onClick={() => setTheme(choice)}
+          </div>
+        )}
+
+        {shown === "visual" && (
+          <div className="settings-stack">
+            <div className="settings-section">
+              <span className="settings-section-label">{t("theme")}</span>
+              <div
+                className="theme-grid"
+                role="radiogroup"
+                aria-label={t("theme")}
               >
-                {t(`theme_${choice}`)}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-      {shown === "data" && (
-        <div className="settings-data">
-          <h2>{t("data")}</h2>
-          <dl className="facts">
-            <div>
-              <dt>{t("data_folder")}</dt>
-              <dd className="text">{folder || "…"}</dd>
+                {THEMES.map(({ id, icon }) => {
+                  const active = theme === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      className={`theme-card${active ? " on" : ""}`}
+                      onClick={() => setTheme(id)}
+                    >
+                      <span
+                        className={`theme-swatch swatch-${id}`}
+                        aria-hidden="true"
+                      >
+                        <span className="sw-rail" />
+                        <span className="sw-page">
+                          <span className="sw-head">
+                            <span className="sw-bar" />
+                            <span className="sw-dot" />
+                          </span>
+                          <span className="sw-cards">
+                            <span className="sw-card" />
+                            <span className="sw-card" />
+                          </span>
+                        </span>
+                      </span>
+                      <span className="theme-card-foot">
+                        <span className="theme-card-name">
+                          <Icon name={icon} size={15} />
+                          <span>{t(`theme_${id}`)}</span>
+                        </span>
+                        <span className="theme-check" aria-hidden="true">
+                          {active && <Icon name="check" size={13} />}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            {/* The one file every screen reads and writes, named in full. */}
-            <div>
-              <dt>{t("data_file")}</dt>
-              <dd className="text">{folder ? `${folder}${folder.includes("\\") ? "\\" : "/"}okrotdee.db` : "…"}</dd>
-            </div>
-          </dl>
-          <div className="toolbar">
-            <button
-              className="ghost"
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  const target = await open({ directory: true, defaultPath: folder });
-                  if (typeof target !== "string") return null;
-                  await moveDataTo(db, target);
-                  // The database was opened when the program started, so the only
-                  // honest way to use the new one is to start over.
-                  window.location.reload();
-                  return null;
-                })
-              }
-            >
-              {t("change_data_folder")}
-            </button>
-            <button
-              className="ghost"
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  // Opened from Rust: the folder can be on any drive, and the
-                  // command scope is fixed when the program is built.
-                  await invoke("open_data_dir");
-                  return null;
-                })
-              }
-            >
-              {t("open_data_folder")}
-            </button>
           </div>
+        )}
 
-          <h2>{t("backups")}</h2>
-          <dl className="facts">
-            <div>
-              <dt>{t("backup_folder")}</dt>
-              <dd className="text">{backups || "…"}</dd>
-            </div>
-          </dl>
-          <div className="toolbar">
-            <button
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  const target = await backupTo(db);
-                  return target && `${t("backup_done")}: ${target}`;
-                })
-              }
-            >
-              {t("backup_now")}
-            </button>
-            <button
-              className="ghost"
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  await showBackups();
-                  return null;
-                })
-              }
-            >
-              {t("show_backups")}
-            </button>
-          </div>
+        {shown === "data" && (
+          <div className="settings-stack settings-data">
+            <section className="settings-card">
+              <div className="settings-card-head">
+                <div className="settings-row-main">
+                  <span className="settings-ico" aria-hidden="true">
+                    <Icon name="database" size={15} />
+                  </span>
+                  <h2>{t("data")}</h2>
+                </div>
+                <div className="settings-card-actions">
+                  <button
+                    type="button"
+                    className="ghost settings-btn"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        const target = await open({
+                          directory: true,
+                          defaultPath: folder,
+                        });
+                        if (typeof target !== "string") return null;
+                        await moveDataTo(db, target);
+                        // The database was opened when the program started, so the only
+                        // honest way to use the new one is to start over.
+                        window.location.reload();
+                        return null;
+                      })
+                    }
+                  >
+                    <Icon name="folder" size={14} />
+                    <span>{t("change_data_folder")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-action settings-icon-btn"
+                    disabled={busy}
+                    title={t("open_data_folder")}
+                    aria-label={t("open_data_folder")}
+                    onClick={() =>
+                      run(async () => {
+                        // Opened from Rust: the folder can be on any drive, and the
+                        // command scope is fixed when the program is built.
+                        await invoke("open_data_dir");
+                        return null;
+                      })
+                    }
+                  >
+                    <Icon name="folderOpen" size={15} />
+                  </button>
+                </div>
+              </div>
+              <div className="settings-paths">
+                <PathRow label={t("data_folder")} value={folder} />
+                {/* The one file every screen reads and writes, named in full. */}
+                <PathRow label={t("data_file")} value={dbFile} />
+              </div>
+            </section>
 
-          {/* The program's log, for sending along when reporting a problem. */}
-          <h2>{t("log")}</h2>
-          <dl className="facts">
-            <div>
-              <dt>{t("log_folder")}</dt>
-              <dd className="text">{logs || "…"}</dd>
-            </div>
-          </dl>
-          <div className="toolbar">
-            <button
-              className="ghost"
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  await invoke("open_log_dir");
-                  return null;
-                })
-              }
-            >
-              {t("open_log_folder")}
-            </button>
+            <section className="settings-card">
+              <div className="settings-card-head">
+                <div className="settings-row-main">
+                  <span className="settings-ico" aria-hidden="true">
+                    <Icon name="archive" size={15} />
+                  </span>
+                  <h2>{t("backups")}</h2>
+                </div>
+                <div className="settings-card-actions">
+                  <button
+                    type="button"
+                    className="settings-btn"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        const target = await backupTo(db);
+                        return target && `${t("backup_done")}: ${target}`;
+                      })
+                    }
+                  >
+                    <Icon name="download" size={14} />
+                    <span>{t("backup_now")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-action settings-icon-btn"
+                    disabled={busy}
+                    title={t("show_backups")}
+                    aria-label={t("show_backups")}
+                    onClick={() =>
+                      run(async () => {
+                        await showBackups();
+                        return null;
+                      })
+                    }
+                  >
+                    <Icon name="folderOpen" size={15} />
+                  </button>
+                </div>
+              </div>
+              <div className="settings-paths">
+                <PathRow label={t("backup_folder")} value={backups} />
+              </div>
+            </section>
+
+            {/* The program's log, for sending along when reporting a problem. */}
+            <section className="settings-card">
+              <div className="settings-card-head">
+                <div className="settings-row-main">
+                  <span className="settings-ico" aria-hidden="true">
+                    <Icon name="note" size={15} />
+                  </span>
+                  <h2>{t("log")}</h2>
+                </div>
+                <div className="settings-card-actions">
+                  <button
+                    type="button"
+                    className="icon-action settings-icon-btn"
+                    disabled={busy}
+                    title={t("open_log_folder")}
+                    aria-label={t("open_log_folder")}
+                    onClick={() =>
+                      run(async () => {
+                        await invoke("open_log_dir");
+                        return null;
+                      })
+                    }
+                  >
+                    <Icon name="folderOpen" size={15} />
+                  </button>
+                </div>
+              </div>
+              <div className="settings-paths">
+                <PathRow label={t("log_folder")} value={logs} />
+              </div>
+            </section>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </Modal>
   );
 }
