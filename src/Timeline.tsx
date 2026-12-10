@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import ConfirmButton from "./ConfirmButton";
+import Icon from "./Icon";
 import DateInput from "./DateInput";
 import Modal from "./Modal";
 import Select from "./Select";
@@ -192,7 +193,9 @@ export default function Timeline({
                         <span className="row-end">
                           <button
                             type="button"
-                            className="ghost"
+                            className="ghost icon-action"
+                            aria-label={t("edit")}
+                            title={t("edit")}
                             onClick={() => {
                               setEditing(e);
                               setEditDate(e.event_date);
@@ -201,16 +204,19 @@ export default function Timeline({
                               setEditNote(e.note ?? "");
                             }}
                           >
-                            {t("edit")}
+                            <Icon name="edit" size={14} />
                           </button>
                           {/* A contract's own entries go with the contract. */}
                           {!e.contract_id && (
                             <ConfirmButton
                               question={t("confirm_delete_event")}
+                              className="icon-action danger"
+                              ariaLabel={t("delete")}
+                              confirmLabel={t("delete")}
                               disabled={busy}
                               onConfirm={() => run(() => onDelete(e.id))}
                             >
-                              {t("delete")}
+                              <Icon name="trash" size={14} />
                             </ConfirmButton>
                           )}
                         </span>

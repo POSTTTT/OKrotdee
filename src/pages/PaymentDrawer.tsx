@@ -64,10 +64,11 @@ export default function PaymentDrawer({
   onPartlySaved: () => void;
   onDone: () => void;
 }) {
-  const { db, t } = useApp();
+  const { db, t, toast } = useApp();
   const [paidOn, setPaidOn] = useState(todayIso());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [savedOk, setSavedOk] = useState(false);
   // Nothing is ticked on opening: what the money pays is chosen, not assumed.
   const [ticked, setTicked] = useState<Record<string, string[]>>({});
 
@@ -253,6 +254,10 @@ export default function PaymentDrawer({
         }
       }
       await syncContractStatus(db, contractId);
+      const totalSaved = list.reduce((sum, entry) => sum + entry.amount, 0);
+      setSavedOk(true);
+      toast(`${t("payment_saved")} · ฿${formatBaht(totalSaved)}`);
+      await new Promise((resolve) => window.setTimeout(resolve, 320));
       onDone();
     } catch (e) {
       const message = errorMessage(e, t);
@@ -445,6 +450,16 @@ export default function PaymentDrawer({
         </div>
         {/* What of the money has not been given to anything yet: saving waits
             until it comes to nothing. */}
+        {/* Live allocation bar: glides smoothly from amber (unassigned) to
+            emerald (exact match) or alarm (over-assigned). */}
+        {received > 0 && !Number.isNaN(received) && !Number.isNaN(assigned) && (
+          <div className="alloc-meter" aria-hidden="true">
+            <span
+              className={`alloc-fill${left === 0 && picked.length > 0 ? " exact" : left < 0 ? " over" : ""}`}
+              style={{ transform: `scaleX(${Math.max(0, Math.min(1, assigned / received))})` }}
+            />
+          </div>
+        )}
       </section>
 
       {/* By the button that was pressed: at the top of a long drawer it was
@@ -464,14 +479,23 @@ export default function PaymentDrawer({
         </span>
         <button
           type="submit"
-          className="pay-submit-btn"
-          disabled={busy || picked.length === 0}
+          className={`pay-submit-btn${savedOk ? " saved" : ""}`}
+          disabled={busy || savedOk || picked.length === 0}
         >
-          <span>
-            {t("save")}
-            {received > 0 ? ` · ${formatBaht(received)}` : ""}
-          </span>
-          <kbd className="kbd-hint">⌘↵</kbd>
+          {savedOk ? (
+            <span className="morph-label">
+              <Icon name="check" size={16} className="check-draw" />
+              {t("saved")}
+            </span>
+          ) : (
+            <>
+              <span>
+                {t("save")}
+                {received > 0 ? ` · ${formatBaht(received)}` : ""}
+              </span>
+              <kbd className="kbd-hint">⌘↵</kbd>
+            </>
+          )}
         </button>
       </div>
 

@@ -196,18 +196,22 @@ export default function ContractDetail() {
   const feeActions = (f: (typeof fees)[number], half: "insurance" | "officer") => (
     <td className="row-actions">
       <Link
-        className="button"
+        className="button icon-action ghost"
         to={`/contracts/${contract.id}/fees/${f.type}?fee=${f.id}`}
         onClick={openInsurance(f.id, half)}
+        aria-label={t("edit")}
+        title={t("edit")}
       >
-        {t("edit")}
+        <Icon name="edit" size={15} />
       </Link>
       <ConfirmButton
         question={t("confirm_delete_fee")}
-        className="danger"
+        className="icon-action danger"
+        ariaLabel={t("delete")}
+        confirmLabel={t("delete")}
         onConfirm={() => removeHalf(f, half)}
       >
-        {t("delete")}
+        <Icon name="trash" size={15} />
       </ConfirmButton>
     </td>
   );
@@ -282,32 +286,38 @@ export default function ContractDetail() {
               <ConfirmButton
                 question={t("confirm_refinance")}
                 className=""
+                confirmLabel={t("refinance")}
                 onConfirm={async () => {
                   await refinanceContract(db, contract.id);
                   navigate(`/contracts/new?from=${contract.id}`);
                 }}
               >
+                <Icon name="refresh" size={15} />
                 {t("refinance")}
               </ConfirmButton>
               <ConfirmButton
                 question={t("confirm_repossess")}
                 className="danger"
+                confirmLabel={t("mark_repossessed")}
                 onConfirm={async () => {
                   await repossessContract(db, contract.id);
                   await load();
                 }}
               >
+                <Icon name="truck" size={15} />
                 {t("mark_repossessed")}
               </ConfirmButton>
               {/* Cancelling is the rarer, quieter of the two endings. */}
               <ConfirmButton
                 question={t("confirm_cancel")}
                 className="ghost"
+                confirmLabel={t("cancel_contract")}
                 onConfirm={async () => {
                   await cancelContract(db, contract.id);
                   await load();
                 }}
               >
+                <Icon name="x" size={15} />
                 {t("cancel_contract")}
               </ConfirmButton>
             </Menu>
@@ -413,8 +423,14 @@ export default function ContractDetail() {
         <div className="rules">
           <dt>
             {t("contract_rules")}
-            <button type="button" className="ghost edit" onClick={() => setEditRules(true)}>
-              {t("edit")}
+            <button
+              type="button"
+              className="ghost edit icon-action"
+              onClick={() => setEditRules(true)}
+              aria-label={t("edit")}
+              title={t("edit")}
+            >
+              <Icon name="edit" size={14} />
             </button>
           </dt>
           <dd>
@@ -436,12 +452,13 @@ export default function ContractDetail() {
       <h2 className="with-action">
         {t("insurance_and_officer")}
         <Link
-          className="button add"
+          className="button add icon-action"
           to={`/contracts/${contract.id}/fees/insurance`}
           onClick={openInsurance("new")}
           aria-label={t("insurance_fee")}
+          title={t("insurance_fee")}
         >
-          +
+          <Icon name="plus" size={15} />
         </Link>
       </h2>
       {insuranceFees.length > 0 && (
@@ -596,14 +613,16 @@ export default function ContractDetail() {
                 </Link>
                 <ConfirmButton
                   question={t("confirm_remove_co_client")}
-                  className="danger"
+                  className="icon-action danger"
+                  ariaLabel={t("delete")}
+                  confirmLabel={t("delete")}
                   onConfirm={async () => {
                     await removeContractCoClient(db, contract.id, c.id);
                     setShowCo(false);
                     await load();
                   }}
                 >
-                  {t("delete")}
+                  <Icon name="trash" size={15} />
                 </ConfirmButton>
               </li>
             ))}
@@ -616,10 +635,12 @@ export default function ContractDetail() {
       {createPortal(
         <div className="toolbar action-bar">
           <button className="ghost" onClick={() => setNotesOpen(true)}>
+            <Icon name="note" size={15} />
             {t("notes")}
             {noteCount > 0 && <span className="note-count">{noteCount}</span>}
           </button>
           <button className="ghost" onClick={() => setHistory(true)}>
+            <Icon name="history" size={15} />
             {t("payment_history")}
           </button>
           {/* Only a running contract takes money. */}
@@ -627,7 +648,7 @@ export default function ContractDetail() {
             <>
               <span className="action-sep" aria-hidden="true" />
               <button onClick={() => setDrawer(true)}>
-                <Icon name="plus" />
+                <Icon name="wallet" size={15} />
                 {t("record_payment")}
               </button>
             </>

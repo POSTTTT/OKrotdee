@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import { useApp } from "./context";
 import Icon from "./Icon";
+import { SlidingPill } from "./SlidingIndicator";
 import type { ThemeChoice } from "./theme";
 import { activeInstallments, contractRules, overdueRow, type DashboardRow } from "./db";
 import { contractFlag, outstanding, overdueCount, todayIso } from "./money";
@@ -49,6 +50,8 @@ export default function Sidebar({
   const [width, setWidth] = useState(savedWidth);
   const [dragging, setDragging] = useState(false);
   const paneRef = useRef<HTMLElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  const themeSegRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ startX: number; startW: number } | null>(null);
 
   // Keep fixed bottom action bars centered over the page content rather than
@@ -186,6 +189,13 @@ export default function Sidebar({
         <Link className="rail-brand" to="/" title={t("app_name")}>
           OK
         </Link>
+        <div className="rail-track" ref={railRef}>
+          <SlidingPill
+            containerRef={railRef}
+            activeKey={`${pathname}:${rulesOpen}`}
+            selector=".rail-btn.on"
+            className="rail-indicator"
+          />
         <NavLink to="/" end className={railClass} title={t("dashboard")} aria-label={t("dashboard")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3" y="3" width="7" height="9" rx="1.5" />
@@ -231,6 +241,7 @@ export default function Sidebar({
             <path d="M12 3v18M4 8l8-4 8 4M6 8v6a6 6 0 0 0 12 0V8" />
           </svg>
         </button>
+        </div>
 
         <span className="rail-spacer" />
 
@@ -386,7 +397,8 @@ export default function Sidebar({
           </nav>
 
           <div className="side-foot">
-            <div className="seg-group theme-switch" role="radiogroup" aria-label={t("theme")}>
+            <div className="seg-group theme-switch" ref={themeSegRef} role="radiogroup" aria-label={t("theme")}>
+              <SlidingPill containerRef={themeSegRef} activeKey={theme} />
               {THEMES.map(([choice, icon]) => (
                 <button
                   key={choice}

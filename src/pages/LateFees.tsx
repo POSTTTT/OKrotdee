@@ -212,13 +212,24 @@ export default function LateFees({
                 <tr key={r.id} className="clickable" onClick={() => setEditingId(r.id)}>
                   <td>{formatDate(r.paid_on)}</td>
                   <td className="num">{formatBaht(r.amount)}</td>
-                  <td className="num">
-                    <button type="button" className="button" onClick={() => setEditingId(r.id)}>
-                      {t("edit")}
-                    </button>{" "}
+                  <td className="row-actions">
+                    <button
+                      type="button"
+                      className="ghost icon-action"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setEditingId(r.id);
+                      }}
+                      aria-label={t("edit")}
+                      title={t("edit")}
+                    >
+                      <Icon name="edit" size={15} />
+                    </button>
                     <ConfirmButton
                       question={t("confirm_delete_payment")}
-                      className="danger"
+                      className="icon-action danger"
+                      ariaLabel={t("delete")}
+                      confirmLabel={t("delete")}
                       disabled={busy}
                       onConfirm={async () => {
                         setBusy(true);
@@ -232,7 +243,7 @@ export default function LateFees({
                         }
                       }}
                     >
-                      {t("delete")}
+                      <Icon name="trash" size={15} />
                     </ConfirmButton>
                   </td>
                 </tr>

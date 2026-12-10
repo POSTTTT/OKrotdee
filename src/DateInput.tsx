@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
 import Select from "./Select";
+import Icon from "./Icon";
 import { useApp } from "./context";
 import { daysInMonth, parts, toIso } from "./dates";
 
@@ -165,8 +166,14 @@ export default function DateInput({
         />
       </span>
       {!required && iso && (
-        <button type="button" className="ghost" onClick={() => update({ ...text, day: "" })}>
-          {t("clear")}
+        <button
+          type="button"
+          className="ghost icon-action"
+          onClick={() => update({ ...text, day: "" })}
+          aria-label={t("clear")}
+          title={t("clear")}
+        >
+          <Icon name="x" size={14} />
         </button>
       )}
     </span>

@@ -218,11 +218,13 @@ export default function NotesDrawer({
         {view === "history" && notes.length > 0 && (
           <button
             type="button"
-            className="ghost note-edit"
+            className="ghost note-edit icon-action"
             aria-pressed={editing}
+            aria-label={t(editing ? "done" : "edit")}
+            title={t(editing ? "done" : "edit")}
             onClick={() => setEditing(!editing)}
           >
-            {t(editing ? "done" : "edit")}
+            <Icon name={editing ? "check" : "edit"} size={15} />
           </button>
         )}
       </div>
@@ -415,6 +417,9 @@ export default function NotesDrawer({
               {editing && (
                 <ConfirmButton
                   question={t("confirm_delete_note")}
+                  className="icon-action danger"
+                  ariaLabel={t("delete")}
+                  confirmLabel={t("delete")}
                   disabled={busy}
                   onConfirm={async () => {
                     await remove(n.id);
@@ -422,7 +427,7 @@ export default function NotesDrawer({
                     onChange?.();
                   }}
                 >
-                  {t("delete")}
+                  <Icon name="trash" size={14} />
                 </ConfirmButton>
               )}
             </li>

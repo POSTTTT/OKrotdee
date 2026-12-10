@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import BackButton from "../BackButton";
 import ConfirmButton from "../ConfirmButton";
+import Icon from "../Icon";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
 import DateInput from "../DateInput";
@@ -151,17 +152,22 @@ export default function PaymentForm({
                   <td className="num">{formatBaht(p.amount)}</td>
                   <td className="row-actions">
                     <button
-                      className="button"
+                      type="button"
+                      className="ghost icon-action"
+                      aria-label={t("edit")}
+                      title={t("edit")}
                       onClick={() => {
                         setEditing(p);
                         setPaidOn(p.paid_on);
                       }}
                     >
-                      {t("edit")}
+                      <Icon name="edit" size={15} />
                     </button>
                     <ConfirmButton
                       question={t("confirm_delete_payment")}
-                      className="danger"
+                      className="icon-action danger"
+                      ariaLabel={t("delete")}
+                      confirmLabel={t("delete")}
                       disabled={busy}
                       onConfirm={async () => {
                         setError(null);
@@ -177,7 +183,7 @@ export default function PaymentForm({
                         }
                       }}
                     >
-                      {t("delete")}
+                      <Icon name="trash" size={15} />
                     </ConfirmButton>
                   </td>
                 </tr>

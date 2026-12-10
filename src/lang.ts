@@ -331,6 +331,9 @@ export const LABELS: Record<LangCode, Record<string, string>> = {
     total_installments: "Installments total",
     total_with_down: "Total with down payment",
     installment_unit: "installments",
+    copy: "Copy",
+    copied: "Copied",
+    payment_saved: "Payment recorded",
   },
   th: {
     app_name: "O.K.รถดี",
@@ -655,6 +658,9 @@ export const LABELS: Record<LangCode, Record<string, string>> = {
     total_installments: "ยอดผ่อนรวม",
     total_with_down: "รวมเงินดาวน์",
     installment_unit: "งวด",
+    copy: "คัดลอก",
+    copied: "คัดลอกแล้ว",
+    payment_saved: "บันทึกการชำระแล้ว",
   },
 };
 

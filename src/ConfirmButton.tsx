@@ -17,12 +17,18 @@ export default function ConfirmButton({
   children,
   className = "danger",
   disabled = false,
+  ariaLabel,
+  title,
+  confirmLabel,
 }: {
   question: string;
   onConfirm: () => void | Promise<void>;
   children: ReactNode;
   className?: string;
   disabled?: boolean;
+  ariaLabel?: string;
+  title?: string;
+  confirmLabel?: ReactNode;
 }) {
   const { t } = useApp();
   const [asking, setAsking] = useState(false);
@@ -78,6 +84,8 @@ export default function ConfirmButton({
         type="button"
         className={className}
         disabled={disabled}
+        aria-label={ariaLabel}
+        title={title ?? ariaLabel}
         // Rows that open on click should not also open while being asked.
         onClick={(event) => {
           event.stopPropagation();
@@ -135,7 +143,7 @@ export default function ConfirmButton({
                 </span>
                 <span className="hold-label">
                   {holding ? t("keep_holding") : `${t("hold_to_confirm")} · `}
-                  {!holding && children}
+                  {!holding && (confirmLabel ?? children)}
                 </span>
               </button>
               <div className="confirm-hold-foot">
@@ -165,7 +173,7 @@ export default function ConfirmButton({
                     await onConfirm();
                   }}
                 >
-                  {children}
+                  {confirmLabel ?? children}
                 </button>
                 <button
                   type="button"

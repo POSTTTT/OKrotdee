@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import DueRows, { FEE_LABEL, rowState } from "../DueRows";
 import { useApp } from "../context";
+import { SlidingPill, useSlidingRect } from "../SlidingIndicator";
 import { daysInMonth, formatDate, monthYear, toIso } from "../dates";
 import {
   activeFeeDues,
@@ -69,6 +70,13 @@ export default function Calendar() {
   // A date clicked in month/week view narrows the list underneath without
   // leaving the grid.
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const viewsRef = useRef<HTMLSpanElement>(null);
+  const calGridRef = useRef<HTMLDivElement>(null);
+  const { rect: calRing, animated: calRingAnimated } = useSlidingRect(
+    calGridRef,
+    ".day.pick.selected",
+    [selectedDay, view, at],
+  );
 
   useEffect(() => {
     Promise.all([activeInstallments(db), activeFeeDues(db), insuranceExpiries(db)]).then(
@@ -145,7 +153,9 @@ export default function Calendar() {
           aria-expanded={!folded.has(label)}
           onClick={() => fold(label)}
         >
-          <Icon name={folded.has(label) ? "right" : "down"} size={14} />
+          <span className={`caret${!folded.has(label) ? " on" : ""}`} aria-hidden="true">
+            <Icon name="right" size={14} />
+          </span>
           {t(label)}
           <span className="disclose-count">{rows.length}</span>
         </button>
@@ -236,7 +246,8 @@ export default function Calendar() {
             lands first, rather than as a small heading over the grid. */}
         <span className="period">{heading}</span>
         <span className="actions">
-          <span className="views">
+          <span className="views" ref={viewsRef}>
+            <SlidingPill containerRef={viewsRef} activeKey={view} />
             {VIEWS.map((v) => (
               <button
                 key={v}
@@ -311,7 +322,18 @@ export default function Calendar() {
              and month end in, each with its client, car, balance and state. */
           sections
         ) : (
-          <div className="calendar">
+          <div className="calendar" ref={calGridRef}>
+            {calRing.visible && (
+              <span
+                className={`cal-ring${calRingAnimated ? " animated" : ""}`}
+                aria-hidden="true"
+                style={{
+                  width: `${calRing.w}px`,
+                  height: `${calRing.h}px`,
+                  transform: `translate3d(${calRing.x}px, ${calRing.y}px, 0)`,
+                }}
+              />
+            )}
             {weekdayNames(lang).map((name) => (
               <div key={name} className="weekday">
                 {name}

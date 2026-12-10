@@ -84,23 +84,36 @@ export default function PaymentHistory({
     }
   };
 
-  const deleteButton = (rows: PaidEntry[]) => (
-    <ConfirmButton
-      question={`${t("confirm_delete_payment")} ${formatDate(rows[0].paid_on)} · ${rows.map(label).join(", ")} · ${sum(rows)}`}
-      disabled={busy}
-      onConfirm={() => remove(rows)}
-    >
-      {t(rows.length > 1 ? "delete_all" : "delete")}
-    </ConfirmButton>
-  );
+  const deleteButton = (rows: PaidEntry[]) => {
+    const lbl = t(rows.length > 1 ? "delete_all" : "delete");
+    return (
+      <ConfirmButton
+        question={`${t("confirm_delete_payment")} ${formatDate(rows[0].paid_on)} · ${rows.map(label).join(", ")} · ${sum(rows)}`}
+        className="icon-action danger"
+        ariaLabel={lbl}
+        confirmLabel={lbl}
+        disabled={busy}
+        onConfirm={() => remove(rows)}
+      >
+        <Icon name="trash" size={15} />
+      </ConfirmButton>
+    );
+  };
 
   return (
     <div className="pay-history">
       <div className="pay-head">
         <h1>{t("payment_history")}</h1>
         {entries.length > 0 && (
-          <button type="button" className="ghost" onClick={() => setEditing(!editing)}>
-            {t(editing ? "done" : "edit")}
+          <button
+            type="button"
+            className="ghost icon-action"
+            onClick={() => setEditing(!editing)}
+            aria-label={t(editing ? "done" : "edit")}
+            title={t(editing ? "done" : "edit")}
+            aria-pressed={editing}
+          >
+            <Icon name={editing ? "check" : "edit"} size={15} />
           </button>
         )}
       </div>

@@ -9,6 +9,8 @@ import Timeline from "../Timeline";
 import Modal from "../Modal";
 import NotesDrawer from "../NotesDrawer";
 import ConfirmButton from "../ConfirmButton";
+import CopyPill from "../CopyPill";
+import Icon from "../Icon";
 import CarForm from "./CarForm";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
@@ -77,15 +79,24 @@ export default function CarDetail() {
         </h1>
         <span className="actions">
           <button type="button" className="ghost" onClick={() => setNotesOpen(true)}>
+            <Icon name="note" size={15} />
             {t("notes")}
             {noteCount > 0 && <span className="note-count">{noteCount}</span>}
           </button>
-          <button type="button" onClick={() => setEditing(true)}>
-            {t("edit")}
+          <button
+            type="button"
+            className="ghost icon-action"
+            onClick={() => setEditing(true)}
+            aria-label={t("edit")}
+            title={t("edit")}
+          >
+            <Icon name="edit" size={16} />
           </button>
           <ConfirmButton
             question={t("confirm_delete_car")}
-            className="danger"
+            className="icon-action danger"
+            ariaLabel={t("delete")}
+            confirmLabel={t("delete")}
             onConfirm={async () => {
               try {
                 await deleteCar(db, car.id);
@@ -95,7 +106,7 @@ export default function CarDetail() {
               }
             }}
           >
-            {t("delete")}
+            <Icon name="trash" size={16} />
           </ConfirmButton>
         </span>
       </div>
@@ -108,7 +119,7 @@ export default function CarDetail() {
         <div>
           <dt>{t("plate_number")}</dt>
           <dd>
-            {car.plate_number ? <span className="plate-badge">{car.plate_number}</span> : "-"}
+            {car.plate_number ? <CopyPill value={car.plate_number} className="plate-badge" /> : "-"}
           </dd>
         </div>
         <div>
@@ -144,7 +155,11 @@ export default function CarDetail() {
             <RowLink key={c.id} to={`/contracts/${c.id}`} className={className}>
               <td>
                 {/* The rows under the newest one are what it replaced. */}
-                {index > 0 && <span className="chained">&#8627; </span>}
+                {index > 0 && (
+                  <span className="chained" aria-hidden="true">
+                    <Icon name="branch" size={14} />{" "}
+                  </span>
+                )}
                 <Link to={`/contracts/${c.id}`}>
                   {c.first_name} {c.last_name}
                 </Link>
@@ -158,7 +173,10 @@ export default function CarDetail() {
                 {/* Refinanced deals read as one contract until asked to open. */}
                 {times > 1 && index === 0 && (
                   <button type="button" className="chain-toggle" onClick={() => toggle(c.id)}>
-                    {t("refinance")} &times;{times - 1} {open ? "\u25b4" : "\u25be"}
+                    {t("refinance")} ×{times - 1}{" "}
+                    <span className={`caret${open ? " on" : ""}`} aria-hidden="true">
+                      <Icon name="right" size={13} />
+                    </span>
                   </button>
                 )}
               </td>

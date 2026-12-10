@@ -4273,3 +4273,377 @@ ul.counts .section button:active {
     transform: translateY(-1px);
   }
 }
+
+/* ---------- X-inspired micro-interactions & SVG icon buttons ---------- */
+
+/* Sliding segmented pill & icon-rail active indicator */
+.seg-group,
+.views {
+  position: relative;
+}
+.seg-group > .seg-btn,
+.views > button.ghost {
+  position: relative;
+  z-index: 1;
+}
+.seg-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.seg-indicator.animated {
+  transition:
+    transform 210ms var(--ease-out),
+    width 210ms var(--ease-out);
+}
+.seg-group:has(> .seg-indicator) > .seg-btn.on,
+.views:has(> .seg-indicator) > button.ghost.on {
+  background: transparent;
+  box-shadow: none;
+}
+
+.rail-track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.rail-track > .rail-btn {
+  position: relative;
+  z-index: 1;
+}
+.rail-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 10px;
+  background: var(--rail-active-bg);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.rail-indicator.animated {
+  transition: transform 200ms var(--ease-out);
+}
+.rail-track:has(> .rail-indicator) > .rail-btn.on {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Calendar gliding focus ring & smooth disclosure caret */
+.calendar {
+  position: relative;
+}
+.cal-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1.5px var(--focus), 0 0 0 5px var(--focus-glow);
+  pointer-events: none;
+}
+.cal-ring.animated {
+  transition:
+    transform 210ms var(--ease-out),
+    width 210ms var(--ease-out),
+    height 210ms var(--ease-out);
+}
+.calendar:has(> .cal-ring) .day.pick.selected {
+  box-shadow: none;
+}
+.disclose .caret {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 2px;
+  transition: transform 160ms var(--ease-out);
+}
+.disclose .caret.on {
+  transform: rotate(90deg);
+}
+
+/* Odometer-style rolling figures (tabular alignment, GPU translate3d) */
+.roll-num {
+  display: inline-flex;
+  align-items: baseline;
+  vertical-align: bottom;
+}
+.roll-digit-col {
+  display: inline-block;
+  height: 1.25em;
+  overflow: hidden;
+  position: relative;
+}
+.roll-digit-track {
+  display: flex;
+  flex-direction: column;
+  transition: transform 260ms var(--ease-out);
+}
+.roll-digit-track > span {
+  height: 1.25em;
+  line-height: 1.25em;
+  display: block;
+  text-align: center;
+}
+
+/* Click-to-copy morph pill (phones & license plates) */
+.copy-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+button.copy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 0;
+  height: auto;
+  padding: 2px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.85em;
+  font-weight: 500;
+  line-height: 1.4;
+  transition:
+    background 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+button.copy-pill.plate-badge {
+  background: var(--paper-recess);
+  border-color: var(--line-strong);
+  font-weight: 600;
+}
+button.copy-pill:active {
+  transform: scale(0.96);
+}
+button.copy-pill.copied {
+  background: var(--good-wash);
+  border-color: var(--good-edge);
+  color: var(--good);
+}
+.copy-ico-stack {
+  position: relative;
+  width: 13px;
+  height: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.copy-ico-stack > span {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
+}
+.copy-ico-stack .ico-copy {
+  opacity: 0.65;
+  transform: scale(1);
+}
+.copy-ico-stack .ico-check {
+  opacity: 0;
+  transform: scale(0.6);
+}
+button.copy-pill.copied .copy-ico-stack .ico-copy {
+  opacity: 0;
+  transform: scale(0.6);
+}
+button.copy-pill.copied .copy-ico-stack .ico-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Payment drawer live allocation meter & morphing Save->Saved button */
+.alloc-meter {
+  height: 5px;
+  margin-top: var(--s3);
+  border-radius: 999px;
+  background: var(--paper-recess);
+  overflow: hidden;
+}
+.alloc-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  transform-origin: left center;
+  background: var(--warn-bar);
+  transition:
+    transform 200ms var(--ease-out),
+    background 180ms ease;
+}
+.alloc-fill.exact {
+  background: var(--good-bar);
+}
+.alloc-fill.over {
+  background: var(--alarm-bar);
+}
+
+.pay-submit-btn.saved {
+  background: var(--good-bar);
+  color: #ffffff;
+  border-color: transparent;
+}
+.pay-submit-btn .morph-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  animation: item-in 160ms var(--ease-out);
+}
+.check-draw path {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  animation: stroke-draw 240ms var(--ease-out) forwards;
+}
+@keyframes stroke-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Interruptible toast notifications (symmetric slide in/out via transitions) */
+.toast-host {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--solid);
+  color: var(--solid-ink);
+  box-shadow: var(--shadow-lift);
+  font-size: 0.88rem;
+  font-weight: 500;
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.97);
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+.toast.show {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+.toast-ico {
+  display: inline-flex;
+  color: var(--good-bar);
+}
+
+/* Square SVG icon action buttons (edit, delete, clear, add) */
+button.icon-action,
+a.button.icon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  box-shadow: none;
+  transition:
+    background 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease,
+    transform 120ms var(--ease-out);
+}
+button.icon-action.danger,
+a.button.icon-action.danger {
+  background: transparent;
+  color: var(--alarm);
+  border-color: transparent;
+}
+button.icon-action.add,
+a.button.icon-action.add {
+  background: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+button.icon-action:active,
+a.button.icon-action:active {
+  transform: scale(0.94);
+}
+.pagehead .actions button.icon-action {
+  width: 36px;
+  height: 36px;
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+.pagehead .actions button.icon-action.danger {
+  border-color: var(--alarm-edge);
+  background: var(--surface);
+  color: var(--alarm);
+}
+.menu-items button {
+  gap: 8px;
+}
+.chained {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -0.15em;
+  color: var(--ink-faint);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.copy-pill:hover:not(.copied) {
+    border-color: var(--line-strong);
+    background: var(--row-hover);
+  }
+  button.copy-pill:hover .copy-ico-stack .ico-copy {
+    opacity: 1;
+  }
+  button.icon-action:hover,
+  a.button.icon-action:hover {
+    background: var(--accent-wash);
+    color: var(--ink);
+  }
+  button.icon-action.danger:hover,
+  a.button.icon-action.danger:hover {
+    background: var(--alarm-wash);
+    border-color: var(--alarm-edge);
+    color: var(--alarm);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seg-indicator.animated,
+  .rail-indicator.animated,
+  .cal-ring.animated,
+  .roll-digit-track,
+  .alloc-fill,
+  .toast {
+    transition: opacity 140ms ease;
+    transform: none;
+  }
+  .toast {
+    transform: none;
+  }
+  .check-draw path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

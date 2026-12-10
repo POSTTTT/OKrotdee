@@ -361,8 +361,14 @@ export default function ContractForm() {
             <section className="field rules-section">
               <span className="field-head">
                 <span>{t("contract_rules")}</span>
-                <button type="button" className="ghost edit" onClick={() => setEditRules(true)}>
-                  {t("edit")}
+                <button
+                  type="button"
+                  className="ghost edit icon-action"
+                  onClick={() => setEditRules(true)}
+                  aria-label={t("edit")}
+                  title={t("edit")}
+                >
+                  <Icon name="edit" size={14} />
                 </button>
               </span>
               <div className="rules-box">

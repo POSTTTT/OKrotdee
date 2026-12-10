@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage } from "../errors";
 import { Link } from "react-router-dom";
 
@@ -6,6 +6,8 @@ import RowLink from "../RowLink";
 import { MiniTicks } from "../TickBar";
 import { useChains } from "../chains";
 import ConfirmButton from "../ConfirmButton";
+import CopyPill from "../CopyPill";
+import { SlidingPill } from "../SlidingIndicator";
 import { useApp } from "../context";
 import {
   contractProgress,
@@ -27,6 +29,7 @@ export default function Contracts() {
   const [progress, setProgress] = useState<Map<number, ContractProgress>>(new Map());
   // A delete that quietly does nothing is worse than one that says why.
   const [error, setError] = useState<string | null>(null);
+  const filterSegRef = useRef<HTMLDivElement>(null);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return contracts;
@@ -78,7 +81,8 @@ export default function Contracts() {
             </button>
           )}
         </span>
-        <div className="seg-group" role="tablist" aria-label={t("status")}>
+        <div className="seg-group" ref={filterSegRef} role="tablist" aria-label={t("status")}>
+          <SlidingPill containerRef={filterSegRef} activeKey={status} />
           <button
             type="button"
             role="tab"
@@ -125,7 +129,11 @@ export default function Contracts() {
                 <RowLink key={c.id} to={`/contracts/${c.id}`} className={className}>
                   <td>
                     {/* The rows under the newest one are what it replaced. */}
-                    {index > 0 && <span className="chained">&#8627; </span>}
+                    {index > 0 && (
+                      <span className="chained" aria-hidden="true">
+                        <Icon name="branch" size={14} />{" "}
+                      </span>
+                    )}
                     <Link to={`/contracts/${c.id}`}>
                       {c.first_name} {c.last_name}
                     </Link>
@@ -139,9 +147,9 @@ export default function Contracts() {
                     {/* Refinanced deals read as one contract until asked to open. */}
                     {times > 1 && index === 0 && (
                       <button type="button" className="chain-toggle" onClick={() => toggle(c.id)}>
-                        {t("refinance")} &times;{times - 1}{" "}
+                        {t("refinance")} ×{times - 1}{" "}
                         <span className={`caret${open ? " on" : ""}`} aria-hidden="true">
-                          &#9656;
+                          <Icon name="right" size={13} />
                         </span>
                       </button>
                     )}
@@ -150,7 +158,7 @@ export default function Contracts() {
                     {c.brand} {c.series ?? ""}
                   </td>
                   <td>
-                    {c.plate_number ? <span className="plate-badge">{c.plate_number}</span> : ""}
+                    {c.plate_number ? <CopyPill value={c.plate_number} className="plate-badge" /> : ""}
                   </td>
                   <td>
                     <MiniTicks
@@ -166,7 +174,9 @@ export default function Contracts() {
                   <td className="row-actions">
                     <ConfirmButton
                       question={t("confirm_delete_contract")}
-                      className="danger"
+                      className="icon-action danger"
+                      ariaLabel={t("delete")}
+                      confirmLabel={t("delete")}
                       onConfirm={async () => {
                         setError(null);
                         try {
@@ -182,7 +192,7 @@ export default function Contracts() {
                         setProgress(map);
                       }}
                     >
-                      {t("delete")}
+                      <Icon name="trash" size={15} />
                     </ConfirmButton>
                   </td>
                 </RowLink>

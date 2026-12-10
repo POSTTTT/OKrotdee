@@ -308,7 +308,7 @@ export default function Dashboard() {
               {headWaiting.length > 1 ? (
                 <>
                   {headWaiting[0]}
-                  <Baht value={waiting} />
+                  <Baht value={waiting} animate />
                   {headWaiting[1]}
                 </>
               ) : (
@@ -330,7 +330,7 @@ export default function Dashboard() {
         <div className="card focus-card">
           <span className="micro">{t("collected_month")}</span>
           <strong className="figure">
-            <Baht value={collected} />
+            <Baht value={collected} animate />
           </strong>
           <small className="faint">
             {t("collected_of").split("{amount}")[0]}
@@ -380,7 +380,7 @@ export default function Dashboard() {
               <TickBar total={14} filled={s.filled} tone={s.tone} label={s.label} />
               <span className="section-foot">
                 <small>{s.caption}</small>
-                {s.total > 0 && <Baht className="section-sum" value={s.total} />}
+                {s.total > 0 && <Baht className="section-sum" value={s.total} animate />}
               </span>
             </button>
           </li>

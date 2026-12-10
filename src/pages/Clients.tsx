@@ -8,6 +8,7 @@ import { useApp } from "../context";
 import { phoneList } from "../phone";
 import { listClients, type Client } from "../db";
 import Icon from "../Icon";
+import CopyPill from "../CopyPill";
 
 export default function Clients() {
   const { db, t } = useApp();
@@ -27,6 +28,7 @@ export default function Clients() {
         <h1>{t("clients")}</h1>
         <span className="actions">
           <button className="ghost" onClick={() => setImporting(true)}>
+            <Icon name="upload" size={15} />
             {t("import")}
           </button>
           <button onClick={() => setAdding(true)}>
@@ -76,7 +78,13 @@ export default function Clients() {
                   <Link to={`/clients/${c.id}`}>{c.first_name}</Link>
                 </td>
                 <td>{c.last_name}</td>
-                <td>{phoneList(c.phone).join(", ")}</td>
+                <td>
+                  <span className="copy-list">
+                    {phoneList(c.phone).map((num) => (
+                      <CopyPill key={num} value={num} />
+                    ))}
+                  </span>
+                </td>
                 <td>{c.nickname ?? ""}</td>
                 <td>{c.thai_id ?? ""}</td>
               </RowLink>

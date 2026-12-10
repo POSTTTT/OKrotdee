@@ -1,11 +1,18 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { errorMessage, errorText } from "./errors";
 import { startupBackup } from "./backup";
 import { clearDataDir } from "./datadir";
 import { openDatabase, type Db } from "./db";
+import Icon from "./Icon";
 import { DEFAULT_LANG, t as translate, type LangCode } from "./lang";
 import { applyTheme, savedTheme, type ThemeChoice } from "./theme";
+
+interface ToastItem {
+  id: number;
+  message: string;
+  visible: boolean;
+}
 
 interface AppValue {
   db: Db;
@@ -16,6 +23,7 @@ interface AppValue {
   setNewestFirst: (on: boolean) => void;
   theme: ThemeChoice;
   setTheme: (choice: ThemeChoice) => void;
+  toast: (message: string) => void;
   t: (key: string) => string;
 }
 
@@ -65,6 +73,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setThemeState(choice);
   };
 
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastSeq = useRef(0);
+  const toast = useCallback((message: string) => {
+    const id = ++toastSeq.current;
+    setToasts((prev) => [...prev.slice(-2), { id, message, visible: false }]);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setToasts((prev) => prev.map((item) => (item.id === id ? { ...item, visible: true } : item)));
+      });
+    });
+    window.setTimeout(() => {
+      setToasts((prev) => prev.map((item) => (item.id === id ? { ...item, visible: false } : item)));
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      }, 260);
+    }, 2800);
+  }, []);
+
   if (error) {
     // Usually the drive holding the data is simply not plugged in. The way
     // back on has to be here: this screen is all there is until it opens.
@@ -93,6 +119,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setNewestFirst,
         theme,
         setTheme,
+        toast,
         t: (key: string) => translate(key, lang),
       }}
     >
@@ -102,6 +129,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
         </p>
       )}
       {children}
+      {toasts.length > 0 && (
+        <div className="toast-host" aria-live="polite" aria-atomic="true">
+          {toasts.map((item) => (
+            <div key={item.id} className={`toast${item.visible ? " show" : ""}`}>
+              <span className="toast-ico" aria-hidden="true">
+                <Icon name="check" size={15} />
+              </span>
+              <span>{item.message}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </AppContext.Provider>
   );
 }

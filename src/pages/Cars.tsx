@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import ImportDialog from "../ImportDialog";
@@ -7,6 +7,8 @@ import RowLink from "../RowLink";
 import { useApp } from "../context";
 import { listCars, type Car } from "../db";
 import Icon from "../Icon";
+import CopyPill from "../CopyPill";
+import { SlidingPill } from "../SlidingIndicator";
 
 const STATUSES = ["available", "on_contract", "sold", "repossessed"] as const;
 
@@ -18,6 +20,7 @@ export default function Cars() {
   const [reload, setReload] = useState(0);
   const [status, setStatus] = useState("");
   const [cars, setCars] = useState<Car[]>([]);
+  const filterSegRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     listCars(db, status || undefined, query || undefined).then(setCars);
@@ -29,6 +32,7 @@ export default function Cars() {
         <h1>{t("cars")}</h1>
         <span className="actions">
           <button className="ghost" onClick={() => setImporting(true)}>
+            <Icon name="upload" size={15} />
             {t("import")}
           </button>
           <button onClick={() => setAdding(true)}>
@@ -56,7 +60,8 @@ export default function Cars() {
             </button>
           )}
         </span>
-        <div className="seg-group" role="tablist" aria-label={t("status")}>
+        <div className="seg-group" ref={filterSegRef} role="tablist" aria-label={t("status")}>
+          <SlidingPill containerRef={filterSegRef} activeKey={status} />
           <button
             type="button"
             role="tab"
@@ -105,7 +110,7 @@ export default function Cars() {
                 <td>{c.color ?? ""}</td>
                 <td>{c.model_year ?? ""}</td>
                 <td>
-                  {c.plate_number ? <span className="plate-badge">{c.plate_number}</span> : ""}
+                  {c.plate_number ? <CopyPill value={c.plate_number} className="plate-badge" /> : ""}
                 </td>
                 <td>
                   <span className={`tag ${c.status}`}>{t(c.status)}</span>

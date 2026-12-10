@@ -504,12 +504,20 @@ export default function FeeForm({
                         <td>{formatDate(p.due_on)}</td>
                         <td className="num">{formatBaht(p.amount)}</td>
                         <td className="row-actions">
-                          <button type="button" className="ghost" onClick={() => setEditingPart(p.id)}>
-                            {t("edit")}
+                          <button
+                            type="button"
+                            className="ghost icon-action"
+                            onClick={() => setEditingPart(p.id)}
+                            aria-label={t("edit")}
+                            title={t("edit")}
+                          >
+                            <Icon name="edit" size={15} />
                           </button>
                           <ConfirmButton
                             question={t("confirm_delete_promised")}
-                            className="danger"
+                            className="icon-action danger"
+                            ariaLabel={t("delete")}
+                            confirmLabel={t("delete")}
                             disabled={busy}
                             onConfirm={async () => {
                               await deleteFeeSchedulePart(db, p.id);
@@ -517,7 +525,7 @@ export default function FeeForm({
                               await loadParts(fee.id);
                             }}
                           >
-                            {t("delete")}
+                            <Icon name="trash" size={15} />
                           </ConfirmButton>
                         </td>
                       </tr>
@@ -562,8 +570,14 @@ export default function FeeForm({
             <div className="editable">
               <dt>
                 {t("amount")}
-                <button type="button" className="ghost edit" onClick={() => setEditingDown(true)}>
-                  {t("edit")}
+                <button
+                  type="button"
+                  className="ghost edit icon-action"
+                  onClick={() => setEditingDown(true)}
+                  aria-label={t("edit")}
+                  title={t("edit")}
+                >
+                  <Icon name="edit" size={14} />
                 </button>
               </dt>
               <dd>{formatBaht(fee.amount)}</dd>
@@ -587,13 +601,15 @@ export default function FeeForm({
                 {t("due_date")}
                 <button
                   type="button"
-                  className="ghost edit"
+                  className="ghost edit icon-action"
                   onClick={() => {
                     setSplit(promised.length > 0);
                     setEditingDue(true);
                   }}
+                  aria-label={t("edit")}
+                  title={t("edit")}
                 >
-                  {t("edit")}
+                  <Icon name="edit" size={14} />
                 </button>
               </dt>
               {promised.length > 0 ? (
@@ -631,10 +647,12 @@ export default function FeeForm({
                   <tr key={p.id}>
                     <td>{formatDate(p.paid_on)}</td>
                     <td className="num">{formatBaht(p.amount)}</td>
-                    <td className="num">
+                    <td className="row-actions">
                       <ConfirmButton
                         question={t("confirm_delete_payment")}
-                        className="danger"
+                        className="icon-action danger"
+                        ariaLabel={t("delete")}
+                        confirmLabel={t("delete")}
                         disabled={busy}
                         onConfirm={async () => {
                           setBusy(true);
@@ -647,7 +665,7 @@ export default function FeeForm({
                           }
                         }}
                       >
-                        {t("delete")}
+                        <Icon name="trash" size={15} />
                       </ConfirmButton>
                     </td>
                   </tr>

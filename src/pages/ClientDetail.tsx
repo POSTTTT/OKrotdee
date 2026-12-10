@@ -9,6 +9,8 @@ import Timeline from "../Timeline";
 import Modal from "../Modal";
 import NotesDrawer from "../NotesDrawer";
 import ConfirmButton from "../ConfirmButton";
+import CopyPill from "../CopyPill";
+import Icon from "../Icon";
 import ClientForm from "./ClientForm";
 import { useApp } from "../context";
 import { phoneList } from "../phone";
@@ -84,15 +86,24 @@ export default function ClientDetail() {
         </h1>
         <span className="actions">
           <button type="button" className="ghost" onClick={() => setNotesOpen(true)}>
+            <Icon name="note" size={15} />
             {t("notes")}
             {noteCount > 0 && <span className="note-count">{noteCount}</span>}
           </button>
-          <button type="button" onClick={() => setEditing(true)}>
-            {t("edit")}
+          <button
+            type="button"
+            className="ghost icon-action"
+            onClick={() => setEditing(true)}
+            aria-label={t("edit")}
+            title={t("edit")}
+          >
+            <Icon name="edit" size={16} />
           </button>
           <ConfirmButton
             question={t("confirm_delete_client")}
-            className="danger"
+            className="icon-action danger"
+            ariaLabel={t("delete")}
+            confirmLabel={t("delete")}
             onConfirm={async () => {
               try {
                 await deleteClient(db, client.id);
@@ -102,7 +113,7 @@ export default function ClientDetail() {
               }
             }}
           >
-            {t("delete")}
+            <Icon name="trash" size={16} />
           </ConfirmButton>
         </span>
       </div>
@@ -116,9 +127,11 @@ export default function ClientDetail() {
         <div>
           <dt>{t("phone")}</dt>
           <dd>
-            {phoneList(client.phone).map((phone) => (
-              <div key={phone}>{phone}</div>
-            ))}
+            <span className="copy-list">
+              {phoneList(client.phone).map((phone) => (
+                <CopyPill key={phone} value={phone} />
+              ))}
+            </span>
             {!client.phone && "-"}
           </dd>
         </div>
@@ -153,7 +166,11 @@ export default function ClientDetail() {
             <RowLink key={c.id} to={`/contracts/${c.id}`} className={className}>
               <td>
                 {/* The rows under the newest one are what it replaced. */}
-                {index > 0 && <span className="chained">&#8627; </span>}
+                {index > 0 && (
+                  <span className="chained" aria-hidden="true">
+                    <Icon name="branch" size={14} />{" "}
+                  </span>
+                )}
                 <Link to={`/contracts/${c.id}`}>
                   {c.brand} {c.series ?? ""}
                 </Link>
@@ -167,7 +184,10 @@ export default function ClientDetail() {
                 {/* Refinanced deals read as one contract until asked to open. */}
                 {times > 1 && index === 0 && (
                   <button type="button" className="chain-toggle" onClick={() => toggle(c.id)}>
-                    {t("refinance")} &times;{times - 1} {open ? "\u25b4" : "\u25be"}
+                    {t("refinance")} ×{times - 1}{" "}
+                    <span className={`caret${open ? " on" : ""}`} aria-hidden="true">
+                      <Icon name="right" size={13} />
+                    </span>
                   </button>
                 )}
               </td>
