@@ -91,7 +91,7 @@ export default function Clients() {
             ))}
             {clients.length === 0 && (
               <tr>
-                <td colSpan={5}>{t("none_yet")}</td>
+                <td colSpan={5}>{query ? t("no_results") : t("none_yet")}</td>
               </tr>
             )}
           </tbody>

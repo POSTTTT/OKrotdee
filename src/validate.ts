@@ -24,3 +24,44 @@ export function payment(amountSatang: number, paidOn: string, today: string): vo
     throw new ValidationError("err_payment_date_future");
   }
 }
+
+/** Throw unless a new contract's money terms can be written. */
+export function contractTerms(fields: {
+  car_price: number;
+  down_payment: number;
+  installment_amount: number;
+  installment_count: number;
+}): void {
+  if (fields.car_price < 0 || fields.down_payment < 0) {
+    throw new ValidationError("err_invalid_amount");
+  }
+  if (!Number.isInteger(fields.installment_count)) {
+    throw new ValidationError("err_installment_whole");
+  }
+  if (fields.installment_count < 1) throw new ValidationError("err_installment_min_one");
+  if (fields.installment_amount <= 0) {
+    throw new ValidationError("err_installment_amount_positive");
+  }
+}
+
+/** Throw if anyone signs a contract twice: as the client and a co-signer, or as two co-signers. */
+export function signers(clientId: number, coIds: (number | null)[]): void {
+  const picked = coIds.filter((id): id is number => id !== null);
+  if (picked.includes(clientId) || new Set(picked).size !== picked.length) {
+    throw new ValidationError("err_client_already_on_contract");
+  }
+}
+
+/**
+ * A car's model year as typed, or null for none: a whole year of the
+ * Christian Era, no later than next year. A Buddhist Era year (2567) is
+ * refused rather than guessed at.
+ */
+export function modelYear(text: string | null, thisYear: number): number | null {
+  if (text === null || text.trim() === "") return null;
+  const year = Number(text.trim());
+  if (!/^\d{4}$/.test(text.trim()) || year < 1900 || year > thisYear + 1) {
+    throw new ValidationError("err_model_year");
+  }
+  return year;
+}

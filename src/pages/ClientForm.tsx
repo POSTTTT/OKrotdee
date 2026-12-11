@@ -56,6 +56,7 @@ export default function ClientForm({
     const form = new FormData(event.currentTarget);
     const value = (key: string) => ((form.get(key) as string) ?? "").trim() || null;
 
+    setError(null);
     setBusy(true);
     try {
       const first_name = value("first_name");

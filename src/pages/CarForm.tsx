@@ -20,6 +20,7 @@ import {
 } from "../db";
 import { todayIso } from "../money";
 import { PROVINCES, joinPlate, splitPlate } from "../provinces";
+import { modelYear, ValidationError } from "../validate";
 
 const STATUSES: CarStatus[] = ["available", "on_contract", "sold", "repossessed"];
 
@@ -63,14 +64,14 @@ export default function CarForm({
     try {
       const brand = text("brand");
       if (!brand) throw new Error("err_brand_required");
-      const modelYear = text("model_year");
+      const year = modelYear(text("model_year"), new Date().getFullYear());
       const mileage = text("mileage")?.replace(/,/g, "") ?? null;
       if (mileage !== null && !/^\d+$/.test(mileage)) throw new Error("err_mileage");
       const fields = {
         brand,
         series: text("series"),
         plate_number: joinPlate(text("plate_number"), text("plate_province")),
-        model_year: modelYear === null ? null : Number(modelYear),
+        model_year: year,
         color: text("color"),
         mileage: mileage === null ? null : Number(mileage),
         mileage_unit: text("mileage_unit") === "mi" ? ("mi" as const) : ("km" as const),
@@ -91,6 +92,11 @@ export default function CarForm({
         const changingStatus = !!status && status !== car?.status;
         if (changingStatus && (await activeContractForCar(db, carId))) {
           throw new Error("err_car_has_active_contract");
+        }
+        // Only writing a contract puts a car on one: set by hand, the car
+        // would read as taken with no contract to show for it.
+        if (changingStatus && status === "on_contract") {
+          throw new ValidationError("err_car_no_active_contract");
         }
         await updateCar(db, carId, fields);
         if (changingStatus) {

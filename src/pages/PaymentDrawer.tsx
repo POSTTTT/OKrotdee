@@ -20,6 +20,7 @@ import { errorMessage, errorText } from "../errors";
 import { formatBaht, splitPayment, toSatang, todayIso } from "../money";
 import { payment as validatePayment, ValidationError } from "../validate";
 import Icon from "../Icon";
+import { shortcut } from "../keys";
 
 /** Something on the contract that still has money owing on it. */
 type Owed =
@@ -35,6 +36,47 @@ interface PickRow {
   balance: number;
   /** The month's number, which is all several picked ones are listed by. */
   seq?: number;
+  /** The day it falls due, as an ISO date. */
+  due: string;
+}
+
+/**
+ * What the "all due" chip fills in: every month, promised part and fee that
+ * fell due before today, and the late fees owing. `sums` are the things paid
+ * as one amount (a down payment in one sum, each late fee). Returns which rows
+ * to tick, the money for each choice, and the total.
+ */
+export function allDuePick(
+  groups: Record<string, PickRow[]>,
+  sums: { key: string; amount: number; due?: string }[],
+  today: string,
+): { ticked: Record<string, string[]>; amounts: Record<string, number>; total: number } {
+  const ticked: Record<string, string[]> = {};
+  const amounts: Record<string, number> = {};
+  for (const [key, rows] of Object.entries(groups)) {
+    const due = rows.filter((r) => r.due < today && r.balance > 0);
+    if (due.length === 0) continue;
+    ticked[key] = due.map((r) => r.id);
+    amounts[key] = due.reduce((sum, r) => sum + r.balance, 0);
+  }
+  for (const s of sums) {
+    if (s.amount > 0 && (s.due === undefined || s.due < today)) amounts[s.key] = s.amount;
+  }
+  return { ticked, amounts, total: Object.values(amounts).reduce((sum, n) => sum + n, 0) };
+}
+
+/**
+ * What ⌘/Ctrl+Enter does in the drawer: ask the question, or answer it once
+ * open. A held key sends repeats; they do nothing, or the first press would
+ * open the question and the next would answer it unread.
+ */
+export function shortcutAction(
+  key: { metaKey: boolean; ctrlKey: boolean; key: string; repeat: boolean },
+  busy: boolean,
+  asking: boolean,
+): "ask" | "answer" | null {
+  if (!(key.metaKey || key.ctrlKey) || key.key !== "Enter" || key.repeat || busy) return null;
+  return asking ? "answer" : "ask";
 }
 
 /**
@@ -91,20 +133,26 @@ export default function PaymentDrawer({
       label: `${t("seq")} ${i.row.seq} · ${formatDate(i.row.due_date)}`,
       balance: i.balance,
       seq: i.row.seq,
+      due: i.row.due_date,
     })),
     down: downParts.length > 1
-      ? downParts.map((p, n) => ({ id: String(n), label: formatDate(p.due_on), balance: p.balance }))
+      ? downParts.map((p, n) => ({ id: String(n), label: formatDate(p.due_on), balance: p.balance, due: p.due_on }))
       : [],
     // A contract has an insurance fee each year, each with its officer fee:
     // which of them is being paid is picked, as with the months.
     insurance: fees
       .filter((f) => f.type === "insurance" && f.amount > 0 && !f.paid_on)
       .sort((a, b) => a.due_on.localeCompare(b.due_on))
-      .map((f) => ({ id: String(f.id), label: formatDate(f.due_on), balance: f.amount })),
+      .map((f) => ({ id: String(f.id), label: formatDate(f.due_on), balance: f.amount, due: f.due_on })),
     officer: fees
-      .filter((f) => f.type === "insurance" && f.officer_amount != null && !f.officer_paid_on)
+      .filter((f) => f.type === "insurance" && f.officer_amount && !f.officer_paid_on)
       .sort((a, b) => (a.officer_due_on ?? a.due_on).localeCompare(b.officer_due_on ?? b.due_on))
-      .map((f) => ({ id: String(f.id), label: formatDate(f.officer_due_on ?? f.due_on), balance: f.officer_amount! })),
+      .map((f) => ({
+        id: String(f.id),
+        label: formatDate(f.officer_due_on ?? f.due_on),
+        balance: f.officer_amount!,
+        due: f.officer_due_on ?? f.due_on,
+      })),
   };
   const options: Owed[] = [
     ...(installments.length > 0 ? [{ key: "installments", label: t("installments") } as const] : []),
@@ -157,9 +205,10 @@ export default function PaymentDrawer({
   const othersThan = (key: string) =>
     picked.filter((k) => k !== key).reduce((sum, k) => sum + partOf(k), 0);
 
-  /** Whether what is picked here already takes all the money handed over. */
+  /** Whether what is picked here already takes all the money handed over:
+   *  the money given to it, not what it owes, so a sum can be split. */
   const isCovered = (key: string) =>
-    received > 0 && balanceOf(key) + othersThan(key) >= received;
+    received > 0 && partOf(key) + othersThan(key) >= received;
   const pickedLabel = (rows: PickRow[]) =>
     rows.length > 1 && rows[0].seq
       ? `${t("seq")} ${rows.map((r) => r.seq).join(", ")}`
@@ -277,9 +326,7 @@ export default function PaymentDrawer({
 
   const today = todayIso();
   const overdueInsts = installments.filter((i) => i.row.due_date < today);
-  const firstInst = installments[0];
   const overdueSum = overdueInsts.reduce((sum, i) => sum + i.balance, 0);
-  const lateInstFee = Math.max(0, lateOwing.installment);
 
   const presets: {
     key: string;
@@ -305,25 +352,33 @@ export default function PaymentDrawer({
     });
   }
 
-  if (lateInstFee > 0 && (overdueInsts.length > 0 || firstInst)) {
-    const targetInsts = overdueInsts.length > 0 ? overdueInsts : [firstInst];
-    const instTotal = targetInsts.reduce((sum, i) => sum + i.balance, 0);
-    const fullTotal = instTotal + lateInstFee;
+  // Everything owing that is due, not only the months: the down payment, the
+  // insurance and officer fees, and both late fees. A down payment in one sum
+  // is due when its one part still owing is, not on the fee's first date.
+  const all = allDuePick(
+    groups,
+    options.flatMap((o) =>
+      "amount" in o
+        ? [{ key: o.key, amount: o.amount, due: o.key === "down" ? (downParts[0]?.due_on ?? down?.due_on) : undefined }]
+        : [],
+    ),
+    today,
+  );
+  // Only the months is the chip above.
+  if (Object.keys(all.amounts).some((key) => key !== "installments")) {
     presets.push({
       key: "full",
-      label: `${t("quick_all_due")} · ${formatBaht(fullTotal)}`,
-      amount: fullTotal,
+      label: `${t("quick_all_due")} · ${formatBaht(all.total)}`,
+      amount: all.total,
       apply: () => {
-        setReceivedText(formatBaht(fullTotal));
-        setPicked(["installments", "late-installment"]);
-        setTicked((now) => ({
-          ...now,
-          installments: targetInsts.map((i) => String(i.row.id)),
-        }));
-        setParts({
-          installments: formatBaht(instTotal),
-          "late-installment": formatBaht(lateInstFee),
-        });
+        setReceivedText(formatBaht(all.total));
+        setPicked(options.map((o) => o.key).filter((key) => key in all.amounts));
+        setTicked(all.ticked);
+        setParts(
+          Object.fromEntries(
+            Object.entries(all.amounts).map(([key, n]) => [key, isFixed(key) ? "" : formatBaht(n)]),
+          ),
+        );
       },
     });
   }
@@ -333,9 +388,17 @@ export default function PaymentDrawer({
       className="drawer-form"
       onSubmit={onSubmit}
       onKeyDown={(event) => {
-        if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !busy && picked.length > 0) {
-          event.preventDefault();
-          event.currentTarget.requestSubmit();
+        const act = shortcutAction(event, busy, asking !== null);
+        if (act === null) return;
+        event.preventDefault();
+        // The question is open (its dialog sits inside this form): the shortcut
+        // answers it, rather than asking it again.
+        if (act === "answer") save(asking!);
+        // Not requestSubmit(): older Macs' web views lack it (see ConfirmForm).
+        // It also checked the fields, so that is asked for first: a date half
+        // typed must stop the save as the button would.
+        else if (picked.length > 0 && event.currentTarget.reportValidity()) {
+          event.currentTarget.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
         }
       }}
     >
@@ -448,18 +511,6 @@ export default function PaymentDrawer({
             </Fragment>
           ))}
         </div>
-        {/* What of the money has not been given to anything yet: saving waits
-            until it comes to nothing. */}
-        {/* Live allocation bar: glides smoothly from amber (unassigned) to
-            emerald (exact match) or alarm (over-assigned). */}
-        {received > 0 && !Number.isNaN(received) && !Number.isNaN(assigned) && (
-          <div className="alloc-meter" aria-hidden="true">
-            <span
-              className={`alloc-fill${left === 0 && picked.length > 0 ? " exact" : left < 0 ? " over" : ""}`}
-              style={{ transform: `scaleX(${Math.max(0, Math.min(1, assigned / received))})` }}
-            />
-          </div>
-        )}
       </section>
 
       {/* By the button that was pressed: at the top of a long drawer it was
@@ -470,6 +521,17 @@ export default function PaymentDrawer({
         </p>
       )}
       <div className="form-end drawer-footer">
+        {/* Live allocation bar: glides smoothly from amber (unassigned) to
+            emerald (exact match) or alarm (over-assigned). Along the top of
+            the footer, which stays in view however far the choices scroll. */}
+        {received > 0 && !Number.isNaN(received) && !Number.isNaN(assigned) && (
+          <div className="alloc-meter" aria-hidden="true">
+            <span
+              className={`alloc-fill${left === 0 && picked.length > 0 ? " exact" : left < 0 ? " over" : ""}`}
+              style={{ transform: `scaleX(${Math.max(0, Math.min(1, assigned / received))})` }}
+            />
+          </div>
+        )}
         <span className="drawer-footer-status">
           {picked.length > 0 && !Number.isNaN(left) && (
             <span className={`total-inline${left !== 0 ? " off" : " ok"}`}>
@@ -493,7 +555,7 @@ export default function PaymentDrawer({
                 {t("save")}
                 {received > 0 ? ` · ${formatBaht(received)}` : ""}
               </span>
-              <kbd className="kbd-hint">⌘↵</kbd>
+              <kbd className="kbd-hint">{shortcut("Enter")}</kbd>
             </>
           )}
         </button>

@@ -26,6 +26,7 @@ import {
   chainPosition,
   contractCoClients,
   contractFees,
+  contractLocked,
   deleteFee,
   saveFee,
   contractRuleChanges,
@@ -52,7 +53,7 @@ import {
 } from "../db";
 import {
   contractFlag,
-  coverParts,
+  downPartsOwing,
   formatBaht,
   installmentState,
   lateCount,
@@ -116,6 +117,9 @@ export default function ContractDetail() {
   const [refinancedDate, setRefinancedDate] = useState<string | null>(null);
   // Which contract of the run this one is, counting from the deal as signed.
   const [place, setPlace] = useState(1);
+  // Finished, with the car gone on to a newer contract: it can never take money
+  // again, so nothing that would leave money owing on it is offered.
+  const [locked, setLocked] = useState(false);
 
   // What each row of the schedule held when last read, so the rows a payment
   // just changed can be shown to the staff for a moment.
@@ -149,6 +153,7 @@ export default function ContractDetail() {
     setSuccessor(await refinancedInto(db, contractId));
     setRefinancedDate(await refinancedOn(db, contractId));
     setPlace(await chainPosition(db, contractId));
+    setLocked(await contractLocked(db, contractId));
   }, [db, contractId]);
 
   useEffect(() => {
@@ -157,6 +162,15 @@ export default function ContractDetail() {
 
   if (contract === undefined) return <p>{t("loading")}</p>;
   if (contract === null) return <p>{t("not_found")}</p>;
+
+  // One drawer at a time: each takes the same strip beside the page. The one it
+  // replaces is closed as its own close button would, reading the page again.
+  const openDrawer = (which: "notes" | "history" | "pay") => {
+    if (notesOpen || history || drawer) load();
+    setNotesOpen(which === "notes");
+    setHistory(which === "history");
+    setDrawer(which === "pay");
+  };
 
   const today = todayIso();
   // Each installment is fined under the rules of the day it fell due; the
@@ -174,12 +188,13 @@ export default function ContractDetail() {
   // lists only its own half, and a 0 insurance means the record has none.
   const insuranceFees = fees.filter((f) => f.type !== "down");
   const insuranceRows = insuranceFees.filter((f) => f.amount > 0);
+  // A 0 fine, saved before 0 counted as none, is no fine either.
   const officerFees = insuranceFees.filter(
-    (f): f is typeof f & { officer_amount: number } => f.officer_amount != null,
+    (f): f is typeof f & { officer_amount: number } => Boolean(f.officer_amount),
   );
   // Deleting one half keeps the other: the record goes only when nothing is left on it.
   const removeHalf = async (f: (typeof fees)[number], half: "insurance" | "officer") => {
-    const other = half === "insurance" ? f.officer_amount != null : f.amount > 0;
+    const other = half === "insurance" ? Boolean(f.officer_amount) : f.amount > 0;
     if (!other) await deleteFee(db, f.id);
     else
       await saveFee(
@@ -195,24 +210,28 @@ export default function ContractDetail() {
   };
   const feeActions = (f: (typeof fees)[number], half: "insurance" | "officer") => (
     <td className="row-actions">
-      <Link
-        className="button icon-action ghost"
-        to={`/contracts/${contract.id}/fees/${f.type}?fee=${f.id}`}
-        onClick={openInsurance(f.id, half)}
-        aria-label={t("edit")}
-        title={t("edit")}
-      >
-        <Icon name="edit" size={15} />
-      </Link>
-      <ConfirmButton
-        question={t("confirm_delete_fee")}
-        className="icon-action danger"
-        ariaLabel={t("delete")}
-        confirmLabel={t("delete")}
-        onConfirm={() => removeHalf(f, half)}
-      >
-        <Icon name="trash" size={15} />
-      </ConfirmButton>
+      {!locked && (
+        <>
+          <Link
+            className="button icon-action ghost"
+            to={`/contracts/${contract.id}/fees/${f.type}?fee=${f.id}`}
+            onClick={openInsurance(f.id, half)}
+            aria-label={t("edit")}
+            title={t("edit")}
+          >
+            <Icon name="edit" size={15} />
+          </Link>
+          <ConfirmButton
+            question={t("confirm_delete_fee")}
+            className="icon-action danger"
+            ariaLabel={t("delete")}
+            confirmLabel={t("delete")}
+            onConfirm={() => removeHalf(f, half)}
+          >
+            <Icon name="trash" size={15} />
+          </ConfirmButton>
+        </>
+      )}
     </td>
   );
 
@@ -423,15 +442,17 @@ export default function ContractDetail() {
         <div className="rules">
           <dt>
             {t("contract_rules")}
-            <button
-              type="button"
-              className="ghost edit icon-action"
-              onClick={() => setEditRules(true)}
-              aria-label={t("edit")}
-              title={t("edit")}
-            >
-              <Icon name="edit" size={14} />
-            </button>
+            {!locked && (
+              <button
+                type="button"
+                className="ghost edit icon-action"
+                onClick={() => setEditRules(true)}
+                aria-label={t("edit")}
+                title={t("edit")}
+              >
+                <Icon name="edit" size={14} />
+              </button>
+            )}
           </dt>
           <dd>
             <span>{t("rule_grace")}</span>
@@ -451,15 +472,17 @@ export default function ContractDetail() {
           record; delete takes away only that table's half. */}
       <h2 className="with-action">
         {t("insurance_and_officer")}
-        <Link
-          className="button add icon-action"
-          to={`/contracts/${contract.id}/fees/insurance`}
-          onClick={openInsurance("new")}
-          aria-label={t("insurance_fee")}
-          title={t("insurance_fee")}
-        >
-          <Icon name="plus" size={15} />
-        </Link>
+        {!locked && (
+          <Link
+            className="button add icon-action"
+            to={`/contracts/${contract.id}/fees/insurance`}
+            onClick={openInsurance("new")}
+            aria-label={t("insurance_fee")}
+            title={t("insurance_fee")}
+          >
+            <Icon name="plus" size={15} />
+          </Link>
+        )}
       </h2>
       {insuranceFees.length > 0 && (
         <div className="scroll short split-tables">
@@ -476,7 +499,11 @@ export default function ContractDetail() {
                 </thead>
                 <tbody>
                   {insuranceRows.map((f) => (
-                    <tr key={f.id} className="clickable" onClick={openInsurance(f.id, "insurance")}>
+                    <tr
+                      key={f.id}
+                      className={locked ? undefined : "clickable"}
+                      onClick={locked ? undefined : openInsurance(f.id, "insurance")}
+                    >
                       <td>{formatDate(f.due_on)}</td>
                       <td className="num">{formatBaht(f.amount)}</td>
                       <td>
@@ -506,7 +533,11 @@ export default function ContractDetail() {
                 </thead>
                 <tbody>
                   {officerFees.map((f) => (
-                    <tr key={f.id} className="clickable" onClick={openInsurance(f.id, "officer")}>
+                    <tr
+                      key={f.id}
+                      className={locked ? undefined : "clickable"}
+                      onClick={locked ? undefined : openInsurance(f.id, "officer")}
+                    >
                       <td>{formatDate(f.officer_due_on ?? f.due_on)}</td>
                       <td className="num">{formatBaht(f.officer_amount)}</td>
                       <td>
@@ -554,8 +585,8 @@ export default function ContractDetail() {
             return (
               <tr
                 key={i.id}
-                className={`clickable${changed.has(i.id) ? " just-changed" : ""}`}
-                onClick={() => setPaying(i.id)}
+                className={`${locked ? "" : "clickable"}${changed.has(i.id) ? " just-changed" : ""}`}
+                onClick={locked ? undefined : () => setPaying(i.id)}
                 // Once seen, gone: the same row changing again shows again.
                 onAnimationEnd={() => changed.size && setChanged(new Set())}
               >
@@ -634,12 +665,12 @@ export default function ContractDetail() {
           reason: nothing fixed inside a page that slides in. */}
       {createPortal(
         <div className="toolbar action-bar">
-          <button className="ghost" onClick={() => setNotesOpen(true)}>
+          <button className="ghost" onClick={() => openDrawer("notes")}>
             <Icon name="note" size={15} />
             {t("notes")}
             {noteCount > 0 && <span className="note-count">{noteCount}</span>}
           </button>
-          <button className="ghost" onClick={() => setHistory(true)}>
+          <button className="ghost" onClick={() => openDrawer("history")}>
             <Icon name="history" size={15} />
             {t("payment_history")}
           </button>
@@ -647,7 +678,7 @@ export default function ContractDetail() {
           {contract.status === "active" && (
             <>
               <span className="action-sep" aria-hidden="true" />
-              <button onClick={() => setDrawer(true)}>
+              <button onClick={() => openDrawer("pay")}>
                 <Icon name="wallet" size={15} />
                 {t("record_payment")}
               </button>
@@ -732,7 +763,7 @@ export default function ContractDetail() {
       )}
       {history && (
         <Modal className="drawer" onClose={() => setHistory(false)}>
-          <PaymentHistory contractId={contract.id} onChange={load} />
+          <PaymentHistory contractId={contract.id} onChange={load} locked={locked} />
         </Modal>
       )}
       {drawer && contract.status === "active" && (
@@ -753,16 +784,7 @@ export default function ContractDetail() {
               .filter((i) => i.balance > 0)}
             fees={fees}
             downOwing={downOwing}
-            downParts={coverParts<{ due_on: string; amount: number }>(
-              downSchedule.length > 0
-                ? downSchedule
-                : downFee
-                  ? [{ due_on: downFee.due_on, amount: downFee.amount }]
-                  : [],
-              downPaid,
-            ).flatMap((p) =>
-              p.covered < p.amount ? [{ due_on: p.due_on, balance: p.amount - p.covered }] : [],
-            )}
+            downParts={downPartsOwing(downSchedule, downFee, downPaid)}
             onPartlySaved={load}
             lateOwing={{ installment: lateFeeTotal - lateFeePaid, down: downFine - downFinePaid }}
             onDone={() => {

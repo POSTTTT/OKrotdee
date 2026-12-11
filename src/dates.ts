@@ -41,3 +41,8 @@ export function monthYear(iso: string, lang: string): string {
   }).format(Date.UTC(p.year, p.month - 1, p.day));
   return `${month} ${p.year}`;
 }
+
+/** A year as typed into a date: a Buddhist Era year (2569) is the Christian one it names. */
+export function ceYear(year: number): number {
+  return year > 2400 ? year - 543 : year;
+}

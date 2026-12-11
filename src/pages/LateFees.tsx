@@ -10,6 +10,7 @@ import DateInput from "../DateInput";
 import { formatDate } from "../dates";
 import {
   deleteLateFeePayment,
+  contractLocked,
   contractRuleChanges,
   contractRules,
   downFeeFine,
@@ -68,6 +69,8 @@ export default function LateFees({
   const [received, setReceived] = useState<LateFeePayment[]>([]);
   const [downFine, setDownFine] = useState(0);
   const [ruleChanges, setRuleChanges] = useState<RuleChange[]>([]);
+  // A closed contract that cannot reopen: what was paid on it stays as it is.
+  const [locked, setLocked] = useState(false);
   const [editing, setEditing] = useState<LateFeePayment | null>(null);
   const [error, setError] = useState<string | null>(null);
   // One write per click: a second click while the first is in flight would
@@ -79,6 +82,7 @@ export default function LateFees({
     setInstallments(await installmentsFor(db, contractId));
     setDownFine(await downFeeFine(db, contractId, todayIso()));
     setRuleChanges(await contractRuleChanges(db, contractId));
+    setLocked(await contractLocked(db, contractId));
     const rows = await lateFeePayments(db, contractId, kind);
     setReceived(rows);
     setEditing(editingId ? (rows.find((r) => r.id === editingId) ?? null) : null);
@@ -209,42 +213,53 @@ export default function LateFees({
             </thead>
             <tbody>
               {received.map((r) => (
-                <tr key={r.id} className="clickable" onClick={() => setEditingId(r.id)}>
+                <tr
+                  key={r.id}
+                  className={locked ? undefined : "clickable"}
+                  onClick={locked ? undefined : () => setEditingId(r.id)}
+                >
                   <td>{formatDate(r.paid_on)}</td>
                   <td className="num">{formatBaht(r.amount)}</td>
                   <td className="row-actions">
-                    <button
-                      type="button"
-                      className="ghost icon-action"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setEditingId(r.id);
-                      }}
-                      aria-label={t("edit")}
-                      title={t("edit")}
-                    >
-                      <Icon name="edit" size={15} />
-                    </button>
-                    <ConfirmButton
-                      question={t("confirm_delete_payment")}
-                      className="icon-action danger"
-                      ariaLabel={t("delete")}
-                      confirmLabel={t("delete")}
-                      disabled={busy}
-                      onConfirm={async () => {
-                        setBusy(true);
-                        try {
-                          await deleteLateFeePayment(db, r.id);
-                          await syncContractStatus(db, contractId);
-                          setEditingId(null);
-                          await load();
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                    >
-                      <Icon name="trash" size={15} />
-                    </ConfirmButton>
+                    {!locked && (
+                      <>
+                        <button
+                          type="button"
+                          className="ghost icon-action"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setEditingId(r.id);
+                          }}
+                          aria-label={t("edit")}
+                          title={t("edit")}
+                        >
+                          <Icon name="edit" size={15} />
+                        </button>
+                        <ConfirmButton
+                          question={t("confirm_delete_payment")}
+                          className="icon-action danger"
+                          ariaLabel={t("delete")}
+                          confirmLabel={t("delete")}
+                          disabled={busy}
+                          onConfirm={async () => {
+                            setError(null);
+                            setBusy(true);
+                            try {
+                              await deleteLateFeePayment(db, r.id);
+                              await syncContractStatus(db, contractId);
+                              setEditingId(null);
+                              await load();
+                            } catch (e) {
+                              setError(errorMessage(e, t));
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          <Icon name="trash" size={15} />
+                        </ConfirmButton>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -255,7 +270,7 @@ export default function LateFees({
 
       {/* New money is recorded from the contract page's drawer; this form
           only corrects an entry already made. */}
-      {editing && (
+      {editing && !locked && (
         <section className="paybox">
           <h2>
             {t("edit")} —{" "}

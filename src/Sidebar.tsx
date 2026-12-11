@@ -3,9 +3,10 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import { useApp } from "./context";
 import Icon from "./Icon";
+import { shortcut } from "./keys";
 import { SlidingPill } from "./SlidingIndicator";
 import type { ThemeChoice } from "./theme";
-import { activeInstallments, contractRules, overdueRow, type DashboardRow } from "./db";
+import { activeInstallments, contractRules, onDbWrite, overdueRow, type DashboardRow } from "./db";
 import { contractFlag, outstanding, overdueCount, todayIso } from "./money";
 
 const THEMES: [Exclude<ThemeChoice, "system">, "sun" | "moon" | "sunset"][] = [
@@ -40,7 +41,7 @@ export default function Sidebar({
   onOpenRules: () => void;
   onOpenSettings: () => void;
 }) {
-  const { db, t, theme, setTheme } = useApp();
+  const { db, t, lang, theme, setTheme } = useApp();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
 
@@ -81,6 +82,22 @@ export default function Sidebar({
     contracts: 0,
   });
 
+  // A payment recorded in a drawer changes the counts without changing the
+  // route, so read them again after writes too. One save is several writes;
+  // they settle into one read.
+  const [writes, setWrites] = useState(0);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = onDbWrite(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setWrites((n) => n + 1), 150);
+    });
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }, []);
+
   useEffect(() => {
     let alive = true;
     const today = todayIso();
@@ -116,7 +133,7 @@ export default function Sidebar({
     return () => {
       alive = false;
     };
-  }, [db, pathname, search]);
+  }, [db, pathname, search, writes]);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -160,12 +177,20 @@ export default function Sidebar({
     dragRef.current = null;
     setDragging(false);
     const curW = paneRef.current?.getBoundingClientRect().width ?? width;
+    // The drag wrote the pane's width by hand. Hand it back to React's value,
+    // which may not change (dropped below the minimum and clamped back to
+    // it), and then React would leave the dragged width standing.
+    const settle = (w: number) => {
+      if (paneRef.current) paneRef.current.style.width = `${w}px`;
+    };
     if (curW < COLLAPSE_THRESHOLD) {
+      settle(0);
       setCollapsed(true);
       localStorage.setItem("sidebarCollapsed", "1");
       document.documentElement.style.setProperty("--nav-width", "48px");
     } else {
       const clamped = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(curW)));
+      settle(clamped);
       setWidth(clamped);
       setCollapsed(false);
       localStorage.setItem("sidebarWidth", String(clamped));
@@ -180,7 +205,10 @@ export default function Sidebar({
     navigate(`/?section=${section}`);
   };
 
-  const railClass = ({ isActive }: { isActive: boolean }) => `rail-btn${isActive ? " on" : ""}`;
+  // While the rules are open they are the one lit button: the pill marks only
+  // the first lit one, and two would leave the rules icon unreadable.
+  const railClass = ({ isActive }: { isActive: boolean }) =>
+    `rail-btn${isActive && !rulesOpen ? " on" : ""}`;
   const sideClass = ({ isActive }: { isActive: boolean }) => `side-item${isActive ? " on" : ""}`;
 
   return (
@@ -192,7 +220,7 @@ export default function Sidebar({
         <div className="rail-track" ref={railRef}>
           <SlidingPill
             containerRef={railRef}
-            activeKey={`${pathname}:${rulesOpen}`}
+            activeKey={`${pathname}:${rulesOpen}:${lang}`}
             selector=".rail-btn.on"
             className="rail-indicator"
           />
@@ -261,7 +289,7 @@ export default function Sidebar({
           type="button"
           className="rail-btn"
           onClick={toggleCollapsed}
-          title={`${t("sidebar_toggle")} (⌘B)`}
+          title={`${t("sidebar_toggle")} (${shortcut("B")})`}
           aria-label={t("sidebar_toggle")}
           aria-expanded={!collapsed}
         >
@@ -277,6 +305,7 @@ export default function Sidebar({
         className={`side-pane${collapsed ? " collapsed" : ""}${dragging ? " dragging" : ""}`}
         style={{ width: collapsed ? 0 : `${width}px` }}
         aria-hidden={collapsed}
+        inert={collapsed}
       >
         <div className="side-inner" style={{ width: `${width}px` }}>
           <div className="side-head">
@@ -398,7 +427,7 @@ export default function Sidebar({
 
           <div className="side-foot">
             <div className="seg-group theme-switch" ref={themeSegRef} role="radiogroup" aria-label={t("theme")}>
-              <SlidingPill containerRef={themeSegRef} activeKey={theme} />
+              <SlidingPill containerRef={themeSegRef} activeKey={`${theme}:${lang}`} />
               {THEMES.map(([choice, icon]) => (
                 <button
                   key={choice}

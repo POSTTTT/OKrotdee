@@ -22,7 +22,7 @@ import Icon from "../Icon";
 const STATUSES = ["active", "completed", "repossessed", "cancelled", "refinanced"] as const;
 
 export default function Contracts() {
-  const { db, t } = useApp();
+  const { db, t, lang } = useApp();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [contracts, setContracts] = useState<ContractRow[]>([]);
@@ -82,7 +82,7 @@ export default function Contracts() {
           )}
         </span>
         <div className="seg-group" ref={filterSegRef} role="tablist" aria-label={t("status")}>
-          <SlidingPill containerRef={filterSegRef} activeKey={status} />
+          <SlidingPill containerRef={filterSegRef} activeKey={`${status}:${lang}`} />
           <button
             type="button"
             role="tab"

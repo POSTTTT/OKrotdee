@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import Select from "./Select";
 import Icon from "./Icon";
 import { useApp } from "./context";
-import { daysInMonth, parts, toIso } from "./dates";
+import { ceYear, daysInMonth, parts, toIso } from "./dates";
 
 type Part = "day" | "month" | "year";
 
@@ -52,8 +52,7 @@ export default function DateInput({
   const update = (next: typeof text) => {
     setText(next);
     const [d, m] = [Number(next.day), Number(next.month)];
-    // A Buddhist Era year (2569) is taken as the Christian one it names.
-    const y = Number(next.year) > 2400 ? Number(next.year) - 543 : Number(next.year);
+    const y = ceYear(Number(next.year));
     const whole =
       next.year.length === 4 && m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m);
     const value = whole ? toIso(y, m, d) : "";
@@ -66,7 +65,9 @@ export default function DateInput({
   // A window wide enough for a 72-month contract and for looking back at old ones.
   const years: number[] = [];
   for (let y = thisYear - 10; y <= thisYear + 15; y++) years.push(y);
-  const year = Number(text.year) || thisYear;
+  // In the Christian Era, as daysInMonth counts leap years: 2567 BE is 2024,
+  // a leap year, though 2567 is not.
+  const year = ceYear(Number(text.year) || thisYear);
   const month = Number(text.month) || 1;
 
   const typed = (key: Part, value: string, done: (v: string) => boolean, then?: Part) => {

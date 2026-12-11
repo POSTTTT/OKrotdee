@@ -7,6 +7,7 @@ import { useApp } from "../context";
 import { formatDate } from "../dates";
 import Baht from "../Baht";
 import {
+  activeFeeDues,
   activeInstallments,
   collectedBetween,
   contractRules,
@@ -17,6 +18,7 @@ import {
   contractFlag,
   formatBaht,
   installmentState,
+  monthCollection,
   outstanding,
   overdueCount,
   todayIso,
@@ -165,6 +167,7 @@ export default function Dashboard() {
   const [loaded, setLoaded] = useState(false);
   const [counts, setCounts] = useState({ clients: 0, cars: 0, contracts: 0 });
   const [collected, setCollected] = useState(0);
+  const [feeRows, setFeeRows] = useState<DashboardRow[]>([]);
   const sectionParam = searchParams.get("section");
   const [open, setOpen] = useState<string | null>(
     sectionParam === "flagged" || sectionParam === "overdue" || sectionParam === "due"
@@ -202,9 +205,10 @@ export default function Dashboard() {
     ]).then(([clients, cars, contracts]) => setCounts({ clients, cars, contracts }));
     const [start, end] = monthBounds(today);
     collectedBetween(db, start, end).then(setCollected, () => setCollected(0));
+    activeFeeDues(db).then(setFeeRows, () => setFeeRows([]));
   }, [db, today]);
 
-  const { dueThisMonth, dueThisMonthAll, overdue, flagged } = useMemo(() => {
+  const { dueThisMonth, dueThisMonthAll, overdue, flagged, flaggedOwing } = useMemo(() => {
     const [start, end] = monthBounds(today);
     const owing = (r: DashboardRow) => outstanding(r.amount_due, r.late_fee, r.paid_total) > 0;
 
@@ -216,19 +220,21 @@ export default function Dashboard() {
     }
 
     const inMonth = rows.filter((r) => r.due_date >= start && r.due_date <= end);
+    const flaggedLists = [...byContract.values()].filter(
+      (list) =>
+        contractFlag(overdueCount(list.map(overdueRow), today), contractRules(list[0])) ===
+        "REPOSSESS_ELIGIBLE",
+    );
     return {
       dueThisMonthAll: inMonth,
       dueThisMonth: inMonth.filter(owing),
       overdue: rows.filter((r) => r.due_date < today && owing(r)),
-      flagged: [...byContract.values()]
-        .filter(
-          (list) =>
-            contractFlag(overdueCount(list.map(overdueRow), today), contractRules(list[0])) ===
-            "REPOSSESS_ELIGIBLE",
-        )
-        // list is ordered by due date, so list[0] is installment #1 and is
-        // usually long paid. Show the oldest one still owing money.
-        .map((list) => list.find(owing) ?? list[0]),
+      // list is ordered by due date, so list[0] is installment #1 and is
+      // usually long paid. Show the oldest one still owing money.
+      flagged: flaggedLists.map((list) => list.find(owing) ?? list[0]),
+      // The card's sum is everything these contracts are behind on, not just
+      // the one row shown for each.
+      flaggedOwing: flaggedLists.flat().filter((r) => r.due_date < today && owing(r)),
     };
   }, [rows, today]);
 
@@ -252,7 +258,7 @@ export default function Dashboard() {
       label: t("repossess_eligible"),
       caption: t("contracts"),
       items: flagged,
-      total: sumOwing(flagged),
+      total: sumOwing(flaggedOwing),
       tone: "alarm" as const,
       filled: flagged.length > 0 ? Math.max(1, Math.round((flagged.length / activeCount) * 14)) : 0,
     },
@@ -287,8 +293,7 @@ export default function Dashboard() {
   // many people to ring, and how much money is waiting on them.
   const toCall = new Set([...overdue, ...flagged].map((r) => r.contract_id)).size;
   const waiting = sumOwing(overdue);
-  const dueMonth = dueThisMonthAll.reduce((sum, r) => sum + r.amount_due + r.late_fee, 0);
-  const settledMonth = Math.max(0, dueMonth - sumOwing(dueThisMonth));
+  const month = monthCollection(collected, [...rows, ...feeRows], monthBounds(today)[1]);
   const [headCalls, headWaiting] = [
     toCall > 0 ? t("dash_calls").replace("{n}", String(toCall)) : t("dash_calls_none"),
     waiting > 0 ? t("dash_waiting").split("{amount}") : [t("dash_waiting_none")],
@@ -334,13 +339,13 @@ export default function Dashboard() {
           </strong>
           <small className="faint">
             {t("collected_of").split("{amount}")[0]}
-            <Baht value={dueMonth} />
+            <Baht value={month.target} />
             {t("collected_of").split("{amount}")[1]}
-            {dueMonth > 0 && ` · ${Math.round((settledMonth / dueMonth) * 100)}% ${t("collection_rate")}`}
+            {month.target > 0 && ` · ${Math.round(month.share * 100)}% ${t("collection_rate")}`}
           </small>
           <TickBar
             total={32}
-            filled={dueMonth > 0 ? (settledMonth / dueMonth) * 32 : 0}
+            filled={month.share * 32}
             tone="accent"
             label={t("collection_rate")}
           />

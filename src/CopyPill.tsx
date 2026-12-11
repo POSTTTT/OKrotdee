@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import Icon from "./Icon";
+import { copyText } from "./clipboard";
 import { useApp } from "./context";
 
 /**
@@ -27,10 +28,10 @@ export default function CopyPill({
     };
   }, []);
 
-  const onCopy = (event: MouseEvent<HTMLButtonElement>) => {
+  const onCopy = async (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     event.preventDefault();
-    navigator.clipboard?.writeText(value).catch(() => {});
+    if (!(await copyText(value))) return;
     setCopied(true);
     if (timerRef.current) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => setCopied(false), 1400);

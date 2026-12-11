@@ -26,9 +26,12 @@ const LABEL: Record<PaidKind, string> = {
 export default function PaymentHistory({
   contractId,
   onChange,
+  locked = false,
 }: {
   contractId: number;
   onChange: () => void;
+  /** A closed contract that cannot reopen: what it was paid stays as it is. */
+  locked?: boolean;
 }) {
   const { db, t } = useApp();
   const [entries, setEntries] = useState<PaidEntry[] | undefined>();
@@ -69,8 +72,8 @@ export default function PaymentHistory({
     setError(null);
     setBusy(true);
     try {
-      // Installments first: only they can be refused, and then nothing else of
-      // the payment is gone yet.
+      // Installments first: if one is refused, nothing else of the payment is
+      // gone yet.
       const first = (e: PaidEntry) => Number(e.kind !== "installment");
       for (const e of [...rows].sort((a, b) => first(a) - first(b))) {
         await deletePaidEntry(db, contractId, e);
@@ -104,7 +107,7 @@ export default function PaymentHistory({
     <div className="pay-history">
       <div className="pay-head">
         <h1>{t("payment_history")}</h1>
-        {entries.length > 0 && (
+        {entries.length > 0 && !locked && (
           <button
             type="button"
             className="ghost icon-action"
@@ -130,7 +133,7 @@ export default function PaymentHistory({
       {payments.size === 0 && <p>{t("no_payments")}</p>}
       {/* A payment per line, its total beside it; what the money went to opens on
           a click, so a long history stays one short list. */}
-      {!editing && (
+      {(!editing || locked) && (
         <div className="pay-options">
           {[...payments].map(([k, rows], n) => (
             <Fragment key={k}>
@@ -144,7 +147,7 @@ export default function PaymentHistory({
         </div>
       )}
       {/* The same payments, each deleted whole or one part at a time. */}
-      {editing && (
+      {editing && !locked && (
         <div className="pay-options">
           {[...payments].map(([k, rows], n) => (
             <Fragment key={k}>

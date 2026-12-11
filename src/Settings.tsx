@@ -10,6 +10,7 @@ import Icon, { type IconName } from "./Icon";
 import Modal from "./Modal";
 import { SlidingPill } from "./SlidingIndicator";
 import { backupTo, moveDataTo, showBackups } from "./backup";
+import { copyText } from "./clipboard";
 import { dataDir } from "./datadir";
 import { useApp } from "./context";
 import type { ThemeChoice } from "./theme";
@@ -38,9 +39,9 @@ function PathRow({ label, value }: { label: string; value: string }) {
     };
   }, []);
 
-  const onCopy = () => {
+  const onCopy = async () => {
     if (!value) return;
-    navigator.clipboard?.writeText(value).catch(() => {});
+    if (!(await copyText(value))) return;
     setCopied(true);
     if (timerRef.current) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => setCopied(false), 1400);

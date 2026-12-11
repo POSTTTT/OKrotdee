@@ -28,6 +28,7 @@ import {
 import { formatBaht, generateSchedule, outstanding, toSatang, type Rules } from "../money";
 import Modal from "../Modal";
 import RulesForm from "../RulesForm";
+import { contractTerms, signers } from "../validate";
 import Icon from "../Icon";
 
 export default function ContractForm() {
@@ -119,12 +120,9 @@ export default function ContractForm() {
       refinanced_from: previousId,
     };
     if (!fields.client_id || !fields.car_id) throw new Error("err_choose_client_car");
-    if (fields.installment_count < 1) {
-      throw new Error("err_installment_min_one");
-    }
-    if (fields.installment_amount <= 0) {
-      throw new Error("err_installment_amount_positive");
-    }
+    contractTerms(fields);
+    // The client can be changed after a co-signer was picked.
+    signers(fields.client_id, coIds);
     return fields;
   };
 

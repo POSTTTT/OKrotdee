@@ -2,9 +2,34 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import Modal from "./Modal";
 import { useApp } from "./context";
+import { errorMessage } from "./errors";
 
 const HOLD_MS = 900;
 const HOLD_TICKS = 20;
+
+/** Whether a point lies on a box: a hold dragged off the button lets go. */
+export function pointInside(
+  box: { left: number; right: number; top: number; bottom: number },
+  x: number,
+  y: number,
+): boolean {
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+}
+
+/**
+ * Run the confirmed action, handing a failure to `fail` rather than letting it
+ * escape as an unhandled rejection.
+ */
+export async function runConfirmed(
+  onConfirm: () => void | Promise<void>,
+  fail: (e: unknown) => void,
+): Promise<void> {
+  try {
+    await onConfirm();
+  } catch (e) {
+    fail(e);
+  }
+}
 
 /**
  * A button that asks before it acts. Destructive ("danger") actions require a
@@ -34,6 +59,8 @@ export default function ConfirmButton({
   const [asking, setAsking] = useState(false);
   const [progress, setProgress] = useState(0);
   const [holding, setHolding] = useState(false);
+  // What went wrong, when the action failed and its caller did not say.
+  const [failed, setFailed] = useState<string | null>(null);
   const rafRef = useRef(0);
   const doneRef = useRef(false);
 
@@ -68,13 +95,15 @@ export default function ConfirmButton({
         doneRef.current = true;
         setHolding(false);
         setAsking(false);
-        void onConfirm();
+        void confirm();
         return;
       }
       rafRef.current = requestAnimationFrame(step);
     };
     rafRef.current = requestAnimationFrame(step);
   };
+
+  const confirm = () => runConfirmed(onConfirm, (e) => setFailed(errorMessage(e, t)));
 
   const litCount = Math.round(progress * HOLD_TICKS);
 
@@ -121,6 +150,14 @@ export default function ConfirmButton({
                   event.currentTarget.setPointerCapture(event.pointerId);
                   startHold();
                 }}
+                // Captured, the button keeps the pointer wherever it goes, so
+                // leaving it is checked by hand: off the button, the hold stops.
+                onPointerMove={(event) => {
+                  const box = event.currentTarget.getBoundingClientRect();
+                  if (!pointInside(box, event.clientX, event.clientY)) stopHold();
+                }}
+                // A key held down while focus moves away never gets its keyup here.
+                onBlur={stopHold}
                 onPointerUp={(event) => {
                   event.stopPropagation();
                   stopHold();
@@ -170,7 +207,7 @@ export default function ConfirmButton({
                   onClick={async (event) => {
                     event.stopPropagation();
                     setAsking(false);
-                    await onConfirm();
+                    await confirm();
                   }}
                 >
                   {confirmLabel ?? children}
@@ -188,6 +225,16 @@ export default function ConfirmButton({
               </div>
             </>
           )}
+        </Modal>
+      )}
+      {failed && (
+        <Modal onClose={() => setFailed(null)}>
+          <p className="flash">{failed}</p>
+          <div className="toolbar">
+            <button type="button" onClick={() => setFailed(null)}>
+              {t("close")}
+            </button>
+          </div>
         </Modal>
       )}
     </>

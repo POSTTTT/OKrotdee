@@ -17,6 +17,7 @@ import {
   deleteFeeSchedulePart,
   feePayments,
   feeSchedule,
+  contractLocked,
   contractRuleChanges,
   contractRules,
   getContract,
@@ -42,6 +43,23 @@ import {
 } from "../money";
 import { payment as validatePayment } from "../validate";
 import Icon from "../Icon";
+
+/**
+ * What the page shows under its heading. A down payment on file is corrected
+ * from its tiles, in a dialog. A locked contract (finished, its car on a newer
+ * contract) takes no new fee and no change: with nothing on file there is
+ * nothing to show.
+ */
+export function feeFormView(
+  type: FeeType,
+  hasFee: boolean,
+  editingPart: boolean,
+  locked: boolean,
+): "down-dialog" | "empty" | "hidden" | "part" | "form" {
+  if (type === "down" && hasFee) return "down-dialog";
+  if (locked) return hasFee ? "hidden" : "empty";
+  return editingPart ? "part" : "form";
+}
 
 /**
  * A fee on a contract. Opened as its own page from a link, or handed the
@@ -84,6 +102,8 @@ export default function FeeForm({
   // the fee's own due date.
   const [promised, setPromised] = useState<FeeSchedulePart[]>([]);
   const [ruleChanges, setRuleChanges] = useState<RuleChange[]>([]);
+  // A closed contract that cannot reopen: its down payment is shown, not changed.
+  const [locked, setLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // One write per click: a second click while the first is in flight would
   // record the money twice.
@@ -119,22 +139,25 @@ export default function FeeForm({
   );
 
   useEffect(() => {
-    getContract(db, contractId).then((c) => setContract(c ?? null));
     contractRuleChanges(db, contractId).then(setRuleChanges);
-    if (editingId) {
-      getFee(db, editingId).then((f) => {
-        setFee(f ?? null);
+    const feeRead = editingId
+      ? getFee(db, editingId).then((f) => f ?? null)
+      : type === "down"
+        // A contract has one down payment, so this page always corrects it
+        // rather than adding a second one. Insurance is paid again every year
+        // and starts blank.
+        ? ensureDownFee(db, contractId)
+        : Promise.resolve(null);
+    // Read together: the page waits for the contract, so it never shows a
+    // locked contract as open, or its fee as missing, before both are known.
+    Promise.all([getContract(db, contractId), contractLocked(db, contractId), feeRead]).then(
+      ([c, isLocked, f]) => {
+        setFee(f);
         loadParts(f?.id ?? null);
-      });
-    } else if (type === "down") {
-      // A contract has one down payment, so this page always corrects it
-      // rather than adding a second one. Insurance is paid again every year
-      // and starts blank.
-      ensureDownFee(db, contractId).then((down) => {
-        setFee(down);
-        loadParts(down?.id ?? null);
-      });
-    }
+        setLocked(isLocked);
+        setContract(c ?? null);
+      },
+    );
   }, [db, contractId, type, editingId, loadParts]);
 
   if (type !== "down" && type !== "insurance") return <p>{t("not_found")}</p>;
@@ -158,8 +181,9 @@ export default function FeeForm({
       const paidOn = type === "insurance" ? (fee?.paid_on ?? null) : null;
       // Only an insurance fee carries the police fine, and it may be blank.
       // The client often settles it on a different day, so it has its own date.
+      // A 0 fine is no fine: kept, it would stand unpaid on the contract forever.
       const officerAmount =
-        type === "insurance" && text("officer_amount") ? toSatang(text("officer_amount")) : null;
+        (type === "insurance" && text("officer_amount") && toSatang(text("officer_amount"))) || null;
       const officerPaidOn = officerAmount ? (fee?.officer_paid_on ?? null) : null;
       if (officerAmount) validatePayment(officerAmount, today, today);
       // One of the two must be there; checked on the insurance sum when both are blank.
@@ -397,24 +421,26 @@ export default function FeeForm({
         </h1>
       </div>
       {error && <p className="flash">{error}</p>}
-      {type === "down" && fee
-        ? editingDown && (
-            <Modal onClose={() => close(setEditingDown)}>
-              <h2>{t("down_fee")}</h2>
-              {error && <p className="flash">{error}</p>}
-              {feeForm}
-            </Modal>
-          )
-        : part
-          ? (
-            <section className="paybox">
-              <h2>
-                {t("edit")} — {t(part === "officer" ? "officer_fee" : "insurance_fee")}
-              </h2>
-              {feeForm}
-            </section>
-          )
-          : feeForm}
+      {{
+        "down-dialog": editingDown && (
+          <Modal onClose={() => close(setEditingDown)}>
+            <h2>{t("down_fee")}</h2>
+            {error && <p className="flash">{error}</p>}
+            {feeForm}
+          </Modal>
+        ),
+        empty: <p>{t("none_yet")}</p>,
+        hidden: null,
+        part: (
+          <section className="paybox">
+            <h2>
+              {t("edit")} — {t(part === "officer" ? "officer_fee" : "insurance_fee")}
+            </h2>
+            {feeForm}
+          </section>
+        ),
+        form: feeForm,
+      }[feeFormView(type, fee !== null, part !== undefined, locked)]}
       {type === "down" && fee && editingDue && (
         <Modal
           onClose={() => {
@@ -520,9 +546,14 @@ export default function FeeForm({
                             confirmLabel={t("delete")}
                             disabled={busy}
                             onConfirm={async () => {
-                              await deleteFeeSchedulePart(db, p.id);
-                              await syncContractStatus(db, contractId);
-                              await loadParts(fee.id);
+                              setError(null);
+                              try {
+                                await deleteFeeSchedulePart(db, p.id);
+                                await syncContractStatus(db, contractId);
+                                await loadParts(fee.id);
+                              } catch (e) {
+                                setError(errorMessage(e, t));
+                              }
                             }}
                           >
                             <Icon name="trash" size={15} />
@@ -570,15 +601,17 @@ export default function FeeForm({
             <div className="editable">
               <dt>
                 {t("amount")}
-                <button
-                  type="button"
-                  className="ghost edit icon-action"
-                  onClick={() => setEditingDown(true)}
-                  aria-label={t("edit")}
-                  title={t("edit")}
-                >
-                  <Icon name="edit" size={14} />
-                </button>
+                {!locked && (
+                  <button
+                    type="button"
+                    className="ghost edit icon-action"
+                    onClick={() => setEditingDown(true)}
+                    aria-label={t("edit")}
+                    title={t("edit")}
+                  >
+                    <Icon name="edit" size={14} />
+                  </button>
+                )}
               </dt>
               <dd>{formatBaht(fee.amount)}</dd>
             </div>
@@ -599,18 +632,20 @@ export default function FeeForm({
             <div className={promised.length > 0 ? "rules" : "editable"}>
               <dt>
                 {t("due_date")}
-                <button
-                  type="button"
-                  className="ghost edit icon-action"
-                  onClick={() => {
-                    setSplit(promised.length > 0);
-                    setEditingDue(true);
-                  }}
-                  aria-label={t("edit")}
-                  title={t("edit")}
-                >
-                  <Icon name="edit" size={14} />
-                </button>
+                {!locked && (
+                  <button
+                    type="button"
+                    className="ghost edit icon-action"
+                    onClick={() => {
+                      setSplit(promised.length > 0);
+                      setEditingDue(true);
+                    }}
+                    aria-label={t("edit")}
+                    title={t("edit")}
+                  >
+                    <Icon name="edit" size={14} />
+                  </button>
+                )}
               </dt>
               {promised.length > 0 ? (
                 <dd>
@@ -648,25 +683,30 @@ export default function FeeForm({
                     <td>{formatDate(p.paid_on)}</td>
                     <td className="num">{formatBaht(p.amount)}</td>
                     <td className="row-actions">
-                      <ConfirmButton
-                        question={t("confirm_delete_payment")}
-                        className="icon-action danger"
-                        ariaLabel={t("delete")}
-                        confirmLabel={t("delete")}
-                        disabled={busy}
-                        onConfirm={async () => {
-                          setBusy(true);
-                          try {
-                            await deleteFeePayment(db, p.id);
-                            await syncContractStatus(db, contractId);
-                            await loadParts(fee.id);
-                          } finally {
-                            setBusy(false);
-                          }
-                        }}
-                      >
-                        <Icon name="trash" size={15} />
-                      </ConfirmButton>
+                      {!locked && (
+                        <ConfirmButton
+                          question={t("confirm_delete_payment")}
+                          className="icon-action danger"
+                          ariaLabel={t("delete")}
+                          confirmLabel={t("delete")}
+                          disabled={busy}
+                          onConfirm={async () => {
+                            setError(null);
+                            setBusy(true);
+                            try {
+                              await deleteFeePayment(db, p.id);
+                              await syncContractStatus(db, contractId);
+                              await loadParts(fee.id);
+                            } catch (e) {
+                              setError(errorMessage(e, t));
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          <Icon name="trash" size={15} />
+                        </ConfirmButton>
+                      )}
                     </td>
                   </tr>
                 ))}

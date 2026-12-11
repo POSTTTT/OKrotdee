@@ -283,3 +283,63 @@ export function coverParts<T extends { amount: number }>(
     return { ...part, covered };
   });
 }
+
+/**
+ * The down payment's parts still short, oldest first, each with its own due
+ * date. With no arrangement the whole sum is one part on the fee's date; an
+ * arrangement that promises less than the whole leaves the rest due on the
+ * fee's date too, after the promised parts, which payments fill first.
+ */
+export function downPartsOwing(
+  schedule: { due_on: string; amount: number }[],
+  fee: { due_on: string; amount: number } | undefined,
+  paid: number,
+): { due_on: string; balance: number }[] {
+  const promised = schedule.reduce((sum, p) => sum + p.amount, 0);
+  const parts = [
+    ...schedule,
+    ...(fee && fee.amount > promised ? [{ due_on: fee.due_on, amount: fee.amount - promised }] : []),
+  ];
+  return coverParts(parts, paid).flatMap((p) =>
+    p.covered < p.amount ? [{ due_on: p.due_on, balance: p.amount - p.covered }] : [],
+  );
+}
+
+/**
+ * The month's collection card: everything taken this month, set against that
+ * plus what is still owed by the month's end (earlier arrears included, since
+ * they can still be taken this month). The figure, the total under it and the
+ * bar all come from these two numbers, so they cannot disagree.
+ */
+export function monthCollection(
+  collected: number,
+  rows: { due_date: string; amount_due: number; late_fee: number; paid_total: number }[],
+  monthEnd: string,
+): { collected: number; target: number; share: number } {
+  const owing = rows
+    .filter((r) => r.due_date <= monthEnd)
+    // An overpaid row is not money owed back to the month: it adds nothing.
+    .reduce((sum, r) => sum + Math.max(0, outstanding(r.amount_due, r.late_fee, r.paid_total)), 0);
+  const target = collected + owing;
+  return { collected, target, share: target > 0 ? collected / target : 0 };
+}
+
+/**
+ * One month of the calendar's year view: what is still owed (an overpaid row
+ * counts as nothing owed, so it cannot hide another contract's debt), and how
+ * many installments and fees fall in it. Insurance expiries are neither.
+ */
+export function monthTally(
+  rows: { kind?: string; amount_due: number; late_fee: number; paid_total: number }[],
+): { owed: number; installments: number; fees: number } {
+  let owed = 0;
+  let installments = 0;
+  let fees = 0;
+  for (const r of rows) {
+    if (r.kind === "expiry") continue;
+    owed += Math.max(0, outstanding(r.amount_due, r.late_fee, r.paid_total));
+    if (r.kind) fees += 1;
+    else installments += 1;
+  }
+  return { owed, installments, fees };
+}

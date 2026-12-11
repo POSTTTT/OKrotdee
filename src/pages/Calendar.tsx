@@ -12,7 +12,7 @@ import {
 } from "../db";
 import {
   formatBaht,
-  outstanding,
+  monthTally,
   todayIso,
   type InstallmentState,
 } from "../money";
@@ -247,7 +247,7 @@ export default function Calendar() {
         <span className="period">{heading}</span>
         <span className="actions">
           <span className="views" ref={viewsRef}>
-            <SlidingPill containerRef={viewsRef} activeKey={view} />
+            <SlidingPill containerRef={viewsRef} activeKey={`${view}:${lang}`} />
             {VIEWS.map((v) => (
               <button
                 key={v}
@@ -293,10 +293,7 @@ export default function Calendar() {
             {Array.from({ length: 12 }, (_, i) => {
               const key = `${year}-${String(i + 1).padStart(2, "0")}`;
               const list = byMonth.get(key) ?? [];
-              const owed = list.reduce(
-                (sum, r) => sum + outstanding(r.amount_due, r.late_fee, r.paid_total),
-                0,
-              );
+              const tally = monthTally(list);
               return (
                 <button
                   key={key}
@@ -309,9 +306,10 @@ export default function Calendar() {
                   }}
                 >
                   <span className="n">{intl(lang, { month: "long" }).format(Date.UTC(year, i, 1))}</span>
-                  <strong>{formatBaht(owed)}</strong>
+                  <strong>{formatBaht(tally.owed)}</strong>
                   <small>
-                    {list.filter((r) => r.kind !== "expiry").length} {t("installments")}
+                    {tally.installments} {t("installments")}
+                    {tally.fees > 0 && ` · ${tally.fees} ${t("fees")}`}
                   </small>
                 </button>
               );

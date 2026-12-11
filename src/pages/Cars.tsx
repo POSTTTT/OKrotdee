@@ -13,7 +13,7 @@ import { SlidingPill } from "../SlidingIndicator";
 const STATUSES = ["available", "on_contract", "sold", "repossessed"] as const;
 
 export default function Cars() {
-  const { db, t } = useApp();
+  const { db, t, lang } = useApp();
   const [query, setQuery] = useState("");
   const [importing, setImporting] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -61,7 +61,7 @@ export default function Cars() {
           )}
         </span>
         <div className="seg-group" ref={filterSegRef} role="tablist" aria-label={t("status")}>
-          <SlidingPill containerRef={filterSegRef} activeKey={status} />
+          <SlidingPill containerRef={filterSegRef} activeKey={`${status}:${lang}`} />
           <button
             type="button"
             role="tab"
@@ -119,7 +119,7 @@ export default function Cars() {
             ))}
             {cars.length === 0 && (
               <tr>
-                <td colSpan={6}>{t("none_yet")}</td>
+                <td colSpan={6}>{query || status ? t("no_results") : t("none_yet")}</td>
               </tr>
             )}
           </tbody>

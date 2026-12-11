@@ -31,6 +31,9 @@ export default function RollingText({
         const posFromRight = text.length - idx;
         return (
           <span key={`d-${posFromRight}`} className="roll-digit-col" aria-hidden="true">
+            {/* Unseen, in the flow: gives the column its width and the text's
+                own baseline, so it lines up with the satang beside it. */}
+            <span className="roll-digit-ghost">{ch}</span>
             <span
               className="roll-digit-track"
               style={{ transform: `translate3d(0, ${-digit * 1.25}em, 0)` }}

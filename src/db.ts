@@ -95,6 +95,31 @@ export function openDatabase(): Promise<Db> {
   return opening;
 }
 
+const writeListeners = new Set<() => void>();
+
+/**
+ * Be told after each write to the database, so a view that stays on screen
+ * across pages (the sidebar's counts) can read again. Returns the unsubscribe.
+ */
+export function onDbWrite(listener: () => void): () => void {
+  writeListeners.add(listener);
+  return () => {
+    writeListeners.delete(listener);
+  };
+}
+
+/** The same database, telling the write listeners after each execute. */
+export function notifyingWrites(db: Db): Db {
+  return {
+    select: (sql, params) => db.select(sql, params),
+    async execute(sql, params) {
+      const result = await db.execute(sql, params);
+      for (const listener of writeListeners) listener();
+      return result;
+    },
+  };
+}
+
 async function openOnce(): Promise<Db> {
   const dir = await dataDir();
   // An external disk that is not plugged in would otherwise be treated as an
@@ -120,7 +145,7 @@ async function openOnce(): Promise<Db> {
   await database.execute("PRAGMA foreign_keys = ON");
 
   await upgrade(db);
-  return db;
+  return notifyingWrites(db);
 }
 
 /**
@@ -314,6 +339,8 @@ export async function setContractRules(
 ): Promise<void> {
   checkRules(rules);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startsOn)) throw new Error("err_rules_invalid");
+  // New rules can charge late fees the closed contract could never collect.
+  await checkContractCanReopen(db, contractId);
   await db.execute(
     "INSERT INTO contract_rule_changes (contract_id, starts_on, grace_days," +
       " late_fee_percent, repossess_after, down_fee_percent, created_at)" +
@@ -896,18 +923,11 @@ export async function contractProgress(
   db: Db,
   today: string,
 ): Promise<Map<number, ContractProgress>> {
-  const rows = await db.select<{
-    contract_id: number;
-    due_date: string;
-    amount_due: number;
-    late_fee: number;
-    paid_total: number;
-  }>(
-    "SELECT i.contract_id, i.due_date, i.amount_due, i.late_fee," +
-      " COALESCE(SUM(p.amount), 0) AS paid_total" +
-      " FROM installments i" +
-      " LEFT JOIN payments p ON p.installment_id = i.id" +
-      " GROUP BY i.id",
+  // Money paid past one installment covers the next ones, as on the contract
+  // page, so both count the same installments paid.
+  const rows = carryOverpayments(
+    await db.select<InstallmentRow>(INSTALLMENTS_SQL("1 = 1")),
+    await db.select<Payment>("SELECT * FROM payments ORDER BY id"),
   );
   const map = new Map<number, ContractProgress>();
   for (const r of rows) {
@@ -1125,13 +1145,31 @@ async function carMovedOn(db: Db, contract: ContractRow): Promise<boolean> {
  * whose car has gone to another: it could not be reopened to collect it.
  */
 async function checkCanReopen(db: Db, installmentId: number): Promise<void> {
-  const [contract] = await db.select<ContractRow>(
-    "SELECT c.* FROM contracts c JOIN installments i ON i.contract_id = c.id WHERE i.id = ?",
+  const [row] = await db.select<{ contract_id: number }>(
+    "SELECT contract_id FROM installments WHERE id = ?",
     [installmentId],
   );
-  if (contract?.status === "completed" && (await carMovedOn(db, contract))) {
-    throw new Error("err_contract_car_moved");
-  }
+  if (row) await checkContractCanReopen(db, row.contract_id);
+}
+
+/**
+ * Whether a contract is closed for good: finished, with its car gone on to a
+ * newer contract, so nothing that leaves money owing on it can be collected.
+ */
+export async function contractLocked(db: Db, contractId: number): Promise<boolean> {
+  const contract = await getContract(db, contractId);
+  return contract?.status === "completed" && (await carMovedOn(db, contract));
+}
+
+/** The same refusal as checkCanReopen, for a change to the whole contract. */
+async function checkContractCanReopen(db: Db, contractId: number): Promise<void> {
+  if (await contractLocked(db, contractId)) throw new Error("err_contract_car_moved");
+}
+
+/** The same refusal, for a change to one fee. */
+async function checkFeeCanReopen(db: Db, feeId: number): Promise<void> {
+  const fee = await getFee(db, feeId);
+  if (fee) await checkContractCanReopen(db, fee.contract_id);
 }
 
 /**
@@ -1496,6 +1534,19 @@ export async function saveFee(
   fields: FeeFields,
   id: number | null = null,
 ): Promise<void> {
+  // A fine of 0 is no fine: kept as 0, it read as an officer fee never paid.
+  fields = { ...fields, officer_amount: fields.officer_amount || null };
+  const before = id ? await getFee(db, id) : undefined;
+  // Anything that leaves more owing: a new fee, a larger sum, a payment taken
+  // off, or an earlier date the down payment's late fee is counted from.
+  const owesMore =
+    !before ||
+    fields.amount > before.amount ||
+    (fields.officer_amount ?? 0) > (before.officer_amount ?? 0) ||
+    (fields.amount > 0 && before.paid_on != null && !fields.paid_on) ||
+    (Boolean(fields.officer_amount) && before.officer_paid_on != null && !fields.officer_paid_on) ||
+    fields.due_on < before.due_on;
+  if (owesMore) await checkContractCanReopen(db, before?.contract_id ?? contractId);
   if (id) {
     await db.execute(
       "UPDATE fees SET type = ?, due_on = ?, paid_on = ?, amount = ?," +
@@ -1533,6 +1584,12 @@ export async function saveFee(
 }
 
 export async function deleteFee(db: Db, id: number): Promise<void> {
+  // A down payment deleted comes back unpaid the next time it is read.
+  await checkFeeCanReopen(db, id);
+  // The pooled connections may not all enforce foreign keys, so what hangs off
+  // the fee goes first, by hand, as deleteContract does.
+  await db.execute("DELETE FROM fee_payments WHERE fee_id = ?", [id]);
+  await db.execute("DELETE FROM fee_schedule WHERE fee_id = ?", [id]);
   await db.execute("DELETE FROM fees WHERE id = ?", [id]);
 }
 
@@ -1568,6 +1625,8 @@ export async function addFeeSchedulePart(
   dueOn: string,
   amount: number,
 ): Promise<void> {
+  // Promised dates decide the down payment's late fee.
+  await checkFeeCanReopen(db, feeId);
   await checkPromised(db, feeId, amount);
   await db.execute(
     "INSERT INTO fee_schedule (fee_id, due_on, amount, created_at) VALUES (?, ?, ?, ?)",
@@ -1582,6 +1641,7 @@ export async function updateFeeSchedulePart(
   amount: number,
 ): Promise<void> {
   const [part] = await db.select<FeeSchedulePart>("SELECT * FROM fee_schedule WHERE id = ?", [id]);
+  await checkFeeCanReopen(db, part.fee_id);
   await checkPromised(db, part.fee_id, amount - part.amount);
   await db.execute("UPDATE fee_schedule SET due_on = ?, amount = ? WHERE id = ?", [
     dueOn,
@@ -1591,6 +1651,8 @@ export async function updateFeeSchedulePart(
 }
 
 export async function deleteFeeSchedulePart(db: Db, id: number): Promise<void> {
+  const [part] = await db.select<FeeSchedulePart>("SELECT * FROM fee_schedule WHERE id = ?", [id]);
+  if (part) await checkFeeCanReopen(db, part.fee_id);
   await db.execute("DELETE FROM fee_schedule WHERE id = ?", [id]);
 }
 
@@ -1627,6 +1689,8 @@ export async function addFeePayment(
 }
 
 export async function deleteFeePayment(db: Db, id: number): Promise<void> {
+  const [payment] = await db.select<FeePayment>("SELECT * FROM fee_payments WHERE id = ?", [id]);
+  if (payment) await checkFeeCanReopen(db, payment.fee_id);
   await db.execute("DELETE FROM fee_payments WHERE id = ?", [id]);
 }
 
@@ -1703,6 +1767,8 @@ export async function saveLateFeePayment(
   createdAt = nowIso(),
 ): Promise<void> {
   if (id) {
+    const before = await getLateFeePayment(db, id);
+    if (before && fields.amount < before.amount) await checkContractCanReopen(db, before.contract_id);
     await db.execute(
       "UPDATE late_fee_payments SET paid_on = ?, amount = ?, note = ? WHERE id = ?",
       [fields.paid_on, fields.amount, fields.note, id],
@@ -1717,6 +1783,8 @@ export async function saveLateFeePayment(
 }
 
 export async function deleteLateFeePayment(db: Db, id: number): Promise<void> {
+  const before = await getLateFeePayment(db, id);
+  if (before) await checkContractCanReopen(db, before.contract_id);
   await db.execute("DELETE FROM late_fee_payments WHERE id = ?", [id]);
 }
 
@@ -1826,6 +1894,8 @@ export async function deletePaidEntry(
   contractId: number,
   { id, kind }: Pick<PaidEntry, "id" | "kind">,
 ): Promise<void> {
+  // Whatever it paid is owed again, which a closed contract cannot collect.
+  await checkContractCanReopen(db, contractId);
   if (kind === "installment") await deletePayment(db, id);
   else if (kind === "down") await deleteFeePayment(db, id);
   // These two are paid in one go, marked on the charge itself, which stays.
@@ -1974,11 +2044,21 @@ export async function insuranceExpiries(db: Db): Promise<DashboardRow[]> {
   return rows;
 }
 
-/** Satang received between two ISO dates, inclusive. */
+/**
+ * Satang received between two ISO dates, inclusive, whatever it paid: the
+ * months, the down payment, insurance and officer fees, and both late fees,
+ * as paymentHistory lists them.
+ */
 export async function collectedBetween(db: Db, start: string, end: string): Promise<number> {
   const rows = await db.select<{ total: number }>(
-    "SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE paid_on BETWEEN ? AND ?",
-    [start, end],
+    "SELECT COALESCE(SUM(amount), 0) AS total FROM (" +
+      " SELECT amount FROM payments WHERE paid_on BETWEEN ? AND ?" +
+      " UNION ALL SELECT amount FROM fee_payments WHERE paid_on BETWEEN ? AND ?" +
+      " UNION ALL SELECT amount FROM fees WHERE type = 'insurance' AND paid_on BETWEEN ? AND ?" +
+      " UNION ALL SELECT officer_amount FROM fees" +
+      " WHERE officer_amount IS NOT NULL AND officer_paid_on BETWEEN ? AND ?" +
+      " UNION ALL SELECT amount FROM late_fee_payments WHERE paid_on BETWEEN ? AND ?)",
+    [start, end, start, end, start, end, start, end, start, end],
   );
   return rows[0]?.total ?? 0;
 }
