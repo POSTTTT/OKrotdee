@@ -74,7 +74,9 @@ export default function Calendar() {
   const calGridRef = useRef<HTMLDivElement>(null);
   const { rect: calRing, animated: calRingAnimated } = useSlidingRect(
     calGridRef,
-    ".day.pick.selected",
+    // With no day picked the ring waits unseen on today, so that the first
+    // pick has somewhere to slide from.
+    selectedDay ? ".day.pick.selected" : ".day.pick.today",
     [selectedDay, view, at],
   );
 
@@ -328,6 +330,7 @@ export default function Calendar() {
                 style={{
                   width: `${calRing.w}px`,
                   height: `${calRing.h}px`,
+                  opacity: selectedDay ? 1 : 0,
                   transform: `translate3d(${calRing.x}px, ${calRing.y}px, 0)`,
                 }}
               />

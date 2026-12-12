@@ -78,8 +78,10 @@ export default function App() {
           </div>
         )}
         {/* Keyed on the path so every screen is drawn fresh, and the eye is
-            told a new page arrived rather than having to read the heading. */}
-        <div className="route" key={pathname}>
+            told a new page arrived rather than having to read the heading.
+            Updates is one screen whichever version is open: redrawn, its rail
+            would have no marker to slide. */}
+        <div className="route" key={pathname.startsWith("/updates") ? "/updates" : pathname}>
           {/* Keyed with the route, so leaving a broken screen clears it. */}
           <ErrorBoundary t={t}>
           <Routes>

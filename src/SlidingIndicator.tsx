@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 interface Rect {
   x: number;
@@ -20,6 +20,11 @@ export function useSlidingRect(
 ) {
   const [rect, setRect] = useState<Rect>({ x: 0, y: 0, w: 0, h: 0, visible: false });
   const readyRef = useRef(false);
+  // React attaches a parent's ref after its children's layout effects, so a
+  // pill inside its container finds none on the first pass. Measured again once
+  // mounted, it is there to slide from on the first click, not the second.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -60,7 +65,7 @@ export function useSlidingRect(
     ro.observe(container);
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, mounted]);
 
   return { rect, animated: readyRef.current };
 }

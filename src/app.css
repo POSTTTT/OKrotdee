@@ -256,7 +256,7 @@ input, textarea { caret-color: var(--accent); }
 * { scrollbar-color: var(--line-strong) transparent; scrollbar-width: thin; }
 
 a { color: inherit; text-underline-offset: 0.2em; }
-:focus-visible {
+:where(:root:not([data-input="pointer"])) :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
@@ -3321,11 +3321,14 @@ input, textarea { caret-color: var(--focus); }
 /* Icons drawn by <Icon>: they take the text colour and sit on its line. */
 .i { flex: none; vertical-align: -0.15em; }
 
-:focus-visible {
+:where(:root:not([data-input="pointer"])) :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
+/* On the mouse the ring only marks what a dialog focused by itself as it
+   opened; the first key pressed brings it back. See motion.ts. */
+:where([data-input="pointer"]) :focus-visible { outline: none; }
 input:focus, select:focus, textarea:focus,
 .date-input:has(:focus) {
   border-color: var(--focus);
@@ -4565,12 +4568,15 @@ ul.counts .section button:active {
   border-radius: var(--radius);
   box-shadow: 0 0 0 1.5px var(--focus), 0 0 0 5px var(--focus-glow);
   pointer-events: none;
+  /* In a month without today there is nowhere to slide from: it fades in. */
+  animation: backdrop-in 140ms var(--ease-out);
 }
 .cal-ring.animated {
   transition:
     transform 210ms var(--ease-out),
     width 210ms var(--ease-out),
-    height 210ms var(--ease-out);
+    height 210ms var(--ease-out),
+    opacity 120ms var(--ease-out);
 }
 .calendar:has(> .cal-ring) .day.pick.selected {
   box-shadow: none;

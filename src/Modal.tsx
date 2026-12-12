@@ -66,11 +66,19 @@ export default function Modal({
     }, side ? 200 : 160);
   };
 
+  // The "!" beside a label is help, not the way in: opening on it popped its
+  // tip over the form. The caret goes to the field instead.
+  const skipInfo = () => {
+    if (!document.activeElement?.classList.contains("info")) return;
+    ref.current?.querySelector<HTMLElement>("input:not([type=hidden]), textarea")?.focus();
+  };
+
   useEffect(() => {
     if (!side) {
       // showModal, not the open attribute: only showModal gives the top layer,
       // the backdrop, and Escape.
       ref.current?.showModal();
+      skipInfo();
       return () => {
         if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
       };
@@ -79,6 +87,7 @@ export default function Modal({
     // make room and stays in use. So no showModal, and Escape is ours to keep;
     // a question dialog open over it takes its own Escape first.
     ref.current?.show();
+    skipInfo();
     openDrawers += 1;
     drawerCounted.current = true;
     document.documentElement.classList.add("drawer-open");

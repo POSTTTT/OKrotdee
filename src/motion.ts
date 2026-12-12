@@ -1,6 +1,7 @@
 /**
  * Delegated micro-motion listeners: pointer-reactive specular coordinates on
- * elevated cards and origin-anchored press ripples on tactile action buttons.
+ * elevated cards, origin-anchored press ripples on tactile action buttons, and
+ * whether the staff are on the mouse or the keyboard, for the focus ring.
  * Runs outside React so hover/click feedback never triggers re-renders.
  */
 
@@ -31,6 +32,21 @@ let installed = false;
 export function installMotionListeners(): void {
   if (installed || typeof document === "undefined") return;
   installed = true;
+
+  // An opening dialog focuses its first button, and WebKit rings it even when
+  // the mouse opened it. The stylesheet drops that ring while this says pointer.
+  const root = document.documentElement;
+  root.dataset.input = "pointer";
+  document.addEventListener("pointerdown", () => (root.dataset.input = "pointer"), true);
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      // A shortcut, such as taking a screenshot, is not moving around the page.
+      if (event.metaKey || /^(Shift|Control|Alt|Meta)$/.test(event.key)) return;
+      root.dataset.input = "keyboard";
+    },
+    true,
+  );
 
   let frame = 0;
   let pendingTarget: HTMLElement | null = null;
