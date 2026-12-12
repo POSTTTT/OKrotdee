@@ -6,7 +6,7 @@
  */
 
 const SPECULAR_SELECTOR =
-  ".bento > .card, ul.counts > li.section, .route > dl.facts > div, .update-ver-card";
+  ".bento > .card, ul.counts > li.section, .route > dl.facts > div:not(.stacked), .route > dl.facts > .stacked > div, .update-ver-card";
 
 const RIPPLE_SELECTOR =
   ".hero-actions .button, .toolbar.action-bar button, .pay-submit-btn, .quick-chip, ul.counts .section button, .update-ver-card, button.add-more";

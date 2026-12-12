@@ -5361,10 +5361,12 @@ dialog.modal[data-closing="true"]::backdrop {
   to { transform: translateX(100%); }
 }
 
-/* 2. Pointer-reactive specular depth & tactile lift on hero / KPI / queue / version cards */
+/* 2. Pointer-reactive specular depth & tactile lift on hero / KPI / queue / version cards.
+   Two cards stacked in one column each lift alone, not their wrapper. */
 .bento > .card,
 ul.counts > li.section,
-.route > dl.facts > div,
+.route > dl.facts > div:not(.stacked),
+.route > dl.facts > .stacked > div,
 .update-ver-card {
   position: relative;
   overflow: hidden;
@@ -5377,7 +5379,8 @@ ul.counts > li.section,
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .bento > .card::before,
   ul.counts > li.section::before,
-  .route > dl.facts > div::before,
+  .route > dl.facts > div:not(.stacked)::before,
+  .route > dl.facts > .stacked > div::before,
   .update-ver-card::before {
     content: "";
     position: absolute;
@@ -5402,13 +5405,15 @@ ul.counts > li.section,
   }
   .bento > .card:hover::before,
   ul.counts > li.section:hover::before,
-  .route > dl.facts > div:hover::before,
+  .route > dl.facts > div:not(.stacked):hover::before,
+  .route > dl.facts > .stacked > div:hover::before,
   .update-ver-card:hover::before {
     opacity: 1;
   }
   .bento > .card:hover,
   ul.counts > li.section:hover,
-  .route > dl.facts > div:hover,
+  .route > dl.facts > div:not(.stacked):hover,
+  .route > dl.facts > .stacked > div:hover,
   .update-ver-card:hover {
     transform: translateY(-2px);
     box-shadow: var(--shadow-lift);
