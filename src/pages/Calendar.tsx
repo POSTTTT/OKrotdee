@@ -384,30 +384,6 @@ export default function Calendar() {
           </div>
         )}
 
-        {(view === "month" || view === "week") && selectedDay && (
-          <div className="cal-day-bar">
-            <strong>{formatDate(selectedDay)}</strong>
-            <span className="cal-day-actions">
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => {
-                  setDir("");
-                  setFrom(view);
-                  setAt(selectedDay);
-                  setSelectedDay(null);
-                  setView("day");
-                }}
-              >
-                {t("open_day")}
-              </button>
-              <button type="button" className="ghost" onClick={() => setSelectedDay(null)}>
-                {t("clear_day")}
-              </button>
-            </span>
-          </div>
-        )}
-
         {/* A single day is already this list, above. */}
         {view !== "day" && sections}
       </div>

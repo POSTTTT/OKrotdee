@@ -2084,36 +2084,245 @@ form.stack > .field:has(.rules-box) { grid-column: 1 / -1; }
 
 /* ---------- Update notes ---------- */
 
-/* One version per sheet, read like the printed notes it replaces: a centred
-   title, then numbered changes, each with its screenshot above the words. */
+.pagehead.updates-head {
+  justify-content: space-between;
+}
+.updates-head-left {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.updates-installed-meta {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  padding: 0.3rem 0.65rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+/* Master-detail changelog: sticky version rail on the left, full release
+   notes sheet on the right so opening Updates shows real content immediately. */
+.updates-shell {
+  display: grid;
+  grid-template-columns: 18rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s5);
+}
+.updates-rail {
+  position: sticky;
+  top: var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  max-height: calc(100vh - 7rem);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.updates-rail-label {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  padding: 0 var(--s2);
+}
+.updates-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.update-ver-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.85rem 0.95rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  text-decoration: none;
+  color: var(--ink);
+  transition:
+    border-color var(--speed) var(--ease-out),
+    background var(--speed) var(--ease-out),
+    box-shadow var(--speed) var(--ease-out);
+}
+.update-ver-card:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow);
+}
+.update-ver-card:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-glow);
+}
+.update-ver-card.on {
+  border-color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.update-ver-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.update-ver-num {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.update-ver-tags {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.update-ver-preview {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.update-ver-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+  margin-top: 0.1rem;
+}
+.update-ver-caution {
+  color: var(--alarm);
+  font-family: var(--display);
+  font-weight: 500;
+}
+.updates-reader {
+  min-width: 0;
+}
+
+/* One version per sheet: clean editorial header, jump links, then numbered
+   changes with framed screenshots. */
 article.update {
-  max-width: 52rem;
+  max-width: 54rem;
   margin: 0 auto var(--s7);
   padding: var(--s6);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.updates-reader article.update {
+  margin: 0 0 var(--s7);
+  max-width: none;
 }
 /* In a dialog the dialog is already the sheet. */
-dialog.modal article.update { max-width: none; margin: 0; padding: 0; border: 0; }
+dialog.modal article.update {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
 article.update > .title {
-  text-align: center;
   padding-bottom: var(--s4);
   border-bottom: 1px solid var(--line);
 }
-article.update > .title h1 { margin: 0; justify-content: center; color: var(--accent); }
-article.update > .title p { margin: var(--s1) 0 0; color: var(--ink-soft); }
+article.update > .title .title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+article.update > .title .title-eyebrow {
+  margin: 0 0 0.15rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+article.update > .title h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+article.update > .title .title-tags {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding-top: 0.25rem;
+}
+.update-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: var(--s4);
+}
+.update-jump {
+  padding: 0.32rem 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background var(--speed) var(--ease-out),
+    color var(--speed) var(--ease-out),
+    border-color var(--speed) var(--ease-out);
+}
+.update-jump:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+  background: var(--accent-wash);
+}
+.update-jump:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-glow);
+}
+.update-jump.caution {
+  color: var(--alarm);
+  background: var(--alarm-wash);
+  border-color: var(--alarm-edge);
+}
+.update-jump.caution:hover {
+  border-color: var(--alarm);
+  color: var(--alarm-ink);
+}
+
 /* Read before updating: set apart from the notes like any other warning. */
 article.update section.caution {
   margin-top: var(--s6);
-  padding: var(--s2) var(--s5) var(--s4);
+  padding: var(--s4) var(--s5);
   background: var(--alarm-wash);
-  border: 1px solid var(--alarm);
+  border: 1px solid var(--alarm-edge);
   border-radius: var(--radius);
 }
-article.update section.caution h2 { margin-top: var(--s3); color: var(--alarm); }
-/* What the notes hold, before the notes: sections with their changes under
-   them, each a way straight to it. */
+article.update section.caution h2 {
+  margin-top: 0;
+  padding-bottom: var(--s2);
+  border-bottom-color: var(--alarm-edge);
+  color: var(--alarm);
+}
+
+/* What the notes hold, before the notes: used in the first-open modal. */
 nav.outline {
   margin: var(--s5) 0 0;
   padding: var(--s4) var(--s5);
@@ -2135,9 +2344,9 @@ nav.outline button.ghost {
 }
 nav.outline ol ol button.ghost { font-weight: 400; color: var(--ink); }
 nav.outline button.ghost:hover { text-decoration: underline; background: none; }
-article.update [id^="note-"] { scroll-margin-top: 4.5rem; }
-/* On its own page: the outline in a column of its own, kept in view while the
-   notes scroll past. A narrow window puts it back above them. */
+article.update [id^="note-"] { scroll-margin-top: 2rem; }
+
+/* In the first-open modal: the outline stays in view beside the notes. */
 .update-layout {
   display: grid;
   grid-template-columns: 16rem minmax(0, 52rem);
@@ -2154,8 +2363,6 @@ nav.outline.side {
   overflow-y: auto;
   font-size: 0.92rem;
 }
-/* The first-open dialog widens to hold the outline beside the notes, which
-   stays in view as the dialog scrolls. */
 @media (min-width: 62rem) {
   dialog.modal:has(.update-layout) { width: min(70rem, calc(100vw - var(--s8))); }
   dialog.modal .update-layout { grid-template-columns: 15rem minmax(0, 1fr); }
@@ -2164,26 +2371,69 @@ nav.outline.side {
 @media (max-width: 62rem) {
   .update-layout { grid-template-columns: minmax(0, 1fr); }
   nav.outline.side { position: static; max-height: none; }
+  .updates-shell { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+  .updates-rail {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+  .updates-list {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: var(--s1);
+  }
+  .update-ver-card {
+    flex: 0 0 14.5rem;
+  }
 }
+
 article.update h2 {
   margin: var(--s6) 0 var(--s3);
-  text-align: center;
-  text-decoration: underline;
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 1.15rem;
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  text-decoration: none;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+article.update .update-body > h2:first-child {
+  margin-top: var(--s5);
+}
+article.update h3 {
+  margin: var(--s3) 0 var(--s2);
+  font-size: 1.06rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
-article.update h3 { margin: var(--s3) 0 var(--s2); font-size: 1.05rem; }
-article.update li { margin: var(--s1) 0; }
-article.update > div:not(.title) > ol > li { margin-bottom: var(--s5); }
+article.update ul,
+article.update ol {
+  padding-left: var(--s5);
+}
+article.update li {
+  margin: 0.3rem 0;
+  line-height: 1.6;
+}
+article.update .update-body > ol > li {
+  margin-bottom: var(--s5);
+}
+article.update .update-body > ol > li + li {
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
 article.update img {
   display: block;
   width: 100%;
   height: auto;
   margin: var(--s3) 0;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
 }
 
 /* ---------- Payment drawer ---------- */
@@ -3038,22 +3288,6 @@ dialog.modal:has(.confirm-hold-card) .close {
   font-weight: 700;
 }
 
-.cal-day-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s3);
-  margin-top: var(--s4);
-  padding: var(--s2) var(--s4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.cal-day-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-}
 
 @media (max-width: 720px) {
   .side-pane { display: none; }
@@ -3382,7 +3616,6 @@ dialog.modal.drawer { border: 0; box-shadow: var(--shadow); }
 .calendar .day.today { background: var(--surface); }
 .calendar .day.today .n { background: var(--action); color: var(--action-ink); }
 .calendar .day.selected { background: var(--surface); box-shadow: 0 0 0 1.5px var(--focus), 0 0 0 5px var(--focus-glow); }
-.cal-day-bar { border: 0; border-radius: var(--radius-lg); box-shadow: var(--shadow); }
 
 /* ---------- Dashboard ---------- */
 
@@ -4171,11 +4404,6 @@ button.party.pick:hover:not(.locked) .pick-chevron {
     animation: tick-in 220ms var(--ease-out) backwards;
   }
 
-  /* Calendar selected-day bar */
-  .cal-day-bar {
-    animation: card-in 200ms var(--ease-out) backwards;
-  }
-
   /* Payment drawer part input reveal & floating action bar */
   .drawer-form .pay-option input.part {
     animation: part-in 160ms var(--ease-out) backwards;
@@ -4186,7 +4414,6 @@ button.party.pick:hover:not(.locked) .pick-chevron {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cal-day-bar,
   .terms-summary,
   .toolbar.action-bar {
     animation: arrive 140ms ease;
