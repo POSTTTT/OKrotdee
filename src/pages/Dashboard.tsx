@@ -288,6 +288,13 @@ export default function Dashboard() {
     },
   ];
   const shown = sections.find((s) => s.key === open) ?? null;
+  // Keep the last open section mounted while the accordion glides shut so the
+  // table folds cleanly instead of vanishing on the first frame.
+  const [lastKey, setLastKey] = useState<string | null>(open);
+  useEffect(() => {
+    if (open) setLastKey(open);
+  }, [open]);
+  const panelSection = shown ?? sections.find((s) => s.key === lastKey) ?? null;
 
   // The headline answers the one question the staff open the app with: how
   // many people to ring, and how much money is waiting on them.
@@ -391,18 +398,22 @@ export default function Dashboard() {
           </li>
         ))}
       </ul>
-      {shown && (
-        /* Keyed on the section so moving from one list to the next opens
-           again, instead of the rows changing under a panel that never
-           moved. */
-        <div className="panel" key={shown.key}>
-          {shown.key === "overdue" ? (
-            <GroupedRows items={shown.items} />
-          ) : (
-            <DueRows items={shown.items} />
+      <div className={`panel-accordion${shown ? " open" : ""}`} aria-hidden={!shown} inert={!shown}>
+        <div className="panel-accordion-inner">
+          {panelSection && (
+            /* Keyed on the section so moving from one list to the next opens
+               again, instead of the rows changing under a panel that never
+               moved. */
+            <div className="panel" key={panelSection.key}>
+              {panelSection.key === "overdue" ? (
+                <GroupedRows items={panelSection.items} />
+              ) : (
+                <DueRows items={panelSection.items} />
+              )}
+            </div>
           )}
         </div>
-      )}
+      </div>
     </>
   );
 }

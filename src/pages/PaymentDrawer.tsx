@@ -527,7 +527,7 @@ export default function PaymentDrawer({
         {received > 0 && !Number.isNaN(received) && !Number.isNaN(assigned) && (
           <div className="alloc-meter" aria-hidden="true">
             <span
-              className={`alloc-fill${left === 0 && picked.length > 0 ? " exact" : left < 0 ? " over" : ""}`}
+              className={`alloc-fill${left === 0 && picked.length > 0 ? " exact" : left < 0 ? " over" : ""}${savedOk ? " shimmer" : ""}`}
               style={{ transform: `scaleX(${Math.max(0, Math.min(1, assigned / received))})` }}
             />
           </div>

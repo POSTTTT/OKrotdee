@@ -74,6 +74,9 @@ export default function ContractDetail() {
   const [history, setHistory] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [noteCount, setNoteCount] = useState(0);
+  const [islandExpanded, setIslandExpanded] = useState(false);
+  const prevNoteCount = useRef(0);
+  const [noteBump, setNoteBump] = useState(false);
   // The down payment and the two late fees open over the contract, like a
   // payment does, rather than as pages of their own.
   const [panel, setPanel] = useState<"down" | "installment" | "late-down" | null>(null);
@@ -143,7 +146,13 @@ export default function ContractDetail() {
       down ? (await feePayments(db, down.id)).reduce((sum, p) => sum + p.amount, 0) : 0,
     );
     setDownSchedule(down ? await feeSchedule(db, down.id) : []);
-    setNoteCount((await contractNotes(db, contractId)).length);
+    const nextNotes = (await contractNotes(db, contractId)).length;
+    if (prevNoteCount.current > 0 && nextNotes > prevNoteCount.current) {
+      setNoteBump(false);
+      requestAnimationFrame(() => setNoteBump(true));
+    }
+    prevNoteCount.current = nextNotes;
+    setNoteCount(nextNotes);
     const total = (rows: { amount: number }[]) => rows.reduce((sum, r) => sum + r.amount, 0);
     setLateFeePaid(total(await lateFeePayments(db, contractId, "installment")));
     setDownFinePaid(total(await lateFeePayments(db, contractId, "down")));
@@ -247,6 +256,13 @@ export default function ContractDetail() {
   const lateTotal = installments.reduce((sum, i) => sum + lateTimes(i), 0);
   const lateFeeTotal = installments.reduce(
     (sum, i) => sum + lateFee(i.amount_due, lateTimes(i), rulesFor(i.due_date)),
+    0,
+  );
+  const overdueInstallments = installments.filter(
+    (i) => i.due_date < today && outstanding(i.amount_due, i.late_fee, i.paid_total) > 0,
+  );
+  const overdueOwing = overdueInstallments.reduce(
+    (sum, i) => sum + outstanding(i.amount_due, i.late_fee, i.paid_total),
     0,
   );
 
@@ -665,10 +681,42 @@ export default function ContractDetail() {
           reason: nothing fixed inside a page that slides in. */}
       {createPortal(
         <div className="toolbar action-bar">
+          {contract.status === "active" && (
+            <>
+              <button
+                type="button"
+                className={`island-status${islandExpanded ? " expanded" : ""}${overdueInstallments.length > 0 ? " warn" : " good"}`}
+                aria-expanded={islandExpanded}
+                onClick={() => setIslandExpanded((v) => !v)}
+              >
+                <span className="island-dot" aria-hidden="true" />
+                <span className="island-main">
+                  {overdueInstallments.length > 0
+                    ? `${t("OVERDUE")} × ${overdueInstallments.length}`
+                    : t("OK")}
+                </span>
+                <span className="island-extra">
+                  <span>
+                    {overdueOwing > 0
+                      ? `· ${t("balance")} ${formatBaht(overdueOwing)}`
+                      : `· ${installments.filter((i) => outstanding(i.amount_due, i.late_fee, i.paid_total) <= 0).length}/${installments.length}`}
+                  </span>
+                </span>
+              </button>
+              <span className="action-sep" aria-hidden="true" />
+            </>
+          )}
           <button className="ghost" onClick={() => openDrawer("notes")}>
             <Icon name="note" size={15} />
             {t("notes")}
-            {noteCount > 0 && <span className="note-count">{noteCount}</span>}
+            {noteCount > 0 && (
+              <span
+                className={`note-count${noteBump ? " bump" : ""}`}
+                onAnimationEnd={() => setNoteBump(false)}
+              >
+                {noteCount}
+              </span>
+            )}
           </button>
           <button className="ghost" onClick={() => openDrawer("history")}>
             <Icon name="history" size={15} />

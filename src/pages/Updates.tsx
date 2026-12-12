@@ -3,6 +3,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { Link, useParams } from "react-router-dom";
 
 import BackButton from "../BackButton";
+import { SlidingPill } from "../SlidingIndicator";
 import { useApp } from "../context";
 import type { LangCode } from "../lang";
 
@@ -211,6 +212,7 @@ export default function Updates() {
   const { version } = useParams();
   const [installed, setInstalled] = useState<string | null>(null);
   const readerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -268,7 +270,13 @@ export default function Updates() {
         <div className="updates-shell">
           <aside className="updates-rail" aria-label={t("version")}>
             <span className="updates-rail-label">{t("version")}</span>
-            <nav className="updates-list">
+            <nav className="updates-list" ref={listRef}>
+              <SlidingPill
+                containerRef={listRef}
+                activeKey={`${activeVersion}:${lang}`}
+                selector=".update-ver-card.on"
+                className="updates-rail-indicator"
+              />
               {summaries.map((item, index) => {
                 const isActive = item.version === activeVersion;
                 const isLatest = index === 0;
@@ -304,7 +312,7 @@ export default function Updates() {
             </nav>
           </aside>
 
-          <div className="updates-reader" ref={readerRef}>
+          <div className="updates-reader" ref={readerRef} key={activeVersion}>
             {activeVersion && (
               <UpdateNotes
                 version={activeVersion}

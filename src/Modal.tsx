@@ -1,9 +1,17 @@
-import { useEffect, useRef, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import Icon from "./Icon";
 
 // How many drawers are open: the page narrows while any one is, so the last to
 // close, not the first, takes the class away.
 let openDrawers = 0;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 /**
  * A native dialog, so Escape, focus trapping and the backdrop come from the
@@ -22,39 +30,68 @@ export default function Modal({
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [closing, setClosing] = useState(false);
   // Escape fires cancel and then close; the parent hears about it once.
   const closed = useRef(false);
-  const closeOnce = () => {
+  const closeTimer = useRef<number | null>(null);
+  const drawerCounted = useRef(false);
+  const side = className.split(" ").includes("drawer");
+
+  const releaseDrawerSlot = () => {
+    if (!drawerCounted.current) return;
+    drawerCounted.current = false;
+    openDrawers = Math.max(0, openDrawers - 1);
+    if (openDrawers === 0) document.documentElement.classList.remove("drawer-open");
+  };
+
+  const finishClose = () => {
     if (closed.current) return;
     closed.current = true;
+    releaseDrawerSlot();
     onClose();
   };
 
-  const side = className.split(" ").includes("drawer");
+  const requestClose = () => {
+    if (closed.current || closeTimer.current !== null) return;
+    if (prefersReducedMotion()) {
+      finishClose();
+      return;
+    }
+    setClosing(true);
+    // Let the page widen back in step with the drawer sliding out.
+    if (side) releaseDrawerSlot();
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      finishClose();
+    }, side ? 200 : 160);
+  };
 
   useEffect(() => {
     if (!side) {
       // showModal, not the open attribute: only showModal gives the top layer,
       // the backdrop, and Escape.
       ref.current?.showModal();
-      return;
+      return () => {
+        if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+      };
     }
     // A drawer sits beside the page rather than over it: the page narrows to
     // make room and stays in use. So no showModal, and Escape is ours to keep;
     // a question dialog open over it takes its own Escape first.
     ref.current?.show();
     openDrawers += 1;
+    drawerCounted.current = true;
     document.documentElement.classList.add("drawer-open");
     const escape = (event: KeyboardEvent) => {
       // Any other open dialog is a question over the drawer; :modal would say
       // so directly, but older Macs' web views do not know it.
       const above = [...document.querySelectorAll("dialog[open]")].some((d) => d !== ref.current);
-      if (event.key === "Escape" && !above) closeOnce();
+      if (event.key === "Escape" && !above) requestClose();
     };
     document.addEventListener("keydown", escape);
     return () => {
-      openDrawers -= 1;
-      if (openDrawers === 0) document.documentElement.classList.remove("drawer-open");
+      if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+      releaseDrawerSlot();
       document.removeEventListener("keydown", escape);
     };
     // Set up once, when it opens: onClose is a new function every render.
@@ -62,23 +99,30 @@ export default function Modal({
 
   // React passes these events up to a dialog this one was opened from; only
   // its own may close it, or Escape on a question would close the form too.
-  const closeOwn = (event: SyntheticEvent) => {
-    if (event.target === event.currentTarget) closeOnce();
+  const onCancelOwn = (event: SyntheticEvent) => {
+    if (event.target !== event.currentTarget) return;
+    event.preventDefault();
+    requestClose();
+  };
+
+  const onCloseOwn = (event: SyntheticEvent) => {
+    if (event.target === event.currentTarget) finishClose();
   };
 
   return (
     <dialog
       ref={ref}
       className={`modal ${className}`}
-      onCancel={closeOwn}
-      onClose={closeOwn}
+      data-closing={closing ? "true" : undefined}
+      onCancel={onCancelOwn}
+      onClose={onCloseOwn}
       // A dialog opened from a table row is not a click on that row.
       onClick={(event) => event.stopPropagation()}
     >
       {children}
       {/* Last in the DOM so opening the dialog puts the caret in the first
           field, not on the way out. Placed in the corner by the stylesheet. */}
-      <button type="button" className="ghost close" onClick={closeOnce} aria-label="close">
+      <button type="button" className="ghost close" onClick={requestClose} aria-label="close">
         <Icon name="x" />
       </button>
     </dialog>

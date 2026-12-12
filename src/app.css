@@ -45,7 +45,10 @@
 
   /* Type laid over a filled accent surface. */
   --on-dark: #ffffff;
-  --glass: #ffffffb3;
+  --glass: #ffffffc8;
+  --glass-border: rgba(17, 18, 20, 0.10);
+  --specular: rgba(200, 70, 27, 0.085);
+  --specular-solid: rgba(255, 255, 255, 0.09);
 
   /* What can be acted on is written in the ink itself. */
   --accent: #111214;
@@ -147,7 +150,10 @@
   --ink-rgb: 0, 0, 0;
   --row-hover: #1e1f24;
   --on-dark: #111214;
-  --glass: #17181cb3;
+  --glass: #17181cc8;
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --specular: rgba(255, 122, 77, 0.12);
+  --specular-solid: rgba(200, 70, 27, 0.10);
   --accent: #ededf0;
   --accent-deep: #ffffff;
   --accent-wash: #22232a;
@@ -206,7 +212,10 @@
   --ink-rgb: 59, 47, 34;
   --row-hover: #f1ebe0;
   --on-dark: #fcf9f3;
-  --glass: #fcf9f3b3;
+  --glass: #fcf9f3cc;
+  --glass-border: rgba(59, 47, 34, 0.12);
+  --specular: rgba(176, 68, 29, 0.095);
+  --specular-solid: rgba(252, 249, 243, 0.10);
   --accent: #3b2f22;
   --accent-deep: #52432f;
   --accent-wash: #ece0ca;
@@ -1771,9 +1780,11 @@ button.party.pick.locked:hover { border-color: var(--line-strong); }
 
 /* The rows a payment just changed, lit for a moment so the staff see where
    the money went. Colour only, so it stays under reduced motion. */
-tr.just-changed td { animation: just-changed 900ms var(--ease-out); }
+tr.just-changed td { animation: just-changed 950ms var(--ease-out); }
 @keyframes just-changed {
-  from { background: var(--accent-wash); }
+  0% { background: var(--good-wash); }
+  45% { background: var(--good-wash); }
+  100% { background: transparent; }
 }
 
 /* A new entry in a history log comes in the way a new table row does. */
@@ -5313,18 +5324,313 @@ button.settings-copy-btn.copied {
   }
 }
 
+/* ---------- Depth & Motion v2 (X-inspired counter-side polish) ---------- */
+
+/* 1. Symmetric exit transitions for native modals & side drawers */
+dialog.modal[data-closing="true"] {
+  pointer-events: none;
+  animation: modal-out-fade 140ms var(--ease-out) forwards;
+}
+dialog.modal[data-closing="true"]::backdrop {
+  animation: backdrop-out 160ms var(--ease-out) forwards;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.modal[data-closing="true"] {
+    animation: modal-out 160ms var(--ease-out) forwards;
+  }
+  dialog.modal.drawer[data-closing="true"] {
+    animation: drawer-out 200ms var(--ease-drawer) forwards;
+  }
+}
+@keyframes modal-out-fade {
+  to { opacity: 0; }
+}
+@keyframes modal-out {
+  to { opacity: 0; transform: translateY(6px) scale(0.96); }
+}
+@keyframes backdrop-out {
+  to { opacity: 0; }
+}
+@keyframes drawer-out {
+  to { transform: translateX(100%); }
+}
+
+/* 2. Pointer-reactive specular depth & tactile lift on hero / KPI / queue / version cards */
+.bento > .card,
+ul.counts > li.section,
+.route > dl.facts > div,
+.update-ver-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 200ms var(--ease-out),
+    box-shadow 220ms var(--ease-out),
+    border-color 180ms var(--ease-out),
+    background 180ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .bento > .card::before,
+  ul.counts > li.section::before,
+  .route > dl.facts > div::before,
+  .update-ver-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      340px circle at var(--mx, 50%) var(--my, 50%),
+      var(--specular),
+      transparent 68%
+    );
+    transition: opacity 220ms var(--ease-out);
+    z-index: 2;
+  }
+  .bento > .card.focus-card::before {
+    background: radial-gradient(
+      360px circle at var(--mx, 50%) var(--my, 50%),
+      var(--specular-solid),
+      transparent 68%
+    );
+  }
+  .bento > .card:hover::before,
+  ul.counts > li.section:hover::before,
+  .route > dl.facts > div:hover::before,
+  .update-ver-card:hover::before {
+    opacity: 1;
+  }
+  .bento > .card:hover,
+  ul.counts > li.section:hover,
+  .route > dl.facts > div:hover,
+  .update-ver-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lift);
+  }
+}
+
+/* 3. Origin-anchored press ripples on tactile action buttons */
+.hero-actions .button,
+.toolbar.action-bar button,
+.pay-submit-btn,
+.quick-chip,
+ul.counts .section button,
+button.add-more {
+  position: relative;
+  overflow: hidden;
+}
+.tap-ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.15);
+  opacity: 0.2;
+  background: currentColor;
+  animation: tap-wave 320ms var(--ease-out) forwards;
+  z-index: 1;
+}
+@keyframes tap-wave {
+  to {
+    transform: translate(-50%, -50%) scale(2.5);
+    opacity: 0;
+  }
+}
+
+/* 4. Frosted Liquid-Glass expanding action island on Contract Detail */
+.toolbar.action-bar {
+  border-color: var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    var(--shadow-lift);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .toolbar.action-bar {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+  }
+}
+.toolbar.action-bar .island-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 0;
+  height: 34px;
+  padding: 0 11px 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--paper-recess);
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  box-shadow: none;
+  transition:
+    background 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+.toolbar.action-bar .island-status:hover {
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+.toolbar.action-bar .island-status:active {
+  transform: scale(0.97);
+}
+.toolbar.action-bar .island-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--good-bar);
+}
+.toolbar.action-bar .island-status.warn .island-dot {
+  background: var(--warn-bar);
+}
+.toolbar.action-bar .island-extra {
+  display: inline-grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  overflow: hidden;
+  transition:
+    grid-template-columns 240ms var(--ease-out),
+    opacity 180ms var(--ease-out);
+}
+.toolbar.action-bar .island-status.expanded .island-extra {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+.toolbar.action-bar .island-extra > span {
+  overflow: hidden;
+  white-space: nowrap;
+  padding-left: 4px;
+  color: var(--ink-soft);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toolbar.action-bar .note-count.bump {
+    animation: badge-bump 280ms var(--spring);
+  }
+}
+@keyframes badge-bump {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+/* 5. Dashboard smooth grid accordion, Updates gliding rail indicator & sheet cross-fade, MiniTicks hover */
+.panel-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 240ms var(--ease-out),
+    opacity 180ms var(--ease-out);
+}
+.panel-accordion.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.panel-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.updates-list {
+  position: relative;
+}
+.updates-list > .update-ver-card {
+  position: relative;
+  z-index: 1;
+}
+.updates-rail-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--action);
+  box-shadow: 0 0 0 3px var(--focus-glow);
+  overflow: hidden;
+}
+.updates-rail-indicator::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 3.5px;
+  border-radius: 0 4px 4px 0;
+  background: var(--action);
+}
+.updates-rail-indicator.animated {
+  transition:
+    transform 220ms var(--ease-out),
+    width 220ms var(--ease-out),
+    height 220ms var(--ease-out);
+}
+.updates-list:has(> .updates-rail-indicator) > .update-ver-card.on {
+  border-color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .updates-reader {
+    animation: updates-sheet-in 190ms var(--ease-out);
+  }
+}
+@keyframes updates-sheet-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+.mini-ticks span {
+  transform-origin: bottom;
+  transition: transform 150ms var(--ease-out), background 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  tbody tr:hover .mini-ticks span.on,
+  tbody tr:hover .mini-ticks span.late {
+    transform: scaleY(1.25);
+  }
+}
+
+/* 6. Payment allocation completion shimmer */
+.alloc-fill {
+  position: relative;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .alloc-fill.shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+    animation: alloc-shimmer 380ms var(--ease-out) forwards;
+  }
+}
+@keyframes alloc-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .seg-indicator.animated,
   .rail-indicator.animated,
   .cal-ring.animated,
+  .updates-rail-indicator.animated,
   .roll-digit-track,
   .alloc-fill,
+  .panel-accordion,
+  .toolbar.action-bar .island-extra,
   .toast {
     transition: opacity 140ms ease;
     transform: none;
   }
   .toast {
     transform: none;
+  }
+  .tap-ripple,
+  .alloc-fill.shimmer::after {
+    display: none;
   }
   .check-draw path {
     animation: none;
