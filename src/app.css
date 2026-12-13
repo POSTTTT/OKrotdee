@@ -5675,3 +5675,9 @@ dialog.modal.fee-calc { width: min(54rem, calc(100vw - var(--s8))); }
   color: var(--ink);
   font-weight: 700;
 }
+/* No growing in or out here: WebKit places a row pinned to the bottom by the
+   scaled height, so the total sat too high until the dialog was full size. */
+@media (prefers-reduced-motion: no-preference) {
+  dialog.modal.fee-calc[open] { animation-name: arrive-up; }
+  dialog.modal.fee-calc[data-closing="true"] { animation-name: modal-out-fade; }
+}
