@@ -285,6 +285,9 @@ export default function Updates() {
                   <Link
                     key={item.version}
                     to={`/updates/${item.version}`}
+                    // Versions are one page: back leaves it, rather than
+                    // stepping through each one read.
+                    replace
                     className={`update-ver-card${isActive ? " on" : ""}`}
                     aria-current={isActive ? "page" : undefined}
                   >

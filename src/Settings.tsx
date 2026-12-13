@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { appConfigDir, appLogDir, join } from "@tauri-apps/api/path";
 import { getVersion } from "@tauri-apps/api/app";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import Icon, { type IconName } from "./Icon";
 import Modal from "./Modal";
@@ -78,6 +78,7 @@ function PathRow({ label, value }: { label: string; value: string }) {
 export default function Settings({ onClose }: { onClose: () => void }) {
   const { db, t, lang, setLang, newestFirst, setNewestFirst, theme, setTheme } =
     useApp();
+  const { pathname } = useLocation();
   const [version, setVersion] = useState("");
   const [folder, setFolder] = useState("");
   const [backups, setBackups] = useState("");
@@ -261,6 +262,8 @@ export default function Settings({ onClose }: { onClose: () => void }) {
 
                 <Link
                   to="/updates"
+                  // Already there, it is not a page to come back to.
+                  replace={pathname.startsWith("/updates")}
                   onClick={onClose}
                   className="settings-row settings-row-link"
                 >
