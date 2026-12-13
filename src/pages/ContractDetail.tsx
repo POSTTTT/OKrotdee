@@ -186,7 +186,6 @@ export default function ContractDetail() {
   // repossession warning follows the rules in force today.
   const rulesFor = (date: string) => rulesOn(contractRules(contract), ruleChanges, date);
   const rules = rulesFor(today);
-  const flag = contractFlag(overdueCount(installments.map(overdueRow), today), rules);
   // The down payment has its own block on this row, so it is not listed with
   // the other fees below.
   const downFee = fees.find((f) => f.type === "down");
@@ -261,10 +260,19 @@ export default function ContractDetail() {
   const overdueInstallments = installments.filter(
     (i) => i.due_date < today && outstanding(i.amount_due, i.late_fee, i.paid_total) > 0,
   );
-  const overdueOwing = overdueInstallments.reduce(
-    (sum, i) => sum + outstanding(i.amount_due, i.late_fee, i.paid_total),
-    0,
-  );
+  // The down payment can be late too, on its own or part by part.
+  const downParts = downPartsOwing(downSchedule, downFee, downPaid);
+  const overdueDown = downParts.filter((p) => p.due_on < today);
+  const anyOverdue = overdueInstallments.length > 0 || overdueDown.length > 0;
+  // A late down payment reads as overdue, but only installments count toward
+  // repossession.
+  const installmentFlag = contractFlag(overdueCount(installments.map(overdueRow), today), rules);
+  const flag = installmentFlag === "OK" && overdueDown.length > 0 ? "OVERDUE" : installmentFlag;
+  const overdueOwing =
+    overdueInstallments.reduce(
+      (sum, i) => sum + outstanding(i.amount_due, i.late_fee, i.paid_total),
+      0,
+    ) + overdueDown.reduce((sum, p) => sum + p.balance, 0);
 
   return (
     <>
@@ -685,15 +693,15 @@ export default function ContractDetail() {
             <>
               <button
                 type="button"
-                className={`island-status${islandExpanded ? " expanded" : ""}${overdueInstallments.length > 0 ? " warn" : " good"}`}
+                className={`island-status${islandExpanded ? " expanded" : ""}${anyOverdue ? " warn" : " good"}`}
                 aria-expanded={islandExpanded}
                 onClick={() => setIslandExpanded((v) => !v)}
               >
                 <span className="island-dot" aria-hidden="true" />
                 <span className="island-main">
                   {overdueInstallments.length > 0
-                    ? `${t("OVERDUE")} × ${overdueInstallments.length}`
-                    : t("OK")}
+                    ? `${t("OVERDUE")} × ${overdueInstallments.length}${overdueDown.length > 0 ? ` + ${t("down_payment")}` : ""}`
+                    : t(overdueDown.length > 0 ? "down_payment_overdue" : "OK")}
                 </span>
                 <span className="island-extra">
                   <span>
@@ -832,7 +840,7 @@ export default function ContractDetail() {
               .filter((i) => i.balance > 0)}
             fees={fees}
             downOwing={downOwing}
-            downParts={downPartsOwing(downSchedule, downFee, downPaid)}
+            downParts={downParts}
             onPartlySaved={load}
             lateOwing={{ installment: lateFeeTotal - lateFeePaid, down: downFine - downFinePaid }}
             onDone={() => {
