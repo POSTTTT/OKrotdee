@@ -3536,6 +3536,15 @@ h2 + .scroll th { padding-top: 0.7rem; }
 .scroll > table, .split-tables table { box-shadow: none; border-radius: 0; }
 .scroll:has(> table), .scroll.split-tables { border-radius: var(--radius-lg); background: var(--surface); }
 dialog.modal table, .paybox table { box-shadow: none; border: 1px solid var(--line); }
+/* In a scrolling box the line goes on the box, which has the round corners. */
+dialog.modal .scroll > table { border: 0; }
+dialog.modal .scroll:has(> table) {
+  box-shadow: none;
+  border: 1px solid var(--line);
+  /* Same line again, on top: the rows cover part of the border in the curves. */
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
 
 /* ---------- Toolbar, search and segmented pills ---------- */
 
@@ -5661,6 +5670,7 @@ dialog.modal.fee-calc { width: min(54rem, calc(100vw - var(--s8))); }
   position: sticky;
   bottom: 0;
   border-top: 1px solid var(--line-strong);
+  border-bottom: 0;
   background: var(--surface);
   color: var(--ink);
   font-weight: 700;
