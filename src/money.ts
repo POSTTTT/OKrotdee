@@ -222,14 +222,59 @@ export function scheduleFee(
   today: string,
   rulesFor: (dueOn: string) => Rules = () => DEFAULT_RULES,
 ): number {
+  return totalFee(scheduleFeeLines(promised, payments, today, rulesFor));
+}
+
+/** How one charge's late fee was reached: amount x percent x times late. */
+export interface LateFeeLine {
+  /** The installment's number, or the promised part's place in date order. */
+  seq: number;
+  due_on: string;
+  amount: number;
+  /** The day it was covered, or null while any of it is still owed. */
+  settled: string | null;
+  percent: number;
+  times: number;
+  /** The first day it counted as late, or null when it never has. */
+  lateFrom: string | null;
+  fee: number;
+}
+
+/** Work out one charge's late fee, keeping the steps that led to it. */
+export function lateFeeLine(
+  charge: { seq: number; due_on: string; amount: number; settled: string | null },
+  today: string,
+  rules: Rules,
+): LateFeeLine {
+  const times = lateCount(charge.due_on, charge.settled ?? today, rules);
+  return {
+    ...charge,
+    percent: rules.feePercent,
+    times,
+    lateFrom: times > 0 ? addDays(charge.due_on, rules.graceDays + 1) : null,
+    fee: lateFee(charge.amount, times, rules),
+  };
+}
+
+export function totalFee(lines: LateFeeLine[]): number {
+  return lines.reduce((sum, line) => sum + line.fee, 0);
+}
+
+/** The lines `scheduleFee` adds up, one for each promised part. */
+export function scheduleFeeLines(
+  promised: { due_on: string; amount: number }[],
+  payments: { paid_on: string; amount: number }[],
+  today: string,
+  rulesFor: (dueOn: string) => Rules = () => DEFAULT_RULES,
+): LateFeeLine[] {
   let target = 0;
-  let fee = 0;
-  for (const part of [...promised].sort((a, b) => a.due_on.localeCompare(b.due_on))) {
-    target += part.amount;
-    const rules = rulesFor(part.due_on);
-    fee += lateFee(part.amount, lateCount(part.due_on, settledOn(target, payments) ?? today, rules), rules);
-  }
-  return fee;
+  return [...promised]
+    .sort((a, b) => a.due_on.localeCompare(b.due_on))
+    .map(({ due_on, amount }, index) => {
+      target += amount;
+      const settled = settledOn(target, payments);
+      return lateFeeLine({ seq: index + 1, due_on, amount, settled }, today, rulesFor(due_on));
+    });
 }
 
 /**

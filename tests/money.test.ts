@@ -10,7 +10,9 @@ import {
   lateFee,
   outstanding,
   overdueCount,
+  lateFeeLine,
   scheduleFee,
+  scheduleFeeLines,
   settledOn,
   splitPayment,
   toSatang,
@@ -357,4 +359,42 @@ describe("coverParts", () => {
     expect(coverParts([{ amount: 100 }, { amount: 100 }, { amount: 100 }], 150).map((p) => p.covered)).toEqual([
       100, 50, 0,
     ]));
+});
+
+describe("late fee breakdown", () => {
+  const rules = { graceDays: 3, feePercent: 15, downFeePercent: 15, repossessAfter: 2 };
+
+  it("shows the steps behind a settled installment's fee", () => {
+    const charge = { seq: 2, due_on: "2025-03-15", amount: 1_540_000, settled: "2025-04-19" };
+    expect(lateFeeLine(charge, "2026-12-13", rules)).toEqual({
+      ...charge,
+      percent: 15,
+      times: 2,
+      lateFrom: "2025-03-19",
+      fee: 462_000,
+    });
+  });
+
+  it("has no late date when the installment was paid within grace", () => {
+    const charge = { seq: 1, due_on: "2025-02-15", amount: 1_540_000, settled: "2025-02-18" };
+    expect(lateFeeLine(charge, "2026-12-13", rules)).toMatchObject({
+      times: 0,
+      lateFrom: null,
+      fee: 0,
+    });
+  });
+
+  it("lists each down payment part and adds up to the fee charged", () => {
+    const promised = [
+      { due_on: "2025-02-19", amount: 1_000_000 },
+      { due_on: "2025-02-15", amount: 1_000_000 },
+    ];
+    const payments = [{ paid_on: "2025-02-19", amount: 1_000_000 }];
+    const lines = scheduleFeeLines(promised, payments, "2025-04-01");
+    expect(lines.map((l) => [l.seq, l.due_on, l.settled, l.times, l.fee])).toEqual([
+      [1, "2025-02-15", "2025-02-19", 1, 150_000],
+      [2, "2025-02-19", null, 2, 300_000],
+    ]);
+    expect(scheduleFee(promised, payments, "2025-04-01")).toBe(450_000);
+  });
 });

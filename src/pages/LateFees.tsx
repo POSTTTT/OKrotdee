@@ -7,13 +7,14 @@ import ConfirmButton from "../ConfirmButton";
 import ConfirmForm from "../ConfirmForm";
 import { useApp } from "../context";
 import DateInput from "../DateInput";
+import Modal from "../Modal";
 import { formatDate } from "../dates";
 import {
   deleteLateFeePayment,
   contractLocked,
   contractRuleChanges,
   contractRules,
-  downFeeFine,
+  downFeeLines,
   getContract,
   installmentsFor,
   lateFeePayments,
@@ -26,12 +27,13 @@ import {
 } from "../db";
 import {
   formatBaht,
-  lateCount,
-  lateFee,
+  lateFeeLine,
   outstanding,
   rulesOn,
   toSatang,
   todayIso,
+  totalFee,
+  type LateFeeLine,
   type RuleChange,
 } from "../money";
 import { payment as validatePayment } from "../validate";
@@ -67,7 +69,8 @@ export default function LateFees({
   const [contract, setContract] = useState<ContractRow | null | undefined>();
   const [installments, setInstallments] = useState<InstallmentRow[]>([]);
   const [received, setReceived] = useState<LateFeePayment[]>([]);
-  const [downFine, setDownFine] = useState(0);
+  const [downLines, setDownLines] = useState<LateFeeLine[]>([]);
+  const [showCalc, setShowCalc] = useState(false);
   const [ruleChanges, setRuleChanges] = useState<RuleChange[]>([]);
   // A closed contract that cannot reopen: what was paid on it stays as it is.
   const [locked, setLocked] = useState(false);
@@ -80,7 +83,7 @@ export default function LateFees({
   const load = useCallback(async () => {
     setContract((await getContract(db, contractId)) ?? null);
     setInstallments(await installmentsFor(db, contractId));
-    setDownFine(await downFeeFine(db, contractId, todayIso()));
+    setDownLines(await downFeeLines(db, contractId, todayIso()));
     setRuleChanges(await contractRuleChanges(db, contractId));
     setLocked(await contractLocked(db, contractId));
     const rows = await lateFeePayments(db, contractId, kind);
@@ -97,21 +100,28 @@ export default function LateFees({
   if (contract === null) return <p>{t("not_found")}</p>;
 
   const today = todayIso();
-  // Each installment is fined under the rules of the day it fell due.
-  const rulesFor = (i: InstallmentRow) =>
-    rulesOn(contractRules(contract), ruleChanges, i.due_date);
-  // The same rule the contract page shows: a settled installment is judged by
-  // the day it was paid, one still owing counts against today.
-  const charged =
+  // Each installment is fined under the rules of the day it fell due. The same
+  // rule the contract page shows: a settled installment is judged by the day
+  // it was paid, one still owing counts against today.
+  const lines =
     kind === "down"
-      ? downFine
-      : installments.reduce((sum, i) => {
-          const asOf =
-            outstanding(i.amount_due, i.late_fee, i.paid_total) > 0
-              ? today
-              : (i.last_paid_on ?? today);
-          return sum + lateFee(i.amount_due, lateCount(i.due_date, asOf, rulesFor(i)), rulesFor(i));
-        }, 0);
+      ? downLines
+      : installments.map((i) =>
+          lateFeeLine(
+            {
+              seq: i.seq,
+              due_on: i.due_date,
+              amount: i.amount_due,
+              settled:
+                outstanding(i.amount_due, i.late_fee, i.paid_total) > 0 ? null : i.last_paid_on,
+            },
+            today,
+            rulesOn(contractRules(contract), ruleChanges, i.due_date),
+          ),
+        );
+  const lateLines = lines.filter((line) => line.times > 0);
+  const timesLate = lateLines.reduce((sum, line) => sum + line.times, 0);
+  const charged = totalFee(lines);
   const paid = received.reduce((sum, r) => sum + r.amount, 0);
   const remaining = charged - paid;
 
@@ -168,20 +178,7 @@ export default function LateFees({
         {kind === "installment" && (
           <div>
             <dt>{t("late_total")}</dt>
-            <dd>
-              {installments.reduce(
-                (sum, i) =>
-                  sum +
-                  lateCount(
-                    i.due_date,
-                    outstanding(i.amount_due, i.late_fee, i.paid_total) > 0
-                      ? today
-                      : (i.last_paid_on ?? today),
-                    rulesFor(i),
-                  ),
-                0,
-              )}
-            </dd>
+            <dd>{timesLate}</dd>
           </div>
         )}
         <div>
@@ -197,6 +194,61 @@ export default function LateFees({
           <dd>{formatBaht(remaining)}</dd>
         </div>
       </dl>
+
+      {lateLines.length > 0 && (
+        <>
+          <button
+            type="button"
+            className="ghost calc-toggle"
+            aria-haspopup="dialog"
+            onClick={() => setShowCalc(true)}
+          >
+            {t("fee_calc_show")}
+          </button>
+          {showCalc && (
+            <Modal className="fee-calc" onClose={() => setShowCalc(false)}>
+              <h2>
+                {t("fee_calc_title")} — {t(kind === "down" ? "late_fee_down" : "late_fee_installments")}
+              </h2>
+              <p>{t("rules_hint")}</p>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t("seq")}</th>
+                      <th>{t("due_date")}</th>
+                      <th>{t("fee_late_from")}</th>
+                      <th>{t("payment_date")}</th>
+                      <th className="num">{t("fee_calc_formula")}</th>
+                      <th className="num">{t("late_fee")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lateLines.map((line) => (
+                      <tr key={line.seq}>
+                        <td>{line.seq}</td>
+                        <td>{formatDate(line.due_on)}</td>
+                        <td>{line.lateFrom && formatDate(line.lateFrom)}</td>
+                        <td>{line.settled ? formatDate(line.settled) : t("unpaid")}</td>
+                        <td className="num">
+                          {formatBaht(line.amount)} × {line.percent}% × {line.times}
+                        </td>
+                        <td className="num">{formatBaht(line.fee)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th colSpan={5}>{t("total")}</th>
+                      <td className="num">{formatBaht(charged)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </Modal>
+          )}
+        </>
+      )}
 
       {error && <p className="flash">{error}</p>}
 

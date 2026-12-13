@@ -20,8 +20,10 @@ import {
   lateFee,
   outstanding,
   rulesOn,
-  scheduleFee,
+  scheduleFeeLines,
   todayIso,
+  totalFee,
+  type LateFeeLine,
   type OverdueRow,
   type RuleChange,
   type Rules,
@@ -1703,13 +1705,22 @@ export async function downFeeFine(
   contractId: number,
   today: string,
 ): Promise<number> {
+  return totalFee(await downFeeLines(db, contractId, today));
+}
+
+/** The same fee part by part, to show how it was reached. */
+export async function downFeeLines(
+  db: Db,
+  contractId: number,
+  today: string,
+): Promise<LateFeeLine[]> {
   const down = (await contractFees(db, contractId)).find((f) => f.type === "down");
-  if (!down) return 0;
+  if (!down) return [];
   const promised = await feeSchedule(db, down.id);
   const contract = await getContract(db, contractId);
   const base = contract ? contractRules(contract) : DEFAULT_RULES;
   const changes = await contractRuleChanges(db, contractId);
-  return scheduleFee(
+  return scheduleFeeLines(
     // With no arrangement on file, the whole down payment is due at once.
     promised.length > 0 ? promised : [{ due_on: down.due_on, amount: down.amount }],
     await feePayments(db, down.id),

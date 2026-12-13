@@ -5648,3 +5648,20 @@ button.add-more {
     stroke-dashoffset: 0;
   }
 }
+
+/* ---------- Late fee calculation ---------- */
+
+button.calc-toggle { margin-top: var(--s4); }
+dialog.modal.fee-calc { width: min(54rem, calc(100vw - var(--s8))); }
+.fee-calc > p { margin: 0 0 var(--s3); color: var(--ink-soft); font-size: 0.9rem; }
+/* A clipping table would hold the pinned total to itself, not to the scroller. */
+.fee-calc .scroll > table { overflow: visible; }
+.fee-calc td { white-space: nowrap; }
+.fee-calc tfoot :is(th, td) {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+}
