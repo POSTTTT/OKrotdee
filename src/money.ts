@@ -7,7 +7,7 @@
  */
 
 export type InstallmentState = "PAID" | "PARTIAL" | "OVERDUE" | "UPCOMING";
-export type ContractFlag = "OK" | "OVERDUE" | "REPOSSESS_ELIGIBLE";
+type ContractFlag = "OK" | "OVERDUE" | "REPOSSESS_ELIGIBLE";
 
 export interface OverdueRow {
   dueDate: string;

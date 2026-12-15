@@ -53,7 +53,7 @@ export const ERROR_CODES: Record<string, string> = {
 };
 
 /** Not one of ours: a database, file or runtime failure, passed on as it is. */
-export const UNEXPECTED = "E9000";
+const UNEXPECTED = "E9000";
 /** A screen threw while drawing. */
 export const RENDER_CRASH = "E9001";
 /** Work started by a button or a load failed and nothing caught it. */
@@ -69,7 +69,7 @@ const quietly = (write: (line: string) => Promise<void>) => (line: string) => {
   }
 };
 export const logInfo = quietly(logInfoLine);
-export const logWarn = quietly(logWarnLine);
+const logWarn = quietly(logWarnLine);
 const logErrorText = quietly(logErrorLine);
 
 /** Write a failure to the log under its code, with the stack when there is one. */

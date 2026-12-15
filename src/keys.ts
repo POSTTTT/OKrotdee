@@ -1,5 +1,5 @@
 /** Whether the shortcuts use ⌘ (macOS) or Ctrl (Windows, Linux). */
-export const IS_MAC =
+const IS_MAC =
   typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /** How a ⌘/Ctrl shortcut reads on this computer: "⌘B" on a Mac, "Ctrl+B" elsewhere. */

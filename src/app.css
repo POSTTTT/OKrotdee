@@ -110,7 +110,6 @@
   --speed: 150ms;
   /* Stronger than the built-in curves: movement starts at once, then settles. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* A spring (damping 0.8, response 0.4s) sampled for CSS: overshoots 1.5%
      and settles, the way SwiftUI moves things that arrive. Pair with 500ms. */
@@ -755,8 +754,6 @@ form.stack {
 form.stack > label.wide,
 form.stack > div,
 form.stack > label:has(textarea) { grid-column: 1 / -1; }
-/* Side by side when a form asks for them so, not one full-width box each. */
-form.stack.paired > label:has(textarea) { grid-column: auto; }
 /* A form's opening line sits in the form's own column, not at the page edge. */
 form.stack > p.intro { grid-column: 1 / -1; margin: 0; color: var(--ink-soft); }
 form.stack > /* Something failed that no screen caught: said plainly, with a way on. */
@@ -1094,35 +1091,6 @@ ul.counts strong {
   line-height: 1.1;
 }
 ul.counts small { font-size: 0.85rem; color: var(--ink-soft); }
-
-/* Compact horizontal overview strip on Dashboard so call queues sit above the fold. */
-ul.counts.overview {
-  margin: 0 0 var(--s4);
-  gap: var(--s3);
-}
-ul.counts.overview li > * {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--s3);
-  min-height: 0;
-  padding: var(--s3) var(--s4);
-}
-ul.counts.overview .overview-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 1px;
-}
-ul.counts.overview .head {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-ul.counts.overview strong {
-  margin-top: 0;
-  margin-left: auto;
-  font-size: 1.7rem;
-}
 
 /* The same card, but it opens instead of going somewhere: the list drops out
    of it, full width, under the row. */
@@ -2449,18 +2417,6 @@ article.update img {
 
 /* ---------- Payment drawer ---------- */
 
-/* Always in reach at the bottom right, however far down the schedule is read. */
-.fab {
-  position: fixed;
-  right: var(--s6);
-  bottom: var(--s6);
-  z-index: 5;
-  display: flex;
-  gap: var(--s2);
-}
-.fab > button { box-shadow: 0 4px 12px rgba(var(--ink-rgb), 0.18); }
-/* Over the page, so the quiet button needs a ground of its own to be read. */
-.fab > button.ghost { background: var(--surface); border: 1px solid var(--line-strong); }
 /* The same dialog, held against the right edge at full height. */
 /* Beside the page, not over it: the page gives up the drawer's width. */
 :root { --drawer-width: min(28rem, 100vw); }
@@ -2469,7 +2425,6 @@ article.update img {
 }
 :root.drawer-open body { padding-right: var(--drawer-width); }
 /* The buttons that open a drawer have nothing to do while one is open. */
-:root.drawer-open .fab,
 :root.drawer-open .action-bar { display: none; }
 dialog.modal.drawer {
   position: fixed;
@@ -2928,16 +2883,6 @@ dialog.modal form.rules-form { grid-template-columns: minmax(0, 1fr); }
   line-height: 1.25;
   white-space: normal;
 }
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  flex: 0 0 7px;
-}
-.status-dot.alarm { background: var(--alarm-bar); }
-.status-dot.warn { background: var(--warn-bar); }
-.status-dot.good { background: var(--good-bar); }
-.status-dot.info { background: var(--info); }
 
 .side-count {
   font-family: var(--mono);
@@ -3604,7 +3549,6 @@ dialog.modal.drawer { border: 0; box-shadow: var(--shadow); }
   padding-left: 2rem;
 }
 .pay-top-card .amount-currency { font-family: var(--mono); font-size: 1.1rem; color: var(--ink-faint); }
-.stepper-field { grid-template-columns: 1fr auto; align-items: center; }
 .stepper {
   display: inline-flex;
   align-items: center;
@@ -4487,21 +4431,6 @@ ul.counts .section button {
 a.party:active,
 ul.counts .section button:active {
   transform: scale(0.985);
-}
-
-.fab > button {
-  transition:
-    background var(--speed) var(--ease-out),
-    transform 160ms var(--ease-out),
-    box-shadow 160ms var(--ease-out);
-}
-.fab > button:active {
-  transform: scale(0.97);
-}
-@media (hover: hover) and (pointer: fine) {
-  .fab > button:hover {
-    transform: translateY(-1px);
-  }
 }
 
 /* ---------- X-inspired micro-interactions & SVG icon buttons ---------- */

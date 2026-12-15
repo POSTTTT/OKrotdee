@@ -4,7 +4,7 @@ import Icon, { type IconName } from "./Icon";
 import Modal from "./Modal";
 import { useApp } from "./context";
 
-export interface PickerItem {
+interface PickerItem {
   id: number;
   /** What the row reads as, and what a search is matched against. */
   text: string;

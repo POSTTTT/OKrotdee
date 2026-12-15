@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import Icon from "./Icon";
 
-export interface Choice {
+interface Choice {
   value: string;
   label: string;
 }

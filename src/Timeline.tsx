@@ -10,7 +10,7 @@ import { useApp } from "./context";
 import { monthYear, parts } from "./dates";
 
 /** What a history log needs of an entry, whether a car's or a client's. */
-export interface LogEntry {
+interface LogEntry {
   id: number;
   event_date: string;
   type: string;

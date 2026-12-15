@@ -35,7 +35,7 @@ export function chains(rows: ContractRow[]): ContractRow[][] {
 const FOLD_MS = 150;
 
 /** One line of a contract list: the contract, and where it sits in its block. */
-export interface ChainRow {
+interface ChainRow {
   contract: ContractRow;
   /** How many contracts the deal has been written on, this one included. */
   times: number;

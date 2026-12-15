@@ -38,7 +38,7 @@ const TOGGLE_LABEL = {
 // Where a note also goes in a history: kept out of it (general), and the
 // kind it reads under there, or a name staff gave it.
 type LogParts = { general?: boolean; type?: string; label?: string | null };
-export type NoteEntry = ContractNoteFields & LogParts & { id: number };
+type NoteEntry = ContractNoteFields & LogParts & { id: number };
 type NoteFields = ContractNoteFields & LogParts;
 
 // A kind staff name themselves, as in the history's own add form.

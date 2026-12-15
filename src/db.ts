@@ -1496,7 +1496,7 @@ export interface Fee {
   created_at: string;
 }
 
-export type FeeFields = Omit<Fee, "id" | "contract_id" | "created_at" | "officer_due_on"> & {
+type FeeFields = Omit<Fee, "id" | "contract_id" | "created_at" | "officer_due_on"> & {
   officer_due_on?: string | null;
 };
 
@@ -1742,7 +1742,7 @@ export interface LateFeePayment {
   created_at: string;
 }
 
-export type LateFeePaymentFields = Omit<
+type LateFeePaymentFields = Omit<
   LateFeePayment,
   "id" | "contract_id" | "kind" | "created_at"
 >;
@@ -1759,7 +1759,7 @@ export async function lateFeePayments(
   );
 }
 
-export async function getLateFeePayment(
+async function getLateFeePayment(
   db: Db,
   id: number,
 ): Promise<LateFeePayment | undefined> {
