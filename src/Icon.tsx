@@ -3,6 +3,13 @@
  * is loaded, and every glyph follows the text colour of whatever holds it.
  */
 const PATHS = {
+  home: (
+    <>
+      <path d="M3.5 10.5 12 3.5l8.5 7" />
+      <path d="M5.5 9v10a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9" />
+      <path d="M10 20.5v-5.5h4v5.5" />
+    </>
+  ),
   dashboard: (
     <>
       <rect x="3" y="3" width="7" height="9" rx="1.5" />

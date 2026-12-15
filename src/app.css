@@ -3349,6 +3349,7 @@ input, select, textarea { border-radius: var(--radius-sm); }
 }
 .icon-rail { background: transparent; padding: var(--s3) 0; }
 .rail-brand { border-radius: 10px; width: 32px; height: 32px; font-family: var(--display); }
+.rail-brand svg { width: 18px; height: 18px; }
 .rail-btn { border-radius: 10px; }
 .rail-btn.on { border-color: transparent; box-shadow: var(--shadow); }
 .rail-btn:hover:not(.on) { background: var(--surface); color: var(--ink); }

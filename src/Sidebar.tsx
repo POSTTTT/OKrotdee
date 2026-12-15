@@ -214,8 +214,8 @@ export default function Sidebar({
   return (
     <div className="workspace-nav" aria-label={t("app_name")}>
       <aside className="icon-rail">
-        <Link className="rail-brand" to="/" title={t("app_name")}>
-          OK
+        <Link className="rail-brand" to="/" title={t("app_name")} aria-label={t("app_name")}>
+          <Icon name="home" />
         </Link>
         <div className="rail-track" ref={railRef}>
           <SlidingPill
