@@ -169,6 +169,7 @@ export default function CarForm({
                     defaultValue={plate.province}
                     options={PROVINCES}
                     filter={findProvinces}
+                    empty={t("no_results")}
                   />
                 </span>
               </label>

@@ -16,6 +16,14 @@ describe("findProvinces", () => {
     expect(findProvinces("จ.ชลบุรี")).toEqual(["ชลบุรี"]);
     expect(findProvinces("จังหวัด ชลบุรี")).toEqual(["ชลบุรี"]);
   });
+  it("ignores จ in front with a space and no dot", () => {
+    expect(findProvinces("จ กทม")).toEqual(["กรุงเทพมหานคร"]);
+    expect(findProvinces("จ ชลบุรี")).toEqual(["ชลบุรี"]);
+    expect(findProvinces("จัน")[0]).toBe("จันทบุรี");
+  });
+  it("knows โคราช", () => {
+    expect(findProvinces("โคราช")).toEqual(["นครราชสีมา"]);
+  });
   it("knows short forms", () => {
     expect(findProvinces("กทม")).toEqual(["กรุงเทพมหานคร"]);
     expect(findProvinces("อยุธยา")[0]).toBe("พระนครศรีอยุธยา");

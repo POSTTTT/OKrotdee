@@ -14,15 +14,19 @@ export const PROVINCES = [
 ];
 
 // Short forms staff type for a province.
-const SHORT: Record<string, string> = { กทม: "กรุงเทพมหานคร", อยุธยา: "พระนครศรีอยุธยา" };
+const SHORT: Record<string, string> = {
+  กทม: "กรุงเทพมหานคร",
+  อยุธยา: "พระนครศรีอยุธยา",
+  โคราช: "นครราชสีมา",
+};
 
 /**
  * The provinces that match what is typed: those that start with it first,
- * then those that contain it. "จ." or "จังหวัด" in front, spaces and dots
- * are ignored, and "กทม" finds Bangkok.
+ * then those that contain it. "จ.", "จ " or "จังหวัด" in front, spaces and
+ * dots are ignored, and "กทม" finds Bangkok.
  */
 export function findProvinces(typed: string): string[] {
-  const words = typed.replace(/^\s*(จังหวัด|จ\.)/, "").replace(/[\s.]/g, "");
+  const words = typed.replace(/^\s*(จังหวัด|จ[.\s])/, "").replace(/[\s.]/g, "");
   if (!words) return PROVINCES;
   const short = SHORT[words];
   const starts = PROVINCES.filter((p) => p.startsWith(words));
@@ -38,7 +42,8 @@ export function findProvinces(typed: string): string[] {
  */
 export function splitPlate(plate: string | null): { number: string; province: string } {
   const text = (plate ?? "").trim();
-  const province = PROVINCES.find((p) => text.endsWith(` ${p}`));
+  // A plate saved with its province only is the province alone.
+  const province = PROVINCES.find((p) => text === p || text.endsWith(` ${p}`));
   return province
     ? { number: text.slice(0, -province.length).trim(), province }
     : { number: text, province: "" };

@@ -22,6 +22,10 @@ describe("plate and province", () => {
     expect(splitPlate(null)).toEqual({ number: "", province: "" });
   });
 
+  it("reads back a plate saved with a province and no number", () => {
+    expect(splitPlate(joinPlate(null, "ชลบุรี"))).toEqual({ number: "", province: "ชลบุรี" });
+  });
+
   it("joins the parts back into one line", () => {
     expect(joinPlate("ฆม4290", "ชลบุรี")).toBe("ฆม4290 ชลบุรี");
     expect(joinPlate("ฆม4290", null)).toBe("ฆม4290");

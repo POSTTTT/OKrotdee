@@ -11,6 +11,7 @@ export default function ComboBox({
   defaultValue = "",
   name,
   placeholder,
+  empty,
   "aria-label": ariaLabel,
 }: {
   options: string[];
@@ -19,6 +20,8 @@ export default function ComboBox({
   defaultValue?: string;
   name: string;
   placeholder?: string;
+  /** Shown in the list when nothing matches what is typed. */
+  empty?: string;
   "aria-label"?: string;
 }) {
   const [value, setValue] = useState(defaultValue);
@@ -101,6 +104,11 @@ export default function ComboBox({
       event.preventDefault();
       if (shown[active]) choose(shown[active]);
       else settle();
+    } else if (event.key === "Enter" && text !== value) {
+      // The list closed (a scroll or resize) on text not yet settled: settle
+      // it first, so the form does not send the option held before.
+      event.preventDefault();
+      settle();
     } else if (event.key === "Escape" && open) {
       // Closes the list only, not the dialog the field sits in.
       event.preventDefault();
@@ -130,7 +138,13 @@ export default function ComboBox({
           e.currentTarget.select();
           show();
         }}
-        onClick={() => !open && show()}
+        // Focused already (a pick keeps the focus): select the text again, so
+        // typing replaces the option instead of adding to it.
+        onClick={(e) => {
+          if (open) return;
+          e.currentTarget.select();
+          show();
+        }}
         onChange={(e) => {
           setText(e.target.value);
           setTyped(true);
@@ -142,7 +156,7 @@ export default function ComboBox({
       />
       {/* What the form sends: always one of the options, or nothing. */}
       <input type="hidden" name={name} value={value} />
-      {open && shown.length > 0 && (
+      {open && (shown.length > 0 || empty) && (
         <ul className="select-list" role="listbox" id={id} ref={list} aria-label={ariaLabel}>
           {shown.map((o, i) => (
             <li
@@ -163,6 +177,16 @@ export default function ComboBox({
               {o}
             </li>
           ))}
+          {shown.length === 0 && (
+            <li
+              className="none"
+              aria-disabled="true"
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={(e) => e.preventDefault()}
+            >
+              {empty}
+            </li>
+          )}
         </ul>
       )}
     </span>
