@@ -59,8 +59,12 @@ async fn open_database(
     let options = SqliteConnectOptions::from_str(&url)
         .map_err(|e| e.to_string())?
         .create_if_missing(true);
+    // Never retired for age or idleness: a replacement opened between BEGIN
+    // and COMMIT would split the transaction across two connections.
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
+        .idle_timeout(None)
+        .max_lifetime(None)
         .connect_with(options)
         .await
         .map_err(|e| e.to_string())?;
