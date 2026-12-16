@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { errorMessage } from "./errors";
 import { invoke } from "@tauri-apps/api/core";
 import { appConfigDir, appLogDir, join } from "@tauri-apps/api/path";
@@ -22,10 +22,12 @@ const TABS: { id: "general" | "visual" | "data"; icon: IconName }[] = [
   { id: "data", icon: "database" },
 ];
 
+// The three plain looks in a row, then Glass and System (Light or Dark with
+// the Mac) under them, each half the width.
 const THEMES: { id: ThemeChoice; icon: IconName }[] = [
   { id: "light", icon: "sun" },
-  { id: "warm", icon: "sunset" },
   { id: "dark", icon: "moon" },
+  { id: "warm", icon: "sunset" },
   { id: "glass", icon: "glass" },
   { id: "system", icon: "monitor" },
 ];
@@ -103,6 +105,36 @@ export default function Settings({ onClose }: { onClose: () => void }) {
 
   const tabsRef = useRef<HTMLDivElement>(null);
   const langSegRef = useRef<HTMLDivElement>(null);
+  const fromHeight = useRef<number | null>(null);
+  const growing = useRef<Animation | null>(null);
+
+  // A tab of a different height grows or shrinks the window into place
+  // instead of snapping to the new size.
+  useLayoutEffect(() => {
+    const from = fromHeight.current;
+    fromHeight.current = null;
+    const dialog = tabsRef.current?.closest("dialog");
+    if (!dialog || from === null) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // A quick second click starts from where the last one had got to.
+    growing.current?.cancel();
+    growing.current = null;
+    dialog.style.overflow = "";
+    const to = dialog.offsetHeight;
+    if (Math.abs(to - from) < 2) return;
+    // No scrollbar flashing in while the window is still short of its size.
+    dialog.style.overflow = "hidden";
+    const grow = dialog.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+      duration: 320,
+      easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+    });
+    growing.current = grow;
+    grow.onfinish = () => {
+      if (growing.current !== grow) return;
+      growing.current = null;
+      dialog.style.overflow = "";
+    };
+  }, [shown]);
   const orderSegRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -159,7 +191,12 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             role="tab"
             aria-selected={id === shown}
             className={`seg-btn${id === shown ? " on" : ""}`}
-            onClick={() => setShown(id)}
+            onClick={() => {
+              // How tall the window is now, to grow or shrink from it.
+              const dialog = tabsRef.current?.closest("dialog");
+              if (dialog && id !== shown) fromHeight.current = dialog.offsetHeight;
+              setShown(id);
+            }}
           >
             <Icon name={icon} size={14} />
             <span>{t(`settings_${id}`)}</span>
@@ -303,7 +340,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             <div className="settings-section">
               <span className="settings-section-label">{t("theme")}</span>
               <div
-                className="theme-grid"
+                className="theme-grid theme-grid-five"
                 role="radiogroup"
                 aria-label={t("theme")}
               >

@@ -5017,13 +5017,14 @@ dialog.modal.settings-modal .close {
 }
 @media (prefers-reduced-motion: no-preference) {
   .settings-panel {
-    animation: settings-panel-in 160ms var(--ease-out);
+    animation: settings-panel-in 260ms var(--ease-out);
+    transform-origin: top center;
   }
 }
 @keyframes settings-panel-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: scale(0.985) translateY(6px);
   }
 }
 
@@ -5136,6 +5137,10 @@ dialog.modal.settings-modal .close {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s3);
 }
+/* Five looks: three to the top row, two halves under them. */
+.theme-grid-five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.theme-grid-five > .theme-card { grid-column: span 2; }
+.theme-grid-five > .theme-card:nth-child(n + 4) { grid-column: span 3; }
 button.theme-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -5419,9 +5424,11 @@ button.settings-copy-btn.copied {
   .settings-row {
     flex-wrap: wrap;
   }
-  .theme-grid {
+  .theme-grid, .theme-grid-five {
     grid-template-columns: minmax(0, 1fr);
   }
+  .theme-grid-five > .theme-card,
+  .theme-grid-five > .theme-card:nth-child(n + 4) { grid-column: auto; }
 }
 
 /* ---------- Depth & Motion v2 (X-inspired counter-side polish) ---------- */
