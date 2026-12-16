@@ -4079,6 +4079,24 @@ dialog.modal .form-card {
   color: var(--ink-faint);
   opacity: 0.85;
 }
+/* "Day" while the day is empty. Drawn as text over the box, not as the
+   input's placeholder: WebKit sets a placeholder a few pixels higher than
+   a typed value, so it sat above the month and year beside it. */
+.date-input .date-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--date-arrow);
+  /* The same size as the typed parts, so it shares their line. */
+  font-size: 0.95rem;
+  color: var(--ink-faint);
+  opacity: 0.85;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+}
 
 /* Composite input blocks: plate + province and mileage + unit share one frame. */
 .form-shell .with-unit {
