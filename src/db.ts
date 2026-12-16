@@ -1550,6 +1550,13 @@ export async function saveFee(
     fields.due_on < before.due_on;
   if (owesMore) await checkContractCanReopen(db, before?.contract_id ?? contractId);
   if (id) {
+    // Promised parts can't add up to more than the fee they split: the extra
+    // would stay owing after the whole sum was paid.
+    const [{ promised }] = await db.select<{ promised: number }>(
+      "SELECT COALESCE(SUM(amount), 0) AS promised FROM fee_schedule WHERE fee_id = ?",
+      [id],
+    );
+    if (fields.amount < promised) throw new Error("err_promised_over_total");
     await db.execute(
       "UPDATE fees SET type = ?, due_on = ?, paid_on = ?, amount = ?," +
         " officer_amount = ?, officer_paid_on = ?, officer_due_on = ?, note = ? WHERE id = ?",
