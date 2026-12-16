@@ -307,7 +307,7 @@ export default function Dashboard() {
   const waiting = sumOwing(overdue);
   const month = monthCollection(collected, [...rows, ...feeRows], monthBounds(today)[1]);
   const [headCalls, headWaiting] = [
-    toCall > 0 ? t("dash_calls").replace("{n}", String(toCall)) : t("dash_calls_none"),
+    toCall > 0 ? t(toCall === 1 ? "dash_call" : "dash_calls").replace("{n}", String(toCall)) : t("dash_calls_none"),
     waiting > 0 ? t("dash_waiting").split("{amount}") : [t("dash_waiting_none")],
   ];
 

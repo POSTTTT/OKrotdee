@@ -379,7 +379,7 @@ export default function ContractForm() {
               </span>
               <div className="rules-box">
                 <span>{t("rule_grace")}</span>
-                <b>{t("rule_days").replace("{n}", String(rules.graceDays))}</b>
+                <b>{t(rules.graceDays === 1 ? "rule_day" : "rule_days").replace("{n}", String(rules.graceDays))}</b>
                 <span>{t("rule_fee")}</span>
                 <b>{rules.feePercent}%</b>
                 <span>{t("rule_down_fee")}</span>
