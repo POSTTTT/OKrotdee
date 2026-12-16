@@ -59,6 +59,10 @@ export default function Sidebar({
   );
   const [width, setWidth] = useState(savedWidth);
   const [dragging, setDragging] = useState(false);
+  // A drag that opens the closed pane starts it at nothing, not at the width
+  // it last had: that width would snap in on the press, before any move.
+  const [fromCollapsed, setFromCollapsed] = useState(false);
+  const shut = collapsed || fromCollapsed;
   const paneRef = useRef<HTMLElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const themeSegRef = useRef<HTMLDivElement>(null);
@@ -67,9 +71,9 @@ export default function Sidebar({
   // Keep fixed bottom action bars centered over the page content rather than
   // spanning underneath the sidebar.
   useEffect(() => {
-    const navPx = collapsed ? 48 : 48 + width;
+    const navPx = shut ? 48 : 48 + width;
     document.documentElement.style.setProperty("--nav-width", `${navPx}px`);
-  }, [collapsed, width]);
+  }, [shut, width]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("sidebar-dragging", dragging);
@@ -172,7 +176,10 @@ export default function Sidebar({
     const curW = collapsed ? 0 : (paneRef.current?.getBoundingClientRect().width ?? width);
     dragRef.current = { startX: event.clientX, startW: curW };
     setDragging(true);
-    if (collapsed) setCollapsed(false);
+    if (collapsed) {
+      setFromCollapsed(true);
+      setCollapsed(false);
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
@@ -187,6 +194,7 @@ export default function Sidebar({
     if (!dragRef.current) return;
     dragRef.current = null;
     setDragging(false);
+    setFromCollapsed(false);
     const curW = paneRef.current?.getBoundingClientRect().width ?? width;
     // The drag wrote the pane's width by hand. Hand it back to React's value,
     // which may not change (dropped below the minimum and clamped back to
@@ -314,7 +322,7 @@ export default function Sidebar({
       <aside
         ref={paneRef}
         className={`side-pane${collapsed ? " collapsed" : ""}${dragging ? " dragging" : ""}`}
-        style={{ width: collapsed ? 0 : `${width}px` }}
+        style={{ width: shut ? 0 : `${width}px` }}
         aria-hidden={collapsed}
         inert={collapsed}
       >
