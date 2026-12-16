@@ -74,7 +74,6 @@ export default function LateFees({
   const [ruleChanges, setRuleChanges] = useState<RuleChange[]>([]);
   // A closed contract that cannot reopen: what was paid on it stays as it is.
   const [locked, setLocked] = useState(false);
-  const [editing, setEditing] = useState<LateFeePayment | null>(null);
   const [error, setError] = useState<string | null>(null);
   // One write per click: a second click while the first is in flight would
   // record the money twice.
@@ -88,8 +87,9 @@ export default function LateFees({
     setLocked(await contractLocked(db, contractId));
     const rows = await lateFeePayments(db, contractId, kind);
     setReceived(rows);
-    setEditing(editingId ? (rows.find((r) => r.id === editingId) ?? null) : null);
-  }, [db, contractId, kind, editingId]);
+  }, [db, contractId, kind]);
+  // Picked from what is already read: choosing one, or Cancel, reads nothing again.
+  const editing = (editingId && received.find((r) => r.id === editingId)) || null;
 
   useEffect(() => {
     load();
