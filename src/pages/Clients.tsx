@@ -80,8 +80,9 @@ export default function Clients() {
                 <td>{c.last_name}</td>
                 <td>
                   <span className="copy-list">
-                    {phoneList(c.phone).map((num) => (
-                      <CopyPill key={num} value={num} />
+                    {/* By place: the same number can be saved twice. */}
+                    {phoneList(c.phone).map((num, i) => (
+                      <CopyPill key={i} value={num} />
                     ))}
                   </span>
                 </td>

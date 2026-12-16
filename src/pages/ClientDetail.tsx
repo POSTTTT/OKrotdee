@@ -128,8 +128,9 @@ export default function ClientDetail() {
           <dt>{t("phone")}</dt>
           <dd>
             <span className="copy-list">
-              {phoneList(client.phone).map((phone) => (
-                <CopyPill key={phone} value={phone} />
+              {/* By place: the same number can be saved twice. */}
+              {phoneList(client.phone).map((phone, i) => (
+                <CopyPill key={i} value={phone} />
               ))}
             </span>
             {!client.phone && "-"}
