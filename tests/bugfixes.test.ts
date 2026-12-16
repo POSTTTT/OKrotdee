@@ -2,6 +2,7 @@
  * Reproductions for the tester's bug report (December 2026). Each block fails
  * on the code before its fix and passes after it.
  */
+import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -14,9 +15,12 @@ import {
   downFeeFine,
   ensureDownFee,
   getFee,
+  inTransaction,
   saveFee,
+  serialized,
   type Db,
 } from "../src/db";
+import { SCHEMA } from "../src/schema";
 import { memoryDb } from "./helpers";
 
 const CLIENT = {
@@ -104,5 +108,50 @@ describe("C3 the part of a down payment with no promised date still counts", () 
     await addFeeSchedulePart(db, down.id, "2026-03-01", 500000);
     const rows = (await activeFeeDues(db)).filter((r) => r.kind === "down");
     expect(rows.reduce((sum, r) => sum + r.amount_due, 0)).toBe(2000000);
+  });
+});
+
+describe("C4 a write cut short leaves nothing half done", () => {
+  it("rolls a contract back when one of its installments fails to save", async () => {
+    const raw = new Database(":memory:");
+    raw.pragma("foreign_keys = ON");
+    raw.exec(SCHEMA);
+    let installments = 0;
+    const db = serialized({
+      async select<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+        return raw.prepare(sql).all(...(params as any[])) as T[];
+      },
+      async execute(sql: string, params: unknown[] = []) {
+        // The drive is pulled while the third month is written.
+        if (sql.startsWith("INSERT INTO installments") && ++installments === 3) {
+          throw new Error("disk I/O error");
+        }
+        return { lastInsertId: Number(raw.prepare(sql).run(...(params as any[])).lastInsertRowid) };
+      },
+    });
+    await createClient(db, CLIENT);
+    await createCar(db, CAR);
+    await expect(createContract(db, CONTRACT)).rejects.toThrow("disk I/O error");
+    expect(raw.prepare("SELECT COUNT(*) AS n FROM contracts").get()).toEqual({ n: 0 });
+    expect(raw.prepare("SELECT COUNT(*) AS n FROM installments").get()).toEqual({ n: 0 });
+    expect(raw.prepare("SELECT status FROM cars").get()).toEqual({ status: "available" });
+    // The next try goes through whole.
+    expect(await createContract(db, CONTRACT)).toBeGreaterThan(0);
+  });
+
+  it("lets other reads wait for the transaction instead of joining it", async () => {
+    const { db } = await seeded();
+    const order: string[] = [];
+    const tx = inTransaction(db, async (t) => {
+      await t.execute("UPDATE cars SET color = 'red'");
+      order.push("write");
+      await new Promise((r) => setTimeout(r, 5));
+      order.push("commit");
+    });
+    const read = db.select<{ color: string }>("SELECT color FROM cars").then((rows) => {
+      order.push(`read ${rows[0].color}`);
+    });
+    await Promise.all([tx, read]);
+    expect(order).toEqual(["write", "commit", "read red"]);
   });
 });

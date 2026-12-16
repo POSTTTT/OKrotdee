@@ -1,9 +1,13 @@
 use std::path::PathBuf;
+use std::str::FromStr;
+
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_fs::FsExt;
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_sql::{DbInstances, DbPool};
 
 /// The folder holding okrotdee.db: the one named in datadir.txt, usually an
 /// external disk, or the configuration directory when nothing is named.
@@ -39,6 +43,36 @@ fn open_log_dir<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Open the database for the SQL plugin on a single connection. The plugin's
+/// own loader pools several, and a transaction begun on one connection while
+/// the next statement lands on another commits nothing it meant to. One
+/// connection keeps BEGIN, its statements and COMMIT together, and makes a
+/// PRAGMA (foreign keys off for a table rebuild) hold for what follows it.
+/// Returns the name the interface passes to the plugin's select and execute.
+#[tauri::command]
+async fn open_database(
+    instances: tauri::State<'_, DbInstances>,
+    path: String,
+) -> Result<String, String> {
+    let url = format!("sqlite:{path}");
+    // The same options the plugin reads from this URL, foreign keys on.
+    let options = SqliteConnectOptions::from_str(&url)
+        .map_err(|e| e.to_string())?
+        .create_if_missing(true);
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(options)
+        .await
+        .map_err(|e| e.to_string())?;
+    let old = instances.0.write().await.insert(url.clone(), DbPool::Sqlite(pool));
+    // Opened again (a new data folder, or a retry): the old connection goes.
+    #[allow(irrefutable_let_patterns)]
+    if let Some(DbPool::Sqlite(old)) = old {
+        old.close().await;
+    }
+    Ok(url)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -64,7 +98,7 @@ pub fn run() {
         .plugin(tauri_plugin_sql::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .invoke_handler(tauri::generate_handler![open_data_dir, open_log_dir])
+        .invoke_handler(tauri::generate_handler![open_data_dir, open_log_dir, open_database])
         .setup(|app| {
             // On a fresh install the configuration directory does not exist
             // yet, and the interface would take it for an unplugged drive.

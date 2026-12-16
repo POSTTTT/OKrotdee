@@ -9,6 +9,7 @@
 import Database from "@tauri-apps/plugin-sql";
 import { exists } from "@tauri-apps/plugin-fs";
 import { join } from "@tauri-apps/api/path";
+import { invoke } from "@tauri-apps/api/core";
 
 import { dataDir } from "./datadir";
 
@@ -34,6 +35,52 @@ import { MIGRATIONS, REBUILDS, SCHEMA, SCHEMA_VERSION } from "./schema";
 export interface Db {
   select<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>;
   execute(sql: string, params?: unknown[]): Promise<{ lastInsertId: number }>;
+  /**
+   * Run `work` as one transaction: all of its writes land, or none do. Absent
+   * on the Db handed to `work`, which is already inside one.
+   */
+  transaction?<T>(work: (tx: Db) => Promise<T>): Promise<T>;
+}
+
+/**
+ * Run several writes as one: a crash, a pulled drive or a refused step in the
+ * middle leaves the database as it was before, never half written. Inside a
+ * transaction already, the work joins it.
+ */
+export function inTransaction<T>(db: Db, work: (tx: Db) => Promise<T>): Promise<T> {
+  return db.transaction ? db.transaction(work) : work(db);
+}
+
+/**
+ * A Db over a single connection whose calls take turns, so a transaction's
+ * statements are never interleaved with another page's. Inside one, `work`
+ * must use the Db it is given: a call on the outer one waits for its turn,
+ * which comes only after the transaction ends.
+ */
+export function serialized(raw: Db): Db {
+  let gate: Promise<unknown> = Promise.resolve();
+  const turn = <T>(work: () => Promise<T>): Promise<T> => {
+    const run = gate.then(work, work);
+    gate = run.catch(() => {});
+    return run;
+  };
+  return {
+    select: (sql, params) => turn(() => raw.select(sql, params)),
+    execute: (sql, params) => turn(() => raw.execute(sql, params)),
+    transaction: <T>(work: (tx: Db) => Promise<T>) =>
+      turn(async () => {
+        // Takes the write lock at once, so nothing else writes in between.
+        await raw.execute("BEGIN IMMEDIATE");
+        try {
+          const result = await work(raw);
+          await raw.execute("COMMIT");
+          return result;
+        } catch (e) {
+          await raw.execute("ROLLBACK").catch(() => {});
+          throw e;
+        }
+      }),
+  };
 }
 
 /** Rewrite `?` placeholders as `$1, $2, …`, which is how the plugin binds them. */
@@ -113,13 +160,24 @@ export function onDbWrite(listener: () => void): () => void {
 
 /** The same database, telling the write listeners after each execute. */
 export function notifyingWrites(db: Db): Db {
+  const notify = () => {
+    for (const listener of writeListeners) listener();
+  };
   return {
     select: (sql, params) => db.select(sql, params),
     async execute(sql, params) {
       const result = await db.execute(sql, params);
-      for (const listener of writeListeners) listener();
+      notify();
       return result;
     },
+    // Told once, after the whole transaction has landed.
+    transaction: db.transaction
+      ? async <T>(work: (tx: Db) => Promise<T>) => {
+          const result = await inTransaction(db, work);
+          notify();
+          return result;
+        }
+      : undefined,
   };
 }
 
@@ -128,9 +186,12 @@ async function openOnce(): Promise<Db> {
   // An external disk that is not plugged in would otherwise be treated as an
   // empty folder, and the shop would be handed a new, empty database.
   if (!(await exists(dir))) throw new Error("err_data_folder_missing");
-  const database = await Database.load(`sqlite:${await join(dir, "okrotdee.db")}`);
+  // One connection, opened on the Rust side: see open_database in lib.rs.
+  const database = Database.get(
+    await invoke<string>("open_database", { path: await join(dir, "okrotdee.db") }),
+  );
 
-  const db: Db = {
+  const raw: Db = {
     async select<T>(sql: string, params: unknown[] = []): Promise<T[]> {
       return database.select<T[]>(toDollarPlaceholders(sql), params);
     },
@@ -140,12 +201,9 @@ async function openOnce(): Promise<Db> {
     },
   };
 
-  // @tauri-apps/plugin-sql pools connections and PRAGMA foreign_keys is
-  // per-connection, so this only guarantees enforcement on the connection
-  // executing this call, not on every connection the app uses over its
-  // lifetime. Tests use a single unpooled better-sqlite3 connection (see
-  // tests/helpers.ts), where the same pragma is a real guarantee.
-  await database.execute("PRAGMA foreign_keys = ON");
+  const db = serialized(raw);
+  // The only connection, so this holds for every query the app makes.
+  await db.execute("PRAGMA foreign_keys = ON");
 
   await upgrade(db);
   return notifyingWrites(db);
@@ -184,10 +242,13 @@ export async function upgrade(db: Db): Promise<void> {
     // Each step records its version as it finishes, so a start cut short
     // carries on from the step it stopped at instead of running the finished
     // ones again (one copies notes, and would copy them twice).
+    // A step is one transaction with its version, so it lands whole or not at all.
     for (let version = user_version; version < SCHEMA_VERSION; version++) {
-      for (const statement of REBUILDS[version]) await db.execute(statement);
-      // Not a bound parameter: SQLite does not allow one in a PRAGMA.
-      await db.execute(`PRAGMA user_version = ${version + 1}`);
+      await inTransaction(db, async (tx) => {
+        for (const statement of REBUILDS[version]) await tx.execute(statement);
+        // Not a bound parameter: SQLite does not allow one in a PRAGMA.
+        await tx.execute(`PRAGMA user_version = ${version + 1}`);
+      });
     }
     await db.execute("PRAGMA foreign_keys = ON");
   }
@@ -307,15 +368,17 @@ export function checkRules(rules: Rules): void {
 
 /** Change the shop rules. Contracts already written keep their own. */
 export async function setShopRules(db: Db, rules: Rules): Promise<void> {
-  checkRules(rules);
-  await db.execute(
-    "INSERT INTO rules (id, grace_days, late_fee_percent, repossess_after, down_fee_percent)" +
-      " VALUES (1, ?, ?, ?, ?)" +
-      " ON CONFLICT(id) DO UPDATE SET grace_days = excluded.grace_days," +
-      " late_fee_percent = excluded.late_fee_percent, repossess_after = excluded.repossess_after," +
-      " down_fee_percent = excluded.down_fee_percent",
-    [rules.graceDays, rules.feePercent, rules.repossessAfter, rules.downFeePercent],
-  );
+  return inTransaction(db, async (db) => {
+    checkRules(rules);
+    await db.execute(
+      "INSERT INTO rules (id, grace_days, late_fee_percent, repossess_after, down_fee_percent)" +
+        " VALUES (1, ?, ?, ?, ?)" +
+        " ON CONFLICT(id) DO UPDATE SET grace_days = excluded.grace_days," +
+        " late_fee_percent = excluded.late_fee_percent, repossess_after = excluded.repossess_after," +
+        " down_fee_percent = excluded.down_fee_percent",
+      [rules.graceDays, rules.feePercent, rules.repossessAfter, rules.downFeePercent],
+    );
+  });
 }
 
 /** The changes made to one contract's rules since it was written. */
@@ -345,27 +408,29 @@ export async function setContractRules(
   rules: Rules,
   startsOn: string,
 ): Promise<void> {
-  checkRules(rules);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(startsOn)) throw new Error("err_rules_invalid");
-  // New rules can charge late fees the closed contract could never collect.
-  await checkContractCanReopen(db, contractId);
-  await db.execute(
-    "INSERT INTO contract_rule_changes (contract_id, starts_on, grace_days," +
-      " late_fee_percent, repossess_after, down_fee_percent, created_at)" +
-      " VALUES (?, ?, ?, ?, ?, ?, ?)" +
-      " ON CONFLICT(contract_id, starts_on) DO UPDATE SET grace_days = excluded.grace_days," +
-      " late_fee_percent = excluded.late_fee_percent, repossess_after = excluded.repossess_after," +
-      " down_fee_percent = excluded.down_fee_percent, created_at = excluded.created_at",
-    [
-      contractId,
-      startsOn,
-      rules.graceDays,
-      rules.feePercent,
-      rules.repossessAfter,
-      rules.downFeePercent,
-      nowIso(),
-    ],
-  );
+  return inTransaction(db, async (db) => {
+    checkRules(rules);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startsOn)) throw new Error("err_rules_invalid");
+    // New rules can charge late fees the closed contract could never collect.
+    await checkContractCanReopen(db, contractId);
+    await db.execute(
+      "INSERT INTO contract_rule_changes (contract_id, starts_on, grace_days," +
+        " late_fee_percent, repossess_after, down_fee_percent, created_at)" +
+        " VALUES (?, ?, ?, ?, ?, ?, ?)" +
+        " ON CONFLICT(contract_id, starts_on) DO UPDATE SET grace_days = excluded.grace_days," +
+        " late_fee_percent = excluded.late_fee_percent, repossess_after = excluded.repossess_after," +
+        " down_fee_percent = excluded.down_fee_percent, created_at = excluded.created_at",
+      [
+        contractId,
+        startsOn,
+        rules.graceDays,
+        rules.feePercent,
+        rules.repossessAfter,
+        rules.downFeePercent,
+        nowIso(),
+      ],
+    );
+  });
 }
 
 export async function listClients(db: Db, q?: string): Promise<Client[]> {
@@ -415,40 +480,44 @@ export function similarClients(
 }
 
 export async function createClient(db: Db, fields: ClientFields): Promise<number> {
-  const { lastInsertId } = await db.execute(
-    "INSERT INTO clients (first_name, last_name, nickname, thai_id, phone," +
-      " address, lo_work, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [
-      fields.first_name,
-      fields.last_name,
-      fields.nickname,
-      fields.thai_id,
-      fields.phone,
-      fields.address,
-      fields.lo_work,
-      fields.note,
-      nowIso(),
-    ],
-  );
-  return lastInsertId;
+  return inTransaction(db, async (db) => {
+    const { lastInsertId } = await db.execute(
+      "INSERT INTO clients (first_name, last_name, nickname, thai_id, phone," +
+        " address, lo_work, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [
+        fields.first_name,
+        fields.last_name,
+        fields.nickname,
+        fields.thai_id,
+        fields.phone,
+        fields.address,
+        fields.lo_work,
+        fields.note,
+        nowIso(),
+      ],
+    );
+    return lastInsertId;
+  });
 }
 
 export async function updateClient(db: Db, id: number, fields: ClientFields): Promise<void> {
-  await db.execute(
-    "UPDATE clients SET first_name = ?, last_name = ?, nickname = ?, thai_id = ?," +
-      " phone = ?, address = ?, lo_work = ?, note = ? WHERE id = ?",
-    [
-      fields.first_name,
-      fields.last_name,
-      fields.nickname,
-      fields.thai_id,
-      fields.phone,
-      fields.address,
-      fields.lo_work,
-      fields.note,
-      id,
-    ],
-  );
+  return inTransaction(db, async (db) => {
+    await db.execute(
+      "UPDATE clients SET first_name = ?, last_name = ?, nickname = ?, thai_id = ?," +
+        " phone = ?, address = ?, lo_work = ?, note = ? WHERE id = ?",
+      [
+        fields.first_name,
+        fields.last_name,
+        fields.nickname,
+        fields.thai_id,
+        fields.phone,
+        fields.address,
+        fields.lo_work,
+        fields.note,
+        id,
+      ],
+    );
+  });
 }
 
 /** Every contract this client signed, as the main client or alongside one. */
@@ -476,16 +545,18 @@ export async function addContractCoClient(
   contractId: number,
   clientId: number,
 ): Promise<void> {
-  const contract = await getContract(db, contractId);
-  if (!contract) throw new Error("err_no_such_contract");
-  // The main client is already on the contract; listing them again would show
-  // the same person twice.
-  if (contract.client_id === clientId) throw new Error("err_client_already_on_contract");
-  await db.execute(
-    "INSERT OR IGNORE INTO contract_clients (contract_id, client_id, created_at)" +
-      " VALUES (?, ?, ?)",
-    [contractId, clientId, nowIso()],
-  );
+  return inTransaction(db, async (db) => {
+    const contract = await getContract(db, contractId);
+    if (!contract) throw new Error("err_no_such_contract");
+    // The main client is already on the contract; listing them again would show
+    // the same person twice.
+    if (contract.client_id === clientId) throw new Error("err_client_already_on_contract");
+    await db.execute(
+      "INSERT OR IGNORE INTO contract_clients (contract_id, client_id, created_at)" +
+        " VALUES (?, ?, ?)",
+      [contractId, clientId, nowIso()],
+    );
+  });
 }
 
 /**
@@ -521,10 +592,12 @@ export async function removeContractCoClient(
   contractId: number,
   clientId: number,
 ): Promise<void> {
-  await db.execute(
-    "DELETE FROM contract_clients WHERE contract_id = ? AND client_id = ?",
-    [contractId, clientId],
-  );
+  return inTransaction(db, async (db) => {
+    await db.execute(
+      "DELETE FROM contract_clients WHERE contract_id = ? AND client_id = ?",
+      [contractId, clientId],
+    );
+  });
 }
 
 /**
@@ -533,11 +606,13 @@ export async function removeContractCoClient(
  * check, not the constraint, is what protects the history.
  */
 export async function deleteClient(db: Db, id: number): Promise<void> {
-  if ((await clientContracts(db, id)).length > 0) {
-    throw new Error("err_client_has_contracts");
-  }
-  await db.execute("DELETE FROM client_events WHERE client_id = ?", [id]);
-  await db.execute("DELETE FROM clients WHERE id = ?", [id]);
+  return inTransaction(db, async (db) => {
+    if ((await clientContracts(db, id)).length > 0) {
+      throw new Error("err_client_has_contracts");
+    }
+    await db.execute("DELETE FROM client_events WHERE client_id = ?", [id]);
+    await db.execute("DELETE FROM clients WHERE id = ?", [id]);
+  });
 }
 
 /** A line in a client's history: what happened, on what day, and any note. */
@@ -592,11 +667,13 @@ export async function setClientEvent(
   type?: string,
   label: string | null = null,
 ): Promise<void> {
-  await db.execute(
-    "UPDATE client_events SET event_date = ?, note = ?, type = COALESCE(?, type), label = ? WHERE id = ?",
-    [eventDate, note, type ?? null, label, id],
-  );
-  await syncEventDate(db, "client_events", "car_events", id, eventDate);
+  return inTransaction(db, async (db) => {
+    await db.execute(
+      "UPDATE client_events SET event_date = ?, note = ?, type = COALESCE(?, type), label = ? WHERE id = ?",
+      [eventDate, note, type ?? null, label, id],
+    );
+    await syncEventDate(db, "client_events", "car_events", id, eventDate);
+  });
 }
 
 // A client's and a car's history both hold the notes staff write on them;
@@ -780,39 +857,47 @@ export async function addCarEvent(
 }
 
 export async function createCar(db: Db, fields: CarFields): Promise<number> {
-  const { lastInsertId } = await db.execute(
-    "INSERT INTO cars (brand, series, model_year, color, plate_number," +
-      " registration_no, chassis_no, mileage, mileage_unit, cost_price, asking_price," +
-      " insurance_expires_on, note, status, created_at)" +
-      " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'available', ?)",
-    [...CAR_VALUES(fields), nowIso()],
-  );
-  await addCarEvent(db, lastInsertId, todayIso(), "acquired");
-  return lastInsertId;
+  return inTransaction(db, async (db) => {
+    const { lastInsertId } = await db.execute(
+      "INSERT INTO cars (brand, series, model_year, color, plate_number," +
+        " registration_no, chassis_no, mileage, mileage_unit, cost_price, asking_price," +
+        " insurance_expires_on, note, status, created_at)" +
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'available', ?)",
+      [...CAR_VALUES(fields), nowIso()],
+    );
+    await addCarEvent(db, lastInsertId, todayIso(), "acquired");
+    return lastInsertId;
+  });
 }
 
 export async function updateCar(db: Db, id: number, fields: CarFields): Promise<void> {
-  await db.execute(
-    "UPDATE cars SET brand = ?, series = ?, model_year = ?, color = ?," +
-      " plate_number = ?, registration_no = ?, chassis_no = ?, mileage = ?," +
-      " mileage_unit = ?, cost_price = ?, asking_price = ?, insurance_expires_on = ?, note = ?" +
-      " WHERE id = ?",
-    [...CAR_VALUES(fields), id],
-  );
+  return inTransaction(db, async (db) => {
+    await db.execute(
+      "UPDATE cars SET brand = ?, series = ?, model_year = ?, color = ?," +
+        " plate_number = ?, registration_no = ?, chassis_no = ?, mileage = ?," +
+        " mileage_unit = ?, cost_price = ?, asking_price = ?, insurance_expires_on = ?, note = ?" +
+        " WHERE id = ?",
+      [...CAR_VALUES(fields), id],
+    );
+  });
 }
 
 export async function setCarStatus(db: Db, id: number, status: CarStatus): Promise<void> {
-  await db.execute("UPDATE cars SET status = ? WHERE id = ?", [status, id]);
+  return inTransaction(db, async (db) => {
+    await db.execute("UPDATE cars SET status = ? WHERE id = ?", [status, id]);
+  });
 }
 
 /** Delete a car entered in error, along with its timeline. Refused once any
  * contract references it. */
 export async function deleteCar(db: Db, id: number): Promise<void> {
-  if ((await carContracts(db, id)).length > 0) {
-    throw new Error("err_car_has_contracts");
-  }
-  await db.execute("DELETE FROM car_events WHERE car_id = ?", [id]);
-  await db.execute("DELETE FROM cars WHERE id = ?", [id]);
+  return inTransaction(db, async (db) => {
+    if ((await carContracts(db, id)).length > 0) {
+      throw new Error("err_car_has_contracts");
+    }
+    await db.execute("DELETE FROM car_events WHERE car_id = ?", [id]);
+    await db.execute("DELETE FROM cars WHERE id = ?", [id]);
+  });
 }
 
 /** Correct a timeline entry: the day it happened, and what was written about it. */
@@ -825,11 +910,13 @@ export async function setCarEvent(
   type?: string,
   label: string | null = null,
 ): Promise<void> {
-  await db.execute(
-    "UPDATE car_events SET event_date = ?, note = ?, type = COALESCE(?, type), label = ? WHERE id = ?",
-    [eventDate, note, type ?? null, label, id],
-  );
-  await syncEventDate(db, "car_events", "client_events", id, eventDate);
+  return inTransaction(db, async (db) => {
+    await db.execute(
+      "UPDATE car_events SET event_date = ?, note = ?, type = COALESCE(?, type), label = ? WHERE id = ?",
+      [eventDate, note, type ?? null, label, id],
+    );
+    await syncEventDate(db, "car_events", "client_events", id, eventDate);
+  });
 }
 
 /**
@@ -958,63 +1045,65 @@ export async function createContract(
   fields: ContractFields,
   given?: Rules,
 ): Promise<number> {
-  if (given) checkRules(given);
-  const car = await getCar(db, fields.car_id);
-  if (!car || car.status !== "available") throw new Error("err_car_not_available");
-  // A car's status can be edited by hand; the contracts table is the truth
-  // about whether it is already financed.
-  if (await activeContractForCar(db, fields.car_id)) {
-    throw new Error("err_car_has_active_contract");
-  }
+  return inTransaction(db, async (db) => {
+    if (given) checkRules(given);
+    const car = await getCar(db, fields.car_id);
+    if (!car || car.status !== "available") throw new Error("err_car_not_available");
+    // A car's status can be edited by hand; the contracts table is the truth
+    // about whether it is already financed.
+    if (await activeContractForCar(db, fields.car_id)) {
+      throw new Error("err_car_has_active_contract");
+    }
 
-  // Validate before writing: the SQL plugin pools connections, so these
-  // statements cannot share one transaction.
-  const dates = generateSchedule(
-    fields.first_due_date,
-    fields.installment_count,
-    fields.due_day,
-  );
-
-  const rules = given ?? (await shopRules(db));
-  const { lastInsertId } = await db.execute(
-    "INSERT INTO contracts (client_id, car_id, car_price, down_payment," +
-      " installment_amount, installment_count, due_day, first_due_date, note," +
-      " refinanced_from, status, created_at, grace_days, late_fee_percent," +
-      " repossess_after, down_fee_percent)" +
-      " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)",
-    [
-      fields.client_id,
-      fields.car_id,
-      fields.car_price,
-      fields.down_payment,
-      fields.installment_amount,
+    // Validate before writing, so a bad schedule fails before the transaction
+    // has anything to roll back.
+    const dates = generateSchedule(
+      fields.first_due_date,
       fields.installment_count,
       fields.due_day,
-      fields.first_due_date,
-      fields.note,
-      fields.refinanced_from ?? null,
-      nowIso(),
-      rules.graceDays,
-      rules.feePercent,
-      rules.repossessAfter,
-      rules.downFeePercent,
-    ],
-  );
-
-  for (const [index, dueDate] of dates.entries()) {
-    await db.execute(
-      "INSERT INTO installments (contract_id, seq, due_date, amount_due)" +
-        " VALUES (?, ?, ?, ?)",
-      [lastInsertId, index + 1, dueDate, fields.installment_amount],
     );
-  }
 
-  await ensureDownFee(db, lastInsertId);
+    const rules = given ?? (await shopRules(db));
+    const { lastInsertId } = await db.execute(
+      "INSERT INTO contracts (client_id, car_id, car_price, down_payment," +
+        " installment_amount, installment_count, due_day, first_due_date, note," +
+        " refinanced_from, status, created_at, grace_days, late_fee_percent," +
+        " repossess_after, down_fee_percent)" +
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)",
+      [
+        fields.client_id,
+        fields.car_id,
+        fields.car_price,
+        fields.down_payment,
+        fields.installment_amount,
+        fields.installment_count,
+        fields.due_day,
+        fields.first_due_date,
+        fields.note,
+        fields.refinanced_from ?? null,
+        nowIso(),
+        rules.graceDays,
+        rules.feePercent,
+        rules.repossessAfter,
+        rules.downFeePercent,
+      ],
+    );
 
-  await setCarStatus(db, fields.car_id, "on_contract");
-  await addCarEvent(db, fields.car_id, todayIso(), "contract_started", lastInsertId);
-  await addClientEvent(db, fields.client_id, todayIso(), "contract_started", lastInsertId);
-  return lastInsertId;
+    for (const [index, dueDate] of dates.entries()) {
+      await db.execute(
+        "INSERT INTO installments (contract_id, seq, due_date, amount_due)" +
+          " VALUES (?, ?, ?, ?)",
+        [lastInsertId, index + 1, dueDate, fields.installment_amount],
+      );
+    }
+
+    await ensureDownFee(db, lastInsertId);
+
+    await setCarStatus(db, fields.car_id, "on_contract");
+    await addCarEvent(db, fields.car_id, todayIso(), "contract_started", lastInsertId);
+    await addClientEvent(db, fields.client_id, todayIso(), "contract_started", lastInsertId);
+    return lastInsertId;
+  });
 }
 
 export interface InstallmentRow {
@@ -1191,14 +1280,16 @@ export async function updateInstallment(
   dueDate: string,
   amountDue: number,
 ): Promise<void> {
-  if (!(amountDue > 0)) throw new Error("err_installment_amount_positive");
-  const before = await getInstallment(db, installmentId);
-  if (before && amountDue > before.amount_due) await checkCanReopen(db, installmentId);
-  await db.execute("UPDATE installments SET due_date = ?, amount_due = ? WHERE id = ?", [
-    dueDate,
-    amountDue,
-    installmentId,
-  ]);
+  return inTransaction(db, async (db) => {
+    if (!(amountDue > 0)) throw new Error("err_installment_amount_positive");
+    const before = await getInstallment(db, installmentId);
+    if (before && amountDue > before.amount_due) await checkCanReopen(db, installmentId);
+    await db.execute("UPDATE installments SET due_date = ?, amount_due = ? WHERE id = ?", [
+      dueDate,
+      amountDue,
+      installmentId,
+    ]);
+  });
 }
 
 export async function setLateFee(db: Db, installmentId: number, lateFee: number): Promise<void> {
@@ -1217,11 +1308,13 @@ export async function addPayment(
   note: string | null,
   createdAt = nowIso(),
 ): Promise<void> {
-  await db.execute(
-    "INSERT INTO payments (installment_id, paid_on, amount, method, note, created_at)" +
-      " VALUES (?, ?, ?, ?, ?, ?)",
-    [installmentId, paidOn, amount, method, note, createdAt],
-  );
+  return inTransaction(db, async (db) => {
+    await db.execute(
+      "INSERT INTO payments (installment_id, paid_on, amount, method, note, created_at)" +
+        " VALUES (?, ?, ?, ?, ?, ?)",
+      [installmentId, paidOn, amount, method, note, createdAt],
+    );
+  });
 }
 
 export async function getPayment(db: Db, id: number): Promise<Payment | undefined> {
@@ -1237,18 +1330,22 @@ export async function updatePayment(
   method: string | null,
   note: string | null,
 ): Promise<void> {
-  const before = await getPayment(db, id);
-  if (before && amount < before.amount) await checkCanReopen(db, before.installment_id);
-  await db.execute(
-    "UPDATE payments SET paid_on = ?, amount = ?, method = ?, note = ? WHERE id = ?",
-    [paidOn, amount, method, note, id],
-  );
+  return inTransaction(db, async (db) => {
+    const before = await getPayment(db, id);
+    if (before && amount < before.amount) await checkCanReopen(db, before.installment_id);
+    await db.execute(
+      "UPDATE payments SET paid_on = ?, amount = ?, method = ?, note = ? WHERE id = ?",
+      [paidOn, amount, method, note, id],
+    );
+  });
 }
 
 export async function deletePayment(db: Db, id: number): Promise<void> {
-  const payment = await getPayment(db, id);
-  if (payment) await checkCanReopen(db, payment.installment_id);
-  await db.execute("DELETE FROM payments WHERE id = ?", [id]);
+  return inTransaction(db, async (db) => {
+    const payment = await getPayment(db, id);
+    if (payment) await checkCanReopen(db, payment.installment_id);
+    await db.execute("DELETE FROM payments WHERE id = ?", [id]);
+  });
 }
 
 /**
@@ -1291,14 +1388,16 @@ async function stillOwes(db: Db, contract: ContractRow): Promise<boolean> {
 
 /** Close the contract and mark the car sold once nothing is outstanding. */
 export async function completeContractIfPaid(db: Db, contractId: number): Promise<boolean> {
-  const contract = await getContract(db, contractId);
-  if (!contract || contract.status !== "active" || (await stillOwes(db, contract))) return false;
+  return inTransaction(db, async (db) => {
+    const contract = await getContract(db, contractId);
+    if (!contract || contract.status !== "active" || (await stillOwes(db, contract))) return false;
 
-  await db.execute("UPDATE contracts SET status = 'completed' WHERE id = ?", [contractId]);
-  await setCarStatus(db, contract.car_id, "sold");
-  await addCarEvent(db, contract.car_id, todayIso(), "contract_completed", contractId);
-  await addClientEvent(db, contract.client_id, todayIso(), "contract_completed", contractId);
-  return true;
+    await db.execute("UPDATE contracts SET status = 'completed' WHERE id = ?", [contractId]);
+    await setCarStatus(db, contract.car_id, "sold");
+    await addCarEvent(db, contract.car_id, todayIso(), "contract_completed", contractId);
+    await addClientEvent(db, contract.client_id, todayIso(), "contract_completed", contractId);
+    return true;
+  });
 }
 
 /**
@@ -1307,18 +1406,20 @@ export async function completeContractIfPaid(db: Db, contractId: number): Promis
  * decisions and are never undone here.
  */
 export async function syncContractStatus(db: Db, contractId: number): Promise<void> {
-  if (await completeContractIfPaid(db, contractId)) return;
+  return inTransaction(db, async (db) => {
+    if (await completeContractIfPaid(db, contractId)) return;
 
-  const contract = await getContract(db, contractId);
-  if (!contract || contract.status !== "completed") return;
+    const contract = await getContract(db, contractId);
+    if (!contract || contract.status !== "completed") return;
 
-  if (!(await stillOwes(db, contract)) || (await carMovedOn(db, contract))) return;
+    if (!(await stillOwes(db, contract)) || (await carMovedOn(db, contract))) return;
 
-  // A payment was corrected downwards or removed, or something new is owed, so
-  // the contract is running again and the car is not sold after all.
-  await db.execute("UPDATE contracts SET status = 'active' WHERE id = ?", [contractId]);
-  await setCarStatus(db, contract.car_id, "on_contract");
-  await removeContractEvent(db, contractId, "contract_completed");
+    // A payment was corrected downwards or removed, or something new is owed, so
+    // the contract is running again and the car is not sold after all.
+    await db.execute("UPDATE contracts SET status = 'active' WHERE id = ?", [contractId]);
+    await setCarStatus(db, contract.car_id, "on_contract");
+    await removeContractEvent(db, contractId, "contract_completed");
+  });
 }
 
 /**
@@ -1342,13 +1443,15 @@ async function removeContractEvent(
 
 /** Close the contract and take the car back. Staff-initiated only. */
 export async function repossessContract(db: Db, contractId: number): Promise<void> {
-  const contract = await getContract(db, contractId);
-  if (!contract) throw new Error("err_no_such_contract");
-  if (contract.status !== "active") return;
-  await db.execute("UPDATE contracts SET status = 'repossessed' WHERE id = ?", [contractId]);
-  await setCarStatus(db, contract.car_id, "repossessed");
-  await addCarEvent(db, contract.car_id, todayIso(), "repossessed", contractId);
-  await addClientEvent(db, contract.client_id, todayIso(), "repossessed", contractId);
+  return inTransaction(db, async (db) => {
+    const contract = await getContract(db, contractId);
+    if (!contract) throw new Error("err_no_such_contract");
+    if (contract.status !== "active") return;
+    await db.execute("UPDATE contracts SET status = 'repossessed' WHERE id = ?", [contractId]);
+    await setCarStatus(db, contract.car_id, "repossessed");
+    await addCarEvent(db, contract.car_id, todayIso(), "repossessed", contractId);
+    await addClientEvent(db, contract.client_id, todayIso(), "repossessed", contractId);
+  });
 }
 
 /**
@@ -1357,13 +1460,15 @@ export async function repossessContract(db: Db, contractId: number): Promise<voi
  * on this one stays where it is, as the record of what was settled.
  */
 export async function refinanceContract(db: Db, contractId: number): Promise<void> {
-  const contract = await getContract(db, contractId);
-  if (!contract) throw new Error("err_no_such_contract");
-  if (contract.status !== "active") return;
-  await db.execute("UPDATE contracts SET status = 'refinanced' WHERE id = ?", [contractId]);
-  await setCarStatus(db, contract.car_id, "available");
-  await addCarEvent(db, contract.car_id, todayIso(), "refinanced", contractId);
-  await addClientEvent(db, contract.client_id, todayIso(), "refinanced", contractId);
+  return inTransaction(db, async (db) => {
+    const contract = await getContract(db, contractId);
+    if (!contract) throw new Error("err_no_such_contract");
+    if (contract.status !== "active") return;
+    await db.execute("UPDATE contracts SET status = 'refinanced' WHERE id = ?", [contractId]);
+    await setCarStatus(db, contract.car_id, "available");
+    await addCarEvent(db, contract.car_id, todayIso(), "refinanced", contractId);
+    await addClientEvent(db, contract.client_id, todayIso(), "refinanced", contractId);
+  });
 }
 
 /**
@@ -1373,17 +1478,19 @@ export async function refinanceContract(db: Db, contractId: number): Promise<voi
  * would leave the car on two live contracts.
  */
 export async function undoRefinance(db: Db, contractId: number): Promise<void> {
-  const contract = await getContract(db, contractId);
-  if (!contract) throw new Error("err_no_such_contract");
-  if (contract.status !== "refinanced") return;
-  if (await refinancedInto(db, contractId)) return;
-  const car = await getCar(db, contract.car_id);
-  if (car?.status !== "available" || (await carMovedOn(db, contract))) {
-    throw new Error("err_contract_car_moved");
-  }
-  await db.execute("UPDATE contracts SET status = 'active' WHERE id = ?", [contractId]);
-  await setCarStatus(db, contract.car_id, "on_contract");
-  await removeContractEvent(db, contractId, "refinanced");
+  return inTransaction(db, async (db) => {
+    const contract = await getContract(db, contractId);
+    if (!contract) throw new Error("err_no_such_contract");
+    if (contract.status !== "refinanced") return;
+    if (await refinancedInto(db, contractId)) return;
+    const car = await getCar(db, contract.car_id);
+    if (car?.status !== "available" || (await carMovedOn(db, contract))) {
+      throw new Error("err_contract_car_moved");
+    }
+    await db.execute("UPDATE contracts SET status = 'active' WHERE id = ?", [contractId]);
+    await setCarStatus(db, contract.car_id, "on_contract");
+    await removeContractEvent(db, contractId, "refinanced");
+  });
 }
 
 /** The day this contract was refinanced, off the entry its logs were given. */
@@ -1427,13 +1534,15 @@ export async function chainPosition(db: Db, contractId: number): Promise<number>
 
 /** Void a contract entered in error and free the car. */
 export async function cancelContract(db: Db, contractId: number): Promise<void> {
-  const contract = await getContract(db, contractId);
-  if (!contract) throw new Error("err_no_such_contract");
-  if (contract.status !== "active") return;
-  await db.execute("UPDATE contracts SET status = 'cancelled' WHERE id = ?", [contractId]);
-  await setCarStatus(db, contract.car_id, "available");
-  await addCarEvent(db, contract.car_id, todayIso(), "cancelled", contractId);
-  await addClientEvent(db, contract.client_id, todayIso(), "cancelled", contractId);
+  return inTransaction(db, async (db) => {
+    const contract = await getContract(db, contractId);
+    if (!contract) throw new Error("err_no_such_contract");
+    if (contract.status !== "active") return;
+    await db.execute("UPDATE contracts SET status = 'cancelled' WHERE id = ?", [contractId]);
+    await setCarStatus(db, contract.car_id, "available");
+    await addCarEvent(db, contract.car_id, todayIso(), "cancelled", contractId);
+    await addClientEvent(db, contract.client_id, todayIso(), "cancelled", contractId);
+  });
 }
 
 /**
@@ -1442,44 +1551,46 @@ export async function cancelContract(db: Db, contractId: number): Promise<void> 
  * on the lot if this contract was the one holding it.
  */
 export async function deleteContract(db: Db, contractId: number): Promise<void> {
-  const contract = await getContract(db, contractId);
-  if (!contract) throw new Error("err_no_such_contract");
-  await db.execute(
-    "DELETE FROM payments WHERE installment_id IN (SELECT id FROM installments WHERE contract_id = ?)",
-    [contractId],
-  );
-  await db.execute("DELETE FROM installments WHERE contract_id = ?", [contractId]);
-  await db.execute(
-    "DELETE FROM fee_payments WHERE fee_id IN (SELECT id FROM fees WHERE contract_id = ?)",
-    [contractId],
-  );
-  await db.execute(
-    "DELETE FROM fee_schedule WHERE fee_id IN (SELECT id FROM fees WHERE contract_id = ?)",
-    [contractId],
-  );
-  await db.execute("DELETE FROM fees WHERE contract_id = ?", [contractId]);
-  await db.execute("DELETE FROM late_fee_payments WHERE contract_id = ?", [contractId]);
-  await db.execute("DELETE FROM contract_notes WHERE contract_id = ?", [contractId]);
-  await db.execute("DELETE FROM contract_rule_changes WHERE contract_id = ?", [contractId]);
-  // Everyone who signed alongside the client is listed against the contract,
-  // and those rows hold it in place as surely as a payment does.
-  await db.execute("DELETE FROM contract_clients WHERE contract_id = ?", [contractId]);
-  await db.execute("DELETE FROM car_events WHERE contract_id = ?", [contractId]);
-  await db.execute("DELETE FROM client_events WHERE contract_id = ?", [contractId]);
-  // A contract written to replace this one still stands on its own; only its
-  // pointer back has to go, or the row cannot be deleted at all.
-  await db.execute("UPDATE contracts SET refinanced_from = NULL WHERE refinanced_from = ?", [
-    contractId,
-  ]);
-  await db.execute("DELETE FROM contracts WHERE id = ?", [contractId]);
-  // A sold or repossessed car is freed only if this contract made it so.
-  const car = await getCar(db, contract.car_id);
-  const left =
-    (contract.status === "completed" && car?.status === "sold") ||
-    (contract.status === "repossessed" && car?.status === "repossessed");
-  if (contract.status === "active" || (left && !(await carMovedOn(db, contract)))) {
-    await setCarStatus(db, contract.car_id, "available");
-  }
+  return inTransaction(db, async (db) => {
+    const contract = await getContract(db, contractId);
+    if (!contract) throw new Error("err_no_such_contract");
+    await db.execute(
+      "DELETE FROM payments WHERE installment_id IN (SELECT id FROM installments WHERE contract_id = ?)",
+      [contractId],
+    );
+    await db.execute("DELETE FROM installments WHERE contract_id = ?", [contractId]);
+    await db.execute(
+      "DELETE FROM fee_payments WHERE fee_id IN (SELECT id FROM fees WHERE contract_id = ?)",
+      [contractId],
+    );
+    await db.execute(
+      "DELETE FROM fee_schedule WHERE fee_id IN (SELECT id FROM fees WHERE contract_id = ?)",
+      [contractId],
+    );
+    await db.execute("DELETE FROM fees WHERE contract_id = ?", [contractId]);
+    await db.execute("DELETE FROM late_fee_payments WHERE contract_id = ?", [contractId]);
+    await db.execute("DELETE FROM contract_notes WHERE contract_id = ?", [contractId]);
+    await db.execute("DELETE FROM contract_rule_changes WHERE contract_id = ?", [contractId]);
+    // Everyone who signed alongside the client is listed against the contract,
+    // and those rows hold it in place as surely as a payment does.
+    await db.execute("DELETE FROM contract_clients WHERE contract_id = ?", [contractId]);
+    await db.execute("DELETE FROM car_events WHERE contract_id = ?", [contractId]);
+    await db.execute("DELETE FROM client_events WHERE contract_id = ?", [contractId]);
+    // A contract written to replace this one still stands on its own; only its
+    // pointer back has to go, or the row cannot be deleted at all.
+    await db.execute("UPDATE contracts SET refinanced_from = NULL WHERE refinanced_from = ?", [
+      contractId,
+    ]);
+    await db.execute("DELETE FROM contracts WHERE id = ?", [contractId]);
+    // A sold or repossessed car is freed only if this contract made it so.
+    const car = await getCar(db, contract.car_id);
+    const left =
+      (contract.status === "completed" && car?.status === "sold") ||
+      (contract.status === "repossessed" && car?.status === "repossessed");
+    if (contract.status === "active" || (left && !(await carMovedOn(db, contract)))) {
+      await setCarStatus(db, contract.car_id, "available");
+    }
+  });
 }
 
 export type FeeType = "down" | "insurance";
@@ -1542,31 +1653,50 @@ export async function saveFee(
   fields: FeeFields,
   id: number | null = null,
 ): Promise<void> {
-  // A fine of 0 is no fine: kept as 0, it read as an officer fee never paid.
-  fields = { ...fields, officer_amount: fields.officer_amount || null };
-  const before = id ? await getFee(db, id) : undefined;
-  // Anything that leaves more owing: a new fee, a larger sum, a payment taken
-  // off, or an earlier date the down payment's late fee is counted from.
-  const owesMore =
-    !before ||
-    fields.amount > before.amount ||
-    (fields.officer_amount ?? 0) > (before.officer_amount ?? 0) ||
-    (fields.amount > 0 && before.paid_on != null && !fields.paid_on) ||
-    (Boolean(fields.officer_amount) && before.officer_paid_on != null && !fields.officer_paid_on) ||
-    fields.due_on < before.due_on;
-  if (owesMore) await checkContractCanReopen(db, before?.contract_id ?? contractId);
-  if (id) {
-    // Promised parts can't add up to more than the fee they split: the extra
-    // would stay owing after the whole sum was paid.
-    const [{ promised }] = await db.select<{ promised: number }>(
-      "SELECT COALESCE(SUM(amount), 0) AS promised FROM fee_schedule WHERE fee_id = ?",
-      [id],
-    );
-    if (fields.amount < promised) throw new Error("err_promised_over_total");
+  return inTransaction(db, async (db) => {
+    // A fine of 0 is no fine: kept as 0, it read as an officer fee never paid.
+    fields = { ...fields, officer_amount: fields.officer_amount || null };
+    const before = id ? await getFee(db, id) : undefined;
+    // Anything that leaves more owing: a new fee, a larger sum, a payment taken
+    // off, or an earlier date the down payment's late fee is counted from.
+    const owesMore =
+      !before ||
+      fields.amount > before.amount ||
+      (fields.officer_amount ?? 0) > (before.officer_amount ?? 0) ||
+      (fields.amount > 0 && before.paid_on != null && !fields.paid_on) ||
+      (Boolean(fields.officer_amount) && before.officer_paid_on != null && !fields.officer_paid_on) ||
+      fields.due_on < before.due_on;
+    if (owesMore) await checkContractCanReopen(db, before?.contract_id ?? contractId);
+    if (id) {
+      // Promised parts can't add up to more than the fee they split: the extra
+      // would stay owing after the whole sum was paid.
+      const [{ promised }] = await db.select<{ promised: number }>(
+        "SELECT COALESCE(SUM(amount), 0) AS promised FROM fee_schedule WHERE fee_id = ?",
+        [id],
+      );
+      if (fields.amount < promised) throw new Error("err_promised_over_total");
+      await db.execute(
+        "UPDATE fees SET type = ?, due_on = ?, paid_on = ?, amount = ?," +
+          " officer_amount = ?, officer_paid_on = ?, officer_due_on = ?, note = ? WHERE id = ?",
+        [
+          fields.type,
+          fields.due_on,
+          fields.paid_on,
+          fields.amount,
+          fields.officer_amount,
+          fields.officer_paid_on,
+          fields.officer_due_on ?? null,
+          fields.note,
+          id,
+        ],
+      );
+      return;
+    }
     await db.execute(
-      "UPDATE fees SET type = ?, due_on = ?, paid_on = ?, amount = ?," +
-        " officer_amount = ?, officer_paid_on = ?, officer_due_on = ?, note = ? WHERE id = ?",
+      "INSERT INTO fees (contract_id, type, due_on, paid_on, amount, officer_amount," +
+        " officer_paid_on, officer_due_on, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [
+        contractId,
         fields.type,
         fields.due_on,
         fields.paid_on,
@@ -1575,37 +1705,22 @@ export async function saveFee(
         fields.officer_paid_on,
         fields.officer_due_on ?? null,
         fields.note,
-        id,
+        nowIso(),
       ],
     );
-    return;
-  }
-  await db.execute(
-    "INSERT INTO fees (contract_id, type, due_on, paid_on, amount, officer_amount," +
-      " officer_paid_on, officer_due_on, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [
-      contractId,
-      fields.type,
-      fields.due_on,
-      fields.paid_on,
-      fields.amount,
-      fields.officer_amount,
-      fields.officer_paid_on,
-      fields.officer_due_on ?? null,
-      fields.note,
-      nowIso(),
-    ],
-  );
+  });
 }
 
 export async function deleteFee(db: Db, id: number): Promise<void> {
-  // A down payment deleted comes back unpaid the next time it is read.
-  await checkFeeCanReopen(db, id);
-  // The pooled connections may not all enforce foreign keys, so what hangs off
-  // the fee goes first, by hand, as deleteContract does.
-  await db.execute("DELETE FROM fee_payments WHERE fee_id = ?", [id]);
-  await db.execute("DELETE FROM fee_schedule WHERE fee_id = ?", [id]);
-  await db.execute("DELETE FROM fees WHERE id = ?", [id]);
+  return inTransaction(db, async (db) => {
+    // A down payment deleted comes back unpaid the next time it is read.
+    await checkFeeCanReopen(db, id);
+    // Foreign keys refuse a fee with rows still pointing at it, so what hangs
+    // off the fee goes first, by hand, as deleteContract does.
+    await db.execute("DELETE FROM fee_payments WHERE fee_id = ?", [id]);
+    await db.execute("DELETE FROM fee_schedule WHERE fee_id = ?", [id]);
+    await db.execute("DELETE FROM fees WHERE id = ?", [id]);
+  });
 }
 
 export interface FeeSchedulePart {
@@ -1640,13 +1755,15 @@ export async function addFeeSchedulePart(
   dueOn: string,
   amount: number,
 ): Promise<void> {
-  // Promised dates decide the down payment's late fee.
-  await checkFeeCanReopen(db, feeId);
-  await checkPromised(db, feeId, amount);
-  await db.execute(
-    "INSERT INTO fee_schedule (fee_id, due_on, amount, created_at) VALUES (?, ?, ?, ?)",
-    [feeId, dueOn, amount, nowIso()],
-  );
+  return inTransaction(db, async (db) => {
+    // Promised dates decide the down payment's late fee.
+    await checkFeeCanReopen(db, feeId);
+    await checkPromised(db, feeId, amount);
+    await db.execute(
+      "INSERT INTO fee_schedule (fee_id, due_on, amount, created_at) VALUES (?, ?, ?, ?)",
+      [feeId, dueOn, amount, nowIso()],
+    );
+  });
 }
 
 export async function updateFeeSchedulePart(
@@ -1655,20 +1772,24 @@ export async function updateFeeSchedulePart(
   dueOn: string,
   amount: number,
 ): Promise<void> {
-  const [part] = await db.select<FeeSchedulePart>("SELECT * FROM fee_schedule WHERE id = ?", [id]);
-  await checkFeeCanReopen(db, part.fee_id);
-  await checkPromised(db, part.fee_id, amount - part.amount);
-  await db.execute("UPDATE fee_schedule SET due_on = ?, amount = ? WHERE id = ?", [
-    dueOn,
-    amount,
-    id,
-  ]);
+  return inTransaction(db, async (db) => {
+    const [part] = await db.select<FeeSchedulePart>("SELECT * FROM fee_schedule WHERE id = ?", [id]);
+    await checkFeeCanReopen(db, part.fee_id);
+    await checkPromised(db, part.fee_id, amount - part.amount);
+    await db.execute("UPDATE fee_schedule SET due_on = ?, amount = ? WHERE id = ?", [
+      dueOn,
+      amount,
+      id,
+    ]);
+  });
 }
 
 export async function deleteFeeSchedulePart(db: Db, id: number): Promise<void> {
-  const [part] = await db.select<FeeSchedulePart>("SELECT * FROM fee_schedule WHERE id = ?", [id]);
-  if (part) await checkFeeCanReopen(db, part.fee_id);
-  await db.execute("DELETE FROM fee_schedule WHERE id = ?", [id]);
+  return inTransaction(db, async (db) => {
+    const [part] = await db.select<FeeSchedulePart>("SELECT * FROM fee_schedule WHERE id = ?", [id]);
+    if (part) await checkFeeCanReopen(db, part.fee_id);
+    await db.execute("DELETE FROM fee_schedule WHERE id = ?", [id]);
+  });
 }
 
 export interface FeePayment {
@@ -1696,17 +1817,21 @@ export async function addFeePayment(
   note: string | null = null,
   createdAt = nowIso(),
 ): Promise<void> {
-  await db.execute(
-    "INSERT INTO fee_payments (fee_id, paid_on, amount, note, created_at)" +
-      " VALUES (?, ?, ?, ?, ?)",
-    [feeId, paidOn, amount, note, createdAt],
-  );
+  return inTransaction(db, async (db) => {
+    await db.execute(
+      "INSERT INTO fee_payments (fee_id, paid_on, amount, note, created_at)" +
+        " VALUES (?, ?, ?, ?, ?)",
+      [feeId, paidOn, amount, note, createdAt],
+    );
+  });
 }
 
 export async function deleteFeePayment(db: Db, id: number): Promise<void> {
-  const [payment] = await db.select<FeePayment>("SELECT * FROM fee_payments WHERE id = ?", [id]);
-  if (payment) await checkFeeCanReopen(db, payment.fee_id);
-  await db.execute("DELETE FROM fee_payments WHERE id = ?", [id]);
+  return inTransaction(db, async (db) => {
+    const [payment] = await db.select<FeePayment>("SELECT * FROM fee_payments WHERE id = ?", [id]);
+    if (payment) await checkFeeCanReopen(db, payment.fee_id);
+    await db.execute("DELETE FROM fee_payments WHERE id = ?", [id]);
+  });
 }
 
 /**
@@ -1790,26 +1915,30 @@ export async function saveLateFeePayment(
   id: number | null = null,
   createdAt = nowIso(),
 ): Promise<void> {
-  if (id) {
-    const before = await getLateFeePayment(db, id);
-    if (before && fields.amount < before.amount) await checkContractCanReopen(db, before.contract_id);
+  return inTransaction(db, async (db) => {
+    if (id) {
+      const before = await getLateFeePayment(db, id);
+      if (before && fields.amount < before.amount) await checkContractCanReopen(db, before.contract_id);
+      await db.execute(
+        "UPDATE late_fee_payments SET paid_on = ?, amount = ?, note = ? WHERE id = ?",
+        [fields.paid_on, fields.amount, fields.note, id],
+      );
+      return;
+    }
     await db.execute(
-      "UPDATE late_fee_payments SET paid_on = ?, amount = ?, note = ? WHERE id = ?",
-      [fields.paid_on, fields.amount, fields.note, id],
+      "INSERT INTO late_fee_payments (contract_id, kind, paid_on, amount, note," +
+        " created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      [contractId, kind, fields.paid_on, fields.amount, fields.note, createdAt],
     );
-    return;
-  }
-  await db.execute(
-    "INSERT INTO late_fee_payments (contract_id, kind, paid_on, amount, note," +
-      " created_at) VALUES (?, ?, ?, ?, ?, ?)",
-    [contractId, kind, fields.paid_on, fields.amount, fields.note, createdAt],
-  );
+  });
 }
 
 export async function deleteLateFeePayment(db: Db, id: number): Promise<void> {
-  const before = await getLateFeePayment(db, id);
-  if (before) await checkContractCanReopen(db, before.contract_id);
-  await db.execute("DELETE FROM late_fee_payments WHERE id = ?", [id]);
+  return inTransaction(db, async (db) => {
+    const before = await getLateFeePayment(db, id);
+    if (before) await checkContractCanReopen(db, before.contract_id);
+    await db.execute("DELETE FROM late_fee_payments WHERE id = ?", [id]);
+  });
 }
 
 export type NoteAction = "add" | "edit" | "delete";
@@ -1918,15 +2047,17 @@ export async function deletePaidEntry(
   contractId: number,
   { id, kind }: Pick<PaidEntry, "id" | "kind">,
 ): Promise<void> {
-  // Whatever it paid is owed again, which a closed contract cannot collect.
-  await checkContractCanReopen(db, contractId);
-  if (kind === "installment") await deletePayment(db, id);
-  else if (kind === "down") await deleteFeePayment(db, id);
-  // These two are paid in one go, marked on the charge itself, which stays.
-  else if (kind === "insurance") await db.execute("UPDATE fees SET paid_on = NULL WHERE id = ?", [id]);
-  else if (kind === "officer") await db.execute("UPDATE fees SET officer_paid_on = NULL WHERE id = ?", [id]);
-  else await deleteLateFeePayment(db, id);
-  await syncContractStatus(db, contractId);
+  return inTransaction(db, async (db) => {
+    // Whatever it paid is owed again, which a closed contract cannot collect.
+    await checkContractCanReopen(db, contractId);
+    if (kind === "installment") await deletePayment(db, id);
+    else if (kind === "down") await deleteFeePayment(db, id);
+    // These two are paid in one go, marked on the charge itself, which stays.
+    else if (kind === "insurance") await db.execute("UPDATE fees SET paid_on = NULL WHERE id = ?", [id]);
+    else if (kind === "officer") await db.execute("UPDATE fees SET officer_paid_on = NULL WHERE id = ?", [id]);
+    else await deleteLateFeePayment(db, id);
+    await syncContractStatus(db, contractId);
+  });
 }
 
 export interface DashboardRow extends InstallmentRow {
