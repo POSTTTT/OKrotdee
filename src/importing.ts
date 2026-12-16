@@ -101,7 +101,8 @@ export function toIsoDate(text: string): string {
   }
   // Thai paperwork counts years from the Buddha: 2568 is 2025.
   if (y > 2400) y -= 543;
-  if (mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(y, mo, 0)).getUTCDate()) {
+  // A year such as 0025 is a typing slip, and would be written as 25-01-01.
+  if (y < 1900 || mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(y, mo, 0)).getUTCDate()) {
     throw new Error("err_import_date");
   }
   return `${y}-${pad(mo)}-${pad(d)}`;
@@ -159,11 +160,16 @@ function toCar(cell: (f: string) => string | null): CarFields {
     const v = cell(f);
     return v === null ? null : parse(v);
   };
-  const year = or("model_year", whole);
+  const given = or("model_year", whole);
+  const year = given !== null && given > 2400 ? given - 543 : given;
+  // The same years the car form takes.
+  if (year !== null && (year < 1900 || year > new Date().getFullYear() + 1)) {
+    throw new Error("err_model_year");
+  }
   return {
     brand,
     series: cell("series"),
-    model_year: year !== null && year > 2400 ? year - 543 : year,
+    model_year: year,
     color: cell("color"),
     plate_number: normalizePlate(cell("plate_number")),
     // Not offered: nothing shows it, and staff mistook it for the plate.

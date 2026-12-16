@@ -85,6 +85,8 @@ export default function ImportDialog({
     if (!file) return;
     try {
       const sheet = readSheet(new Uint8Array(await file.arrayBuffer()), file.name);
+      // A header and no rows, or nothing at all, has nothing to bring in.
+      if (sheet.length < 2) throw new Error("err_import_empty");
       const guessed = guessMapping(sheet[0] ?? [], kind, Object.values(LABELS));
       const existing = kind === "clients" ? await listClients(db) : [];
       setSaved(existing);

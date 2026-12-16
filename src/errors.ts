@@ -52,6 +52,7 @@ export const ERROR_CODES: Record<string, string> = {
   err_import_date: "E5003",
   err_import_number: "E5004",
   err_update_failed: "E5005",
+  err_import_empty: "E5006",
 };
 
 /** Not one of ours: a database, file or runtime failure, passed on as it is. */
