@@ -1335,7 +1335,7 @@ async function checkCanReopen(db: Db, installmentId: number): Promise<void> {
 /** The endings after which nothing on a contract changes or runs on. */
 const CLOSED_STATUSES = new Set(["repossessed", "cancelled", "refinanced"]);
 
-export function isClosedStatus(status: string): boolean {
+function isClosedStatus(status: string): boolean {
   return CLOSED_STATUSES.has(status);
 }
 
