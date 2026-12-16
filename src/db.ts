@@ -2209,14 +2209,22 @@ export async function insuranceExpiries(db: Db): Promise<DashboardRow[]> {
  * as paymentHistory lists them.
  */
 export async function collectedBetween(db: Db, start: string, end: string): Promise<number> {
+  // A cancelled contract was entered in error: what it shows as paid was never
+  // takings.
+  const live = "SELECT id FROM contracts WHERE status != 'cancelled'";
   const rows = await db.select<{ total: number }>(
     "SELECT COALESCE(SUM(amount), 0) AS total FROM (" +
-      " SELECT amount FROM payments WHERE paid_on BETWEEN ? AND ?" +
-      " UNION ALL SELECT amount FROM fee_payments WHERE paid_on BETWEEN ? AND ?" +
+      " SELECT p.amount FROM payments p JOIN installments i ON i.id = p.installment_id" +
+      ` WHERE p.paid_on BETWEEN ? AND ? AND i.contract_id IN (${live})` +
+      " UNION ALL SELECT fp.amount FROM fee_payments fp JOIN fees f ON f.id = fp.fee_id" +
+      ` WHERE fp.paid_on BETWEEN ? AND ? AND f.contract_id IN (${live})` +
       " UNION ALL SELECT amount FROM fees WHERE type = 'insurance' AND paid_on BETWEEN ? AND ?" +
+      ` AND contract_id IN (${live})` +
       " UNION ALL SELECT officer_amount FROM fees" +
       " WHERE officer_amount IS NOT NULL AND officer_paid_on BETWEEN ? AND ?" +
-      " UNION ALL SELECT amount FROM late_fee_payments WHERE paid_on BETWEEN ? AND ?)",
+      ` AND contract_id IN (${live})` +
+      " UNION ALL SELECT amount FROM late_fee_payments WHERE paid_on BETWEEN ? AND ?" +
+      ` AND contract_id IN (${live}))`,
     [start, end, start, end, start, end, start, end, start, end],
   );
   return rows[0]?.total ?? 0;

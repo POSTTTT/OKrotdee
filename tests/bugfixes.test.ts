@@ -19,6 +19,8 @@ import {
   installmentsFor,
   paymentsFor,
   addPayment,
+  cancelContract,
+  collectedBetween,
   saveFee,
   serialized,
   setCarStatus,
@@ -190,5 +192,18 @@ describe("H3 a closed contract can't be made late by moving a date", () => {
     // The other way leaves nothing owing, so it still goes through.
     await updateInstallment(db, only.id, "2026-01-20", only.amount_due);
     await updatePayment(db, paid.id, "2026-01-14", paid.amount, null, null);
+  });
+});
+
+describe("H5 money on a voided contract is not counted as collected", () => {
+  it("leaves out every kind of payment on a cancelled contract", async () => {
+    const { db, id } = await seeded();
+    const [first] = await installmentsFor(db, id);
+    await addPayment(db, first.id, "2026-01-15", 1000000, null, null);
+    const down = (await ensureDownFee(db, id))!;
+    await addFeePayment(db, down.id, "2026-01-10", 500000);
+    expect(await collectedBetween(db, "2026-01-01", "2026-01-31")).toBe(1500000);
+    await cancelContract(db, id);
+    expect(await collectedBetween(db, "2026-01-01", "2026-01-31")).toBe(0);
   });
 });
