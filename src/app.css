@@ -3409,11 +3409,12 @@ input, select, textarea { border-radius: var(--radius-sm); }
 /* Four looks in one row: only the chosen one shows its name, the others
    are icons (their name shows on hover), so no label is cut short. */
 .theme-switch { display: flex; flex-wrap: nowrap; width: 100%; background: var(--paper-recess); border: 0; }
-.theme-switch .seg-btn { flex: 1 1 auto; min-width: 0; gap: 4px; padding: 0 0.3rem; font-size: 0.78rem; }
+.theme-switch .seg-btn { flex: 1 1 auto; min-width: 0; gap: 4px; padding: 0 0.25rem; font-size: 0.78rem; }
 .theme-switch .seg-btn svg { flex-shrink: 0; }
 .theme-switch .theme-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .theme-switch .seg-btn.on { border-color: transparent; }
-.theme-switch .seg-btn:not(.on) { flex: 0 0 auto; padding: 0 0.55rem; }
+/* Tight icons, so the chosen name fits whole at the narrowest sidebar (168px). */
+.theme-switch .seg-btn:not(.on) { flex: 0 0 auto; }
 .theme-switch .seg-btn:not(.on) .theme-label { display: none; }
 
 /* The page panel is framed like the sidebar: the same gap and rounded
