@@ -1,16 +1,19 @@
-/** Light, dark, warm (sepia, easy on the eyes), or whatever the Mac is set to. */
-export type ThemeChoice = "system" | "light" | "dark" | "warm";
+/** Light, dark, warm (sepia, easy on the eyes), glass (frosted panels), or
+ * whatever the Mac is set to. */
+export type ThemeChoice = "system" | "light" | "dark" | "warm" | "glass";
 
 const dark =
   typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
 
 export function savedTheme(): ThemeChoice {
   const saved = localStorage.getItem("theme");
-  return saved === "light" || saved === "dark" || saved === "warm" ? saved : "system";
+  return saved === "light" || saved === "dark" || saved === "warm" || saved === "glass"
+    ? saved
+    : "system";
 }
 
-export function resolvedMode(choice: ThemeChoice): "light" | "dark" | "warm" {
-  if (choice === "warm") return "warm";
+export function resolvedMode(choice: ThemeChoice): Exclude<ThemeChoice, "system"> {
+  if (choice === "warm" || choice === "glass") return choice;
   return choice === "dark" || (choice === "system" && Boolean(dark?.matches)) ? "dark" : "light";
 }
 

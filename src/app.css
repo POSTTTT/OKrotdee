@@ -230,6 +230,70 @@
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%2375654f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
+/* Glass: frosted, see-through panels over a deep teal backdrop, after the
+   glassy dashboards the owner liked. Dark underneath, so it takes the dark
+   theme's state colours; only the paper and the accent change. Menus and
+   dialogs stay near solid: text over text is not readable. */
+:root[data-theme="glass"] {
+  color-scheme: dark;
+  --paper: rgba(20, 34, 41, 0.42);
+  --surface: rgba(255, 255, 255, 0.07);
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.17);
+  --ink: #eef4f6;
+  --ink-soft: #aebdc3;
+  --ink-faint: #8fa0a7;
+  --canvas: #0b171c;
+  --action: #7cc8e8;
+  --action-deep: #9dd7ef;
+  --action-ink: #06222e;
+  --action-wash: rgba(124, 200, 232, 0.16);
+  --focus: #7cc8e8;
+  --focus-glow: rgba(124, 200, 232, 0.26);
+  --solid: #eef4f6;
+  --solid-ink: #0d1a1f;
+  --solid-soft: #5f7078;
+  --ink-rgb: 0, 0, 0;
+  --row-hover: rgba(255, 255, 255, 0.05);
+  --on-dark: #0d1a1f;
+  --glass: rgba(20, 34, 41, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --specular: rgba(124, 200, 232, 0.12);
+  --specular-solid: rgba(255, 255, 255, 0.08);
+  --accent: #eef4f6;
+  --accent-deep: #ffffff;
+  --accent-wash: rgba(255, 255, 255, 0.09);
+  --accent-edge: rgba(255, 255, 255, 0.22);
+  --info: #86c4e0;
+  --info-wash: rgba(134, 196, 224, 0.14);
+  --info-edge: rgba(134, 196, 224, 0.32);
+  --good: #6fd0a5;
+  --good-bar: #49b885;
+  --good-wash: rgba(73, 184, 133, 0.16);
+  --good-edge: rgba(73, 184, 133, 0.36);
+  --warn: #f0ad6e;
+  --warn-bar: #df9142;
+  --warn-wash: rgba(223, 145, 66, 0.16);
+  --warn-edge: rgba(223, 145, 66, 0.38);
+  --warn-ink: #f3b67f;
+  --alarm: #ef8478;
+  --alarm-bar: #df5b52;
+  --alarm-deep: #f29a90;
+  --alarm-wash: rgba(223, 91, 82, 0.17);
+  --alarm-edge: rgba(223, 91, 82, 0.4);
+  --alarm-ink: #f4a69d;
+  --idle-wash: rgba(255, 255, 255, 0.07);
+  --paper-recess: rgba(0, 0, 0, 0.18);
+  --rail: transparent;
+  --rail-ink: #8fa0a7;
+  --rail-active-bg: #eef4f6;
+  --rail-active-ink: #0d1a1f;
+  --rail-brand-bg: #7cc8e8;
+  --rail-brand-ink: #06222e;
+  --scrim: rgba(3, 10, 14, 0.55);
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23aebdc3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
 * { box-sizing: border-box; }
 
 body {
@@ -3092,7 +3156,7 @@ dialog.modal:has(.confirm-hold-card) .close {
 .hold-btn.half .hold-label {
   color: var(--on-dark);
 }
-:root[data-theme="dark"] .hold-btn.half .hold-label {
+:root:is([data-theme="dark"], [data-theme="glass"]) .hold-btn.half .hold-label {
   color: var(--accent-deep);
 }
 
@@ -3353,6 +3417,58 @@ input, select, textarea { border-radius: var(--radius-sm); }
 }
 .app-content > main { margin-top: var(--s5); max-width: 1320px; }
 
+/* Glass: the backdrop the panels float over, and the frost on them. */
+:root[data-theme="glass"] body {
+  background:
+    radial-gradient(55rem 38rem at 12% 8%, rgba(52, 132, 150, 0.75), transparent 62%),
+    radial-gradient(48rem 36rem at 88% 92%, rgba(66, 98, 132, 0.7), transparent 60%),
+    radial-gradient(36rem 28rem at 70% 20%, rgba(124, 200, 232, 0.22), transparent 65%),
+    linear-gradient(160deg, #0a1519 0%, #12262d 50%, #091215 100%);
+  background-attachment: fixed;
+}
+/* No backdrop-filter on the panels or dialogs: it makes them the frame for
+   everything placed against the window inside them, so the drawer, the
+   dropdown lists, the tips and the action bar land in the wrong place. Over
+   the soft fixed backdrop, the frost showed next to nothing anyway. */
+:root[data-theme="glass"] :is(.app-content, .workspace-nav) {
+  border: 1px solid var(--glass-border);
+}
+:root[data-theme="glass"] .card { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px var(--line); }
+/* Tables are solid in Glass. A see-through cell over a see-through table:
+   when the Mac web view redraws only part of a cell, it lays the colour over
+   what is already there, and a lighter block stays until hover redraws the
+   row. Solid colours look the same however often they are drawn. */
+:root[data-theme="glass"] table {
+  --bar: #1f2d33;
+  --paper: #18262c;
+  --row-hover: #27373e;
+  --accent-wash: #2a3a41;
+}
+/* Everything on the page panel is solid for the same reason: the cards and
+   the frame round the two fee tables drew lighter strips where they were
+   redrawn. The panel under them stays see-through, so the glow still shows
+   round the cards. Same colour as the tables, as in Dark, so a frame and its
+   tables read as one. */
+:root[data-theme="glass"] .app-content { --surface: #1f2d33; }
+:root[data-theme="glass"] :is(dialog.modal, .paybox) { --sheet: #14242b; --bar: #182a32; }
+:root[data-theme="glass"] :is(dialog.modal, .paybox) table { --bar: #182a32; --paper: #14242b; }
+/* Dialogs and the drawer are solid, and their own surface is their
+   background. The drawer's save bar is painted in the surface colour, so a
+   see-through surface made it a lighter strip that stopped short of the
+   bottom, with the darker drawer showing under it. */
+:root[data-theme="glass"] dialog.modal {
+  --surface: #14242b;
+  --paper: #1b2c33;
+  background-color: var(--surface);
+}
+/* The drawer's boxes keep the lighter glass tone they had, now solid. */
+:root[data-theme="glass"] dialog.modal .paybox { background: #1d2e35; }
+:root[data-theme="glass"] .select-list {
+  background-color: rgba(18, 31, 38, 0.95);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
 /* ---------- Type ---------- */
 
 h1 { font-family: var(--display); font-size: 1.9rem; letter-spacing: -0.03em; line-height: 1.15; }
@@ -3396,7 +3512,7 @@ button.danger { background: var(--alarm-bar); color: #fff; }
 button.danger:hover { background: var(--alarm); }
 /* The night reds are light: white on them is too faint to read. Only the
    filled button: the outlined ones keep their red text. */
-:where([data-theme="dark"]) button.danger { color: var(--on-dark); }
+:where([data-theme="dark"], [data-theme="glass"]) button.danger { color: var(--on-dark); }
 td button, td .button { min-height: 30px; padding: 0 0.75rem; }
 dialog.modal .close {
   min-height: 0;
@@ -4700,7 +4816,7 @@ button.copy-pill.copied .copy-ico-stack .ico-check {
   color: #ffffff;
   border-color: transparent;
 }
-:where([data-theme="dark"]) .pay-submit-btn.saved { color: var(--on-dark); }
+:where([data-theme="dark"], [data-theme="glass"]) .pay-submit-btn.saved { color: var(--on-dark); }
 .pay-submit-btn .morph-label {
   display: inline-flex;
   align-items: center;
@@ -5130,6 +5246,15 @@ button.theme-card.on {
   --sw-line: #2a2b33;
   --sw-ink: #ededf0;
   --sw-accent: #ff7a4d;
+}
+.swatch-glass {
+  background: radial-gradient(circle at 20% 15%, #3a7a88, transparent 65%),
+    linear-gradient(160deg, #0a1519, #12262d 55%, #091215);
+  --sw-paper: rgba(255, 255, 255, 0.1);
+  --sw-surface: rgba(255, 255, 255, 0.14);
+  --sw-line: rgba(255, 255, 255, 0.18);
+  --sw-ink: #eef4f6;
+  --sw-accent: #7cc8e8;
 }
 .swatch-system {
   background: linear-gradient(135deg, #e9e9ec 50%, #0d0e11 50%);

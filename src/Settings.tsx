@@ -26,6 +26,7 @@ const THEMES: { id: ThemeChoice; icon: IconName }[] = [
   { id: "light", icon: "sun" },
   { id: "warm", icon: "sunset" },
   { id: "dark", icon: "moon" },
+  { id: "glass", icon: "glass" },
   { id: "system", icon: "monitor" },
 ];
 

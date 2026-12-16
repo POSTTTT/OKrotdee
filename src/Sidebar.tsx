@@ -16,10 +16,11 @@ import {
 } from "./db";
 import { contractFlag, outstanding, overdueCount, todayIso } from "./money";
 
-const THEMES: [Exclude<ThemeChoice, "system">, "sun" | "moon" | "sunset"][] = [
+const THEMES: [Exclude<ThemeChoice, "system">, "sun" | "moon" | "sunset" | "glass"][] = [
   ["light", "sun"],
   ["dark", "moon"],
   ["warm", "sunset"],
+  ["glass", "glass"],
 ];
 
 const DEFAULT_WIDTH = 220;

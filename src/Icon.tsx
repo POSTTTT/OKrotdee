@@ -168,6 +168,14 @@ const PATHS = {
       <circle cx="10" cy="18" r="2" fill="var(--surface)" />
     </>
   ),
+  // Two frosted panes, one over the other: the glass look.
+  glass: (
+    <>
+      <rect x="3" y="6" width="13" height="13" rx="3" />
+      <path d="M8 6V5.5A2.5 2.5 0 0 1 10.5 3h8A2.5 2.5 0 0 1 21 5.5v8a2.5 2.5 0 0 1-2.5 2.5H16" />
+      <path d="M6 10.5l3-3M6 14.5l6-6" />
+    </>
+  ),
   contrast: (
     <>
       <circle cx="12" cy="12" r="9" />
