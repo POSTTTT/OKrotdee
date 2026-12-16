@@ -80,12 +80,20 @@ export default function DueRows({ items }: { items: DashboardRow[] }) {
         )}
       </td>
       <td>
-        {!inGroup && (
-          <>
-            {i.brand}{" "}
-            {i.plate_number && <span className="plate-badge">{i.plate_number}</span>}
-          </>
-        )}
+        {!inGroup &&
+          (i.contract_id > 0 ? (
+            <>
+              {i.brand}{" "}
+              {i.plate_number && <span className="plate-badge">{i.plate_number}</span>}
+            </>
+          ) : (
+            // A car with no contract has no client to link: the car is the
+            // way in from the keyboard.
+            <Link to={link(i)}>
+              {i.brand}{" "}
+              {i.plate_number && <span className="plate-badge">{i.plate_number}</span>}
+            </Link>
+          ))}
       </td>
       <td className="num">{i.kind === "expiry" ? "-" : formatBaht(owed(i))}</td>
       <td>
