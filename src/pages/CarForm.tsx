@@ -40,7 +40,8 @@ export default function CarForm({
   const { id } = useParams();
   const carId = id ? Number(id) : null;
 
-  const [car, setCar] = useState<Car | null>(null);
+  // undefined while it is read; null when there is no such car.
+  const [car, setCar] = useState<Car | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -126,6 +127,10 @@ export default function CarForm({
   };
 
   const plate = splitPlate(car?.plate_number ?? null);
+  // A link to a car that isn't there must not open an empty form to save.
+  if (carId && car === undefined) return <p>{t("loading")}</p>;
+  if (carId && car === null) return <p>{t("not_found")}</p>;
+
   const body = (
     <>
       <div className="pagehead">

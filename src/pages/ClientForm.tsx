@@ -33,7 +33,8 @@ export default function ClientForm({
   const { id } = useParams();
   const clientId = id ? Number(id) : null;
 
-  const [client, setClient] = useState<Client | null>(null);
+  // undefined while it is read; null when there is no such client.
+  const [client, setClient] = useState<Client | null | undefined>(undefined);
   // A client often answers on two or three numbers. They are kept one per
   // line in the same column, so search still matches any of them.
   const [phones, setPhones] = useState<string[]>([""]);
@@ -120,6 +121,10 @@ export default function ClientForm({
       setBusy(false);
     }
   };
+
+  // A link to a client that isn't there must not open an empty form to save.
+  if (clientId && client === undefined) return <p>{t("loading")}</p>;
+  if (clientId && client === null) return <p>{t("not_found")}</p>;
 
   const body = (
     <>

@@ -102,6 +102,8 @@ export default function App() {
             <Route path="/rules" element={<Rules />} />
             <Route path="/updates" element={<Updates />} />
             <Route path="/updates/:version" element={<Updates />} />
+            {/* Any other address says so, instead of an empty page. */}
+            <Route path="*" element={<p>{t("not_found")}</p>} />
           </Routes>
           </ErrorBoundary>
         </div>
