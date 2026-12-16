@@ -1684,7 +1684,7 @@ button.party.pick.locked:hover { border-color: var(--line-strong); }
    doubled borders. */
 .calendar {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
@@ -1699,6 +1699,7 @@ button.party.pick.locked:hover { border-color: var(--line-strong); }
 .calendar .day {
   display: flex; flex-direction: column; gap: var(--s1);
   min-height: 5.35rem; padding: var(--s2); background: var(--surface);
+  min-width: 0;
 }
 /* The days before the first: still part of the month's shape, not of it. */
 .calendar .day.blank { background: var(--paper); }
@@ -1718,8 +1719,17 @@ button.party.pick.locked:hover { border-color: var(--line-strong); }
   flex-direction: column;
   align-items: flex-end;
   gap: 0.2rem;
+  max-width: 100%;
 }
-.calendar .tag.count { font-size: 0.72rem; }
+/* Block, not flex: a flex box never ends its text in "…". */
+.calendar .tag.count {
+  display: block;
+  font-size: 0.72rem;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* One slice of time at a time: a track holding four slices, with the chosen
    one raised out of it. A border per button would double up against its
    neighbour's; the track draws the only edge. */
