@@ -571,6 +571,7 @@ export async function addContractCoClient(
     const contract = await getContract(db, contractId);
     if (!contract) throw new Error("err_no_such_contract");
     await checkContractOpen(db, contractId);
+    await checkContractCanReopen(db, contractId);
     // The main client is already on the contract; listing them again would show
     // the same person twice.
     if (contract.client_id === clientId) throw new Error("err_client_already_on_contract");
@@ -1351,6 +1352,15 @@ async function checkContractCanReopen(db: Db, contractId: number): Promise<void>
   if (await contractLocked(db, contractId)) throw new Error("err_contract_car_moved");
 }
 
+/** The same refusal, for a change to one installment. */
+async function checkInstallmentCanReopen(db: Db, installmentId: number): Promise<void> {
+  const [row] = await db.select<{ contract_id: number }>(
+    "SELECT contract_id FROM installments WHERE id = ?",
+    [installmentId],
+  );
+  if (row) await checkContractCanReopen(db, row.contract_id);
+}
+
 /** The same refusal, for a change to one fee. */
 async function checkFeeCanReopen(db: Db, feeId: number): Promise<void> {
   const fee = await getFee(db, feeId);
@@ -1402,6 +1412,7 @@ export async function addPayment(
 ): Promise<void> {
   return inTransaction(db, async (db) => {
     await checkInstallmentOpen(db, installmentId);
+    await checkInstallmentCanReopen(db, installmentId);
     await db.execute(
       "INSERT INTO payments (installment_id, paid_on, amount, method, note, created_at)" +
         " VALUES (?, ?, ?, ?, ?, ?)",
@@ -1733,13 +1744,15 @@ export async function contractFees(db: Db, contractId: number): Promise<Fee[]> {
  * so two calls at once still make only one. Null with no down payment.
  */
 export async function ensureDownFee(db: Db, contractId: number): Promise<Fee | null> {
-  await db.execute(
-    "INSERT INTO fees (contract_id, type, due_on, amount, created_at)" +
-      " SELECT id, 'down', ?, down_payment, ? FROM contracts" +
-      " WHERE id = ? AND down_payment > 0" +
-      " AND NOT EXISTS (SELECT 1 FROM fees WHERE contract_id = ? AND type = 'down')",
-    [todayIso(), nowIso(), contractId, contractId],
-  );
+  // A closed contract takes no new fee: opening its down payment only reads it.
+  if (!(await contractLocked(db, contractId)))
+    await db.execute(
+      "INSERT INTO fees (contract_id, type, due_on, amount, created_at)" +
+        " SELECT id, 'down', ?, down_payment, ? FROM contracts" +
+        " WHERE id = ? AND down_payment > 0" +
+        " AND NOT EXISTS (SELECT 1 FROM fees WHERE contract_id = ? AND type = 'down')",
+      [todayIso(), nowIso(), contractId, contractId],
+    );
   return (await contractFees(db, contractId)).find((f) => f.type === "down") ?? null;
 }
 
@@ -1930,6 +1943,7 @@ export async function addFeePayment(
 ): Promise<void> {
   return inTransaction(db, async (db) => {
     await checkFeeOpen(db, feeId);
+    await checkFeeCanReopen(db, feeId);
     await db.execute(
       "INSERT INTO fee_payments (fee_id, paid_on, amount, note, created_at)" +
         " VALUES (?, ?, ?, ?, ?)",
@@ -2040,6 +2054,7 @@ export async function saveLateFeePayment(
       return;
     }
     await checkContractOpen(db, contractId);
+    await checkContractCanReopen(db, contractId);
     await db.execute(
       "INSERT INTO late_fee_payments (contract_id, kind, paid_on, amount, note," +
         " created_at) VALUES (?, ?, ?, ?, ?, ?)",

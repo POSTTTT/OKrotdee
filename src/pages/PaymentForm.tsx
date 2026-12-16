@@ -11,6 +11,7 @@ import { formatDate } from "../dates";
 import DateInput from "../DateInput";
 import {
   addPayment,
+  contractLocked,
   deletePayment,
   getContract,
   getInstallment,
@@ -45,6 +46,8 @@ export default function PaymentForm({
   // undefined while loading, null when there is no such installment.
   const [installment, setInstallment] = useState<InstallmentRow | null | undefined>();
   const [contract, setContract] = useState<ContractRow | null | undefined>();
+  // A closed contract, or a finished one whose car moved on, is read here, not changed.
+  const [locked, setLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // One payment per click: a second click while the write is in flight would
   // record the money twice.
@@ -58,8 +61,12 @@ export default function PaymentForm({
 
   useEffect(() => {
     getInstallment(db, installmentId).then(async (row) => {
+      const [found, isLocked] = row
+        ? await Promise.all([getContract(db, row.contract_id), contractLocked(db, row.contract_id)])
+        : [undefined, false];
+      setLocked(isLocked);
       setInstallment(row ?? null);
-      setContract(row ? ((await getContract(db, row.contract_id)) ?? null) : null);
+      setContract(found ?? null);
     });
     paymentsFor(db, installmentId).then(setPayments);
     if (editingId) {
@@ -153,40 +160,44 @@ export default function PaymentForm({
                   <td>{formatDate(p.paid_on)}</td>
                   <td className="num">{formatBaht(p.amount)}</td>
                   <td className="row-actions">
-                    <button
-                      type="button"
-                      className="ghost icon-action"
-                      aria-label={t("edit")}
-                      title={t("edit")}
-                      onClick={() => {
-                        setEditing(p);
-                        setPaidOn(p.paid_on);
-                      }}
-                    >
-                      <Icon name="edit" size={15} />
-                    </button>
-                    <ConfirmButton
-                      question={t("confirm_delete_payment")}
-                      className="icon-action danger"
-                      ariaLabel={t("delete")}
-                      confirmLabel={t("delete")}
-                      disabled={busy}
-                      onConfirm={async () => {
-                        setError(null);
-                        setBusy(true);
-                        try {
-                          await deletePayment(db, p.id);
-                          await syncContractStatus(db, installment.contract_id);
-                          done();
-                        } catch (e) {
-                          setError(errorMessage(e, t));
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                    >
-                      <Icon name="trash" size={15} />
-                    </ConfirmButton>
+                    {!locked && (
+                      <>
+                        <button
+                          type="button"
+                          className="ghost icon-action"
+                          aria-label={t("edit")}
+                          title={t("edit")}
+                          onClick={() => {
+                            setEditing(p);
+                            setPaidOn(p.paid_on);
+                          }}
+                        >
+                          <Icon name="edit" size={15} />
+                        </button>
+                        <ConfirmButton
+                          question={t("confirm_delete_payment")}
+                          className="icon-action danger"
+                          ariaLabel={t("delete")}
+                          confirmLabel={t("delete")}
+                          disabled={busy}
+                          onConfirm={async () => {
+                            setError(null);
+                            setBusy(true);
+                            try {
+                              await deletePayment(db, p.id);
+                              await syncContractStatus(db, installment.contract_id);
+                              done();
+                            } catch (e) {
+                              setError(errorMessage(e, t));
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          <Icon name="trash" size={15} />
+                        </ConfirmButton>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -203,7 +214,7 @@ export default function PaymentForm({
 
       {/* New money is recorded from the contract page's drawer; this form
           only corrects a payment already made. */}
-      {editing && (
+      {editing && !locked && (
         <section className="paybox">
           <h2>
             {t("edit")} — {t("seq")} {installment.seq}
@@ -235,7 +246,7 @@ export default function PaymentForm({
 
       {/* This one month only: the client sometimes agrees another day or
           amount for it, and the rest of the schedule stays as it was. */}
-      {!editing && (
+      {!editing && !locked && (
         <section className="paybox">
           <h2>
             {t("edit_installment")} — {t("seq")} {installment.seq}
