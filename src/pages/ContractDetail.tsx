@@ -264,22 +264,30 @@ export default function ContractDetail() {
   const downParts = downPartsOwing(downSchedule, downFee, downPaid);
   const overdueDown = downParts.filter((p) => p.due_on < today);
   // Insurance and its fine are owed on their own dates, paid whole or not at all.
-  const overdueInsurance =
-    insuranceRows.filter((f) => !f.paid_on && f.due_on < today).length +
-    officerFees.filter((f) => !f.officer_paid_on && (f.officer_due_on ?? f.due_on) < today).length;
-  const anyOverdue = overdueInstallments.length > 0 || overdueDown.length > 0;
+  const overdueInsurance = insuranceRows
+    .filter((f) => !f.paid_on && f.due_on < today)
+    .map((f) => f.amount);
+  const overdueOfficer = officerFees
+    .filter((f) => !f.officer_paid_on && (f.officer_due_on ?? f.due_on) < today)
+    .map((f) => f.officer_amount);
+  // Beside the months, what else is late, by name.
+  const overdueFeeNames = [
+    ...(overdueDown.length > 0 ? [t("down_payment")] : []),
+    ...(overdueInsurance.length > 0 ? [t("insurance_fee")] : []),
+    ...(overdueOfficer.length > 0 ? [t("officer_fee")] : []),
+  ];
+  const anyOverdue = overdueInstallments.length > 0 || overdueFeeNames.length > 0;
   // A late down payment or insurance reads as overdue, but only installments
   // count toward repossession.
   const installmentFlag = contractFlag(overdueCount(installments.map(overdueRow), today), rules);
-  const flag =
-    installmentFlag === "OK" && (overdueDown.length > 0 || overdueInsurance > 0)
-      ? "OVERDUE"
-      : installmentFlag;
+  const flag = installmentFlag === "OK" && overdueFeeNames.length > 0 ? "OVERDUE" : installmentFlag;
   const overdueOwing =
     overdueInstallments.reduce(
       (sum, i) => sum + outstanding(i.amount_due, i.late_fee, i.paid_total),
       0,
-    ) + overdueDown.reduce((sum, p) => sum + p.balance, 0);
+    ) +
+    overdueDown.reduce((sum, p) => sum + p.balance, 0) +
+    [...overdueInsurance, ...overdueOfficer].reduce((sum, amount) => sum + amount, 0);
 
   return (
     <>
@@ -707,8 +715,12 @@ export default function ContractDetail() {
                 <span className="island-dot" aria-hidden="true" />
                 <span className="island-main">
                   {overdueInstallments.length > 0
-                    ? `${t("OVERDUE")} × ${overdueInstallments.length}${overdueDown.length > 0 ? ` + ${t("down_payment")}` : ""}`
-                    : t(overdueDown.length > 0 ? "down_payment_overdue" : "OK")}
+                    ? [`${t("OVERDUE")} × ${overdueInstallments.length}`, ...overdueFeeNames].join(" + ")
+                    : overdueFeeNames.length === 1 && overdueDown.length > 0
+                      ? t("down_payment_overdue")
+                      : overdueFeeNames.length > 0
+                        ? `${t("OVERDUE")} · ${overdueFeeNames.join(" + ")}`
+                        : t("OK")}
                 </span>
                 <span className="island-extra">
                   <span>
