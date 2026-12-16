@@ -27,6 +27,8 @@ export function toSatang(value: string | number): number {
   const digits = (fraction + "000").slice(0, 3);
   const satang = Number(whole) * 100 + Number(digits.slice(0, 2));
   const rounded = Number(digits[2]) >= 5 ? satang + 1 : satang;
+  // Beyond this a sum can't be counted to the satang, and would show as "∞".
+  if (!Number.isSafeInteger(rounded)) throw new Error("err_invalid_amount");
   return sign ? -rounded : rounded;
 }
 
@@ -183,11 +185,19 @@ function addMonths(iso: string, months: number): string {
 export function lateCount(dueDate: string, asOf: string, rules: Rules = DEFAULT_RULES): number {
   // A date that is not a date (typed into the database by hand) is never
   // late, rather than taking the whole page down with it.
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || Number.isNaN(Date.parse(dueDate))) return 0;
+  const isDate = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso) && !Number.isNaN(Date.parse(iso));
+  if (!isDate(dueDate) || !isDate(asOf)) return 0;
   let count = 0;
   // The date each successive strike lands on: due + grace + 1 day, then the
-  // same day of each following month.
-  while (asOf >= addDays(addMonths(dueDate, count), rules.graceDays + 1)) count++;
+  // same day of each following month. Counting stops at the end of year 9999,
+  // past which no date has four digits.
+  for (;;) {
+    const month = addMonths(dueDate, count);
+    if (!isDate(month)) break;
+    const strike = addDays(month, rules.graceDays + 1);
+    if (!isDate(strike) || asOf < strike) break;
+    count++;
+  }
   return count;
 }
 

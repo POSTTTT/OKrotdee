@@ -33,7 +33,9 @@ import {
   updatePayment,
   type Db,
 } from "../src/db";
+import { lateCount, toSatang } from "../src/money";
 import { SCHEMA } from "../src/schema";
+import { payment } from "../src/validate";
 import { memoryDb } from "./helpers";
 
 const CLIENT = {
@@ -222,5 +224,20 @@ describe("H6 a cancelled replacement doesn't finish a refinance", () => {
     expect(await refinancedInto(db, id)).toBeUndefined();
     await undoRefinance(db, id);
     expect((await getContract(db, id))?.status).toBe("active");
+  });
+});
+
+describe("H11 odd input is refused, not crashed on", () => {
+  it("counts nothing late against a date that isn't one, or past year 9999", () => {
+    expect(lateCount("2026-01-15", "not a date")).toBe(0);
+    expect(lateCount("9999-12-15", "9999-12-31")).toBe(1);
+  });
+
+  it("refuses an amount too large to hold", () => {
+    expect(() => toSatang("9".repeat(400))).toThrow("err_invalid_amount");
+  });
+
+  it("refuses a payment with no date", () => {
+    expect(() => payment(100, "", "2026-12-15")).toThrow("err_payment_date_missing");
   });
 });

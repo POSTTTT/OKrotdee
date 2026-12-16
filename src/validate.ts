@@ -20,6 +20,9 @@ export function payment(amountSatang: number, paidOn: string, today: string): vo
   if (amountSatang <= 0) {
     throw new ValidationError("err_payment_amount_positive");
   }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) {
+    throw new ValidationError("err_payment_date_missing");
+  }
   if (paidOn > today) {
     throw new ValidationError("err_payment_date_future");
   }
