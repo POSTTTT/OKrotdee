@@ -30,3 +30,8 @@ tauri-plugin-updater = "2.14.0"
 tauri-plugin-process = "2.4.0"
 tauri-plugin-log = "2"
 log = "0.4"
+
+# macOS 27 strip leaves build-time macro libraries unloadable
+# ("mis-aligned LINKEDIT string pool"), which breaks release builds.
+[profile.release.build-override]
+strip = false
