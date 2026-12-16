@@ -76,8 +76,16 @@ export default function Modal({
 
   // The "!" beside a label is help, not the way in: opening on it popped its
   // tip over the form. The caret goes to the field instead.
+  // A date box first in line opened lit up, as if staff had picked the day.
+  // The dialog holds focus instead, so Tab still starts at the top.
   const skipInfo = () => {
-    if (!document.activeElement?.classList.contains("info")) return;
+    const active = document.activeElement;
+    if (active?.closest(".date-input") && ref.current) {
+      ref.current.tabIndex = -1;
+      ref.current.focus();
+      return;
+    }
+    if (!active?.classList.contains("info")) return;
     ref.current?.querySelector<HTMLElement>("input:not([type=hidden]), textarea")?.focus();
   };
 
