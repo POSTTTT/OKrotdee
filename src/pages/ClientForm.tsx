@@ -140,6 +140,12 @@ export default function ClientForm({
         className="form-shell"
         key={client?.id ?? "new"}
         onSubmit={onSubmit}
+        // The list was found for what was typed before; after an edit the
+        // next save checks again and asks again, Enter included.
+        onInput={() => {
+          saveAnyway.current = false;
+          if (similar.length > 0) setSimilar([]);
+        }}
       >
         <div className="form-card">
           <section className="form-section">
