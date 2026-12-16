@@ -95,7 +95,9 @@ export default function Select({
       if (!list.current?.contains(target) && !button.current?.contains(target)) setOpen(false);
     };
     const moved = (event: Event) => {
-      if (!list.current?.contains(event.target as Node)) setOpen(false);
+      // A resize targets the window, which is no Node: contains() would throw.
+      const target = event.target;
+      if (!(target instanceof Node && list.current?.contains(target))) setOpen(false);
     };
     document.addEventListener("pointerdown", away);
     window.addEventListener("scroll", moved, true);

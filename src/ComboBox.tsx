@@ -79,7 +79,9 @@ export default function ComboBox({
   useEffect(() => {
     if (!open) return;
     const moved = (event: Event) => {
-      if (!list.current?.contains(event.target as Node)) setOpen(false);
+      // A resize targets the window, which is no Node: contains() would throw.
+      const target = event.target;
+      if (!(target instanceof Node && list.current?.contains(target))) setOpen(false);
     };
     window.addEventListener("scroll", moved, true);
     window.addEventListener("resize", moved);
