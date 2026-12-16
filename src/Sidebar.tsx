@@ -243,14 +243,6 @@ export default function Sidebar({
             selector=".rail-btn.on"
             className="rail-indicator"
           />
-        <NavLink to="/" end className={railClass} title={t("dashboard")} aria-label={t("dashboard")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="7" height="9" rx="1.5" />
-            <rect x="14" y="3" width="7" height="5" rx="1.5" />
-            <rect x="14" y="12" width="7" height="9" rx="1.5" />
-            <rect x="3" y="16" width="7" height="5" rx="1.5" />
-          </svg>
-        </NavLink>
         <NavLink to="/calendar" className={railClass} title={t("calendar")} aria-label={t("calendar")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3" y="5" width="18" height="16" rx="2" />
