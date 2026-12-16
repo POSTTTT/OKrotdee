@@ -330,6 +330,22 @@ export function coverParts<T extends { amount: number }>(
 }
 
 /**
+ * Every part of the down payment, in the order payments fill them: the
+ * promised parts, then whatever no part promises, due on the fee's own date.
+ * With no arrangement that is the whole sum on the fee's date.
+ */
+export function downParts(
+  schedule: { due_on: string; amount: number }[],
+  fee: { due_on: string; amount: number } | undefined,
+): { due_on: string; amount: number }[] {
+  const promised = schedule.reduce((sum, p) => sum + p.amount, 0);
+  return [
+    ...schedule.map((p) => ({ due_on: p.due_on, amount: p.amount })),
+    ...(fee && fee.amount > promised ? [{ due_on: fee.due_on, amount: fee.amount - promised }] : []),
+  ];
+}
+
+/**
  * The down payment's parts still short, oldest first, each with its own due
  * date. With no arrangement the whole sum is one part on the fee's date; an
  * arrangement that promises less than the whole leaves the rest due on the
@@ -340,12 +356,7 @@ export function downPartsOwing(
   fee: { due_on: string; amount: number } | undefined,
   paid: number,
 ): { due_on: string; balance: number }[] {
-  const promised = schedule.reduce((sum, p) => sum + p.amount, 0);
-  const parts = [
-    ...schedule,
-    ...(fee && fee.amount > promised ? [{ due_on: fee.due_on, amount: fee.amount - promised }] : []),
-  ];
-  return coverParts(parts, paid).flatMap((p) =>
+  return coverParts(downParts(schedule, fee), paid).flatMap((p) =>
     p.covered < p.amount ? [{ due_on: p.due_on, balance: p.amount - p.covered }] : [],
   );
 }

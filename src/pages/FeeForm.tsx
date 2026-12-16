@@ -33,6 +33,7 @@ import {
 } from "../db";
 import {
   coverParts,
+  downParts,
   downRules,
   formatBaht,
   rulesOn,
@@ -226,10 +227,10 @@ export default function FeeForm({
   const unpromised = fee ? fee.amount - promisedTotal : 0;
   const remaining = fee ? fee.amount - paid : 0;
   // Each promised part is judged against its own date, so an arrangement kept
-  // to costs nothing. With no arrangement the whole sum is due at once.
+  // to costs nothing. What no part promises is due on the fee's own date.
   const fine = fee
     ? scheduleFee(
-        promised.length > 0 ? promised : [{ due_on: fee.due_on, amount: fee.amount }],
+        downParts(promised, fee),
         parts,
         todayIso(),
         (dueOn) => downRules(rulesOn(contractRules(contract), ruleChanges, dueOn)),

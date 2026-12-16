@@ -14,6 +14,7 @@ import { dataDir } from "./datadir";
 
 import {
   DEFAULT_RULES,
+  downParts,
   downRules,
   generateSchedule,
   lateCount,
@@ -1728,8 +1729,8 @@ export async function downFeeLines(
   const base = contract ? contractRules(contract) : DEFAULT_RULES;
   const changes = await contractRuleChanges(db, contractId);
   return scheduleFeeLines(
-    // With no arrangement on file, the whole down payment is due at once.
-    promised.length > 0 ? promised : [{ due_on: down.due_on, amount: down.amount }],
+    // The promised parts, and the rest from the down payment's own date.
+    downParts(promised, down),
     await feePayments(db, down.id),
     today,
     (dueOn) => downRules(rulesOn(base, changes, dueOn)),
@@ -2023,7 +2024,7 @@ export async function activeFeeDues(db: Db): Promise<DashboardRow[]> {
       const paid = await feePayments(db, f.id);
       let left = paid.reduce((sum, p) => sum + p.amount, 0);
       const lastOn = paid.length ? paid[paid.length - 1].paid_on : null;
-      for (const part of parts.length ? parts : [{ due_on: f.due_on, amount: f.amount }]) {
+      for (const part of downParts(parts, f)) {
         const covered = Math.min(left, part.amount);
         left -= covered;
         due(f, "down", part.due_on, part.amount, covered, covered > 0 ? lastOn : null);
