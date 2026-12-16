@@ -19,6 +19,10 @@ import {
   installmentsFor,
   paymentsFor,
   addPayment,
+  getContract,
+  refinanceContract,
+  refinancedInto,
+  undoRefinance,
   cancelContract,
   collectedBetween,
   saveFee,
@@ -205,5 +209,18 @@ describe("H5 money on a voided contract is not counted as collected", () => {
     expect(await collectedBetween(db, "2026-01-01", "2026-01-31")).toBe(1500000);
     await cancelContract(db, id);
     expect(await collectedBetween(db, "2026-01-01", "2026-01-31")).toBe(0);
+  });
+});
+
+describe("H6 a cancelled replacement doesn't finish a refinance", () => {
+  it("lets the refinance be continued or undone again", async () => {
+    const { db, id } = await seeded();
+    await refinanceContract(db, id);
+    const next = await createContract(db, { ...CONTRACT, refinanced_from: id });
+    expect((await refinancedInto(db, id))?.id).toBe(next);
+    await cancelContract(db, next);
+    expect(await refinancedInto(db, id)).toBeUndefined();
+    await undoRefinance(db, id);
+    expect((await getContract(db, id))?.status).toBe("active");
   });
 });

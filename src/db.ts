@@ -1507,14 +1507,18 @@ export async function refinancedOn(db: Db, contractId: number): Promise<string |
   return rows[0]?.event_date ?? null;
 }
 
-/** The contract written to replace this one, if the refinancing was finished. */
+/**
+ * The contract written to replace this one, if the refinancing was finished.
+ * A replacement since cancelled was entered in error, so it finished nothing.
+ */
 export async function refinancedInto(
   db: Db,
   contractId: number,
 ): Promise<ContractRow | undefined> {
   return (
     await db.select<ContractRow>(
-      "SELECT * FROM contracts WHERE refinanced_from = ? ORDER BY id LIMIT 1",
+      "SELECT * FROM contracts WHERE refinanced_from = ? AND status != 'cancelled'" +
+        " ORDER BY id LIMIT 1",
       [contractId],
     )
   )[0];
