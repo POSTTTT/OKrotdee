@@ -175,14 +175,19 @@ export async function upgrade(db: Db): Promise<void> {
     // A rebuild drops the old table, which the tables pointing at it would
     // otherwise refuse. Nothing is deleted: every row is copied first.
     await db.execute("PRAGMA foreign_keys = OFF");
-    // Columns a later rebuild copies by name have to be there before it. Only
-    // the columns: the data steps belong after, on the rebuilt tables (one
-    // empties fees.paid_on, which the v1 rebuild still reads).
-    for (const statement of MIGRATIONS.filter((m) => /^ALTER TABLE \w+ ADD COLUMN/.test(m))) {
+    // Columns a later rebuild copies by name have to be there before it, under
+    // the names it uses. Only the columns: the data steps belong after, on the
+    // rebuilt tables (one empties fees.paid_on, which the v1 rebuild still reads).
+    for (const statement of MIGRATIONS.filter((m) => /^ALTER TABLE \w+ (ADD|RENAME) COLUMN/.test(m))) {
       await db.execute(statement).catch(() => {});
     }
-    for (const version of REBUILDS.slice(user_version)) {
-      for (const statement of version) await db.execute(statement);
+    // Each step records its version as it finishes, so a start cut short
+    // carries on from the step it stopped at instead of running the finished
+    // ones again (one copies notes, and would copy them twice).
+    for (let version = user_version; version < SCHEMA_VERSION; version++) {
+      for (const statement of REBUILDS[version]) await db.execute(statement);
+      // Not a bound parameter: SQLite does not allow one in a PRAGMA.
+      await db.execute(`PRAGMA user_version = ${version + 1}`);
     }
     await db.execute("PRAGMA foreign_keys = ON");
   }

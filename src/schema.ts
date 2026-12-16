@@ -320,6 +320,8 @@ export const MIGRATIONS = [
 export const REBUILDS = [
   // v1: fees gained a due date, and paid_on became optional so a fee can be
   // recorded before the client has paid it. Existing rows were all paid.
+  // The officer dates are carried too: the migrations add them before the
+  // rebuilds, and the v9 rebuild reads them.
   [
     `CREATE TABLE fees_rebuilt (
        id             INTEGER PRIMARY KEY,
@@ -329,13 +331,15 @@ export const REBUILDS = [
        paid_on        TEXT,
        amount         INTEGER NOT NULL CHECK (amount > 0),
        officer_amount INTEGER,
+       officer_paid_on TEXT,
+       officer_due_on TEXT,
        note           TEXT,
        created_at     TEXT NOT NULL
      )`,
     `INSERT INTO fees_rebuilt (id, contract_id, type, due_on, paid_on, amount,
-       officer_amount, note, created_at)
-     SELECT id, contract_id, type, paid_on, paid_on, amount, officer_amount, note,
-       created_at FROM fees`,
+       officer_amount, officer_paid_on, officer_due_on, note, created_at)
+     SELECT id, contract_id, type, paid_on, paid_on, amount, officer_amount,
+       officer_paid_on, officer_due_on, note, created_at FROM fees`,
     "DROP TABLE fees",
     "ALTER TABLE fees_rebuilt RENAME TO fees",
     "CREATE INDEX IF NOT EXISTS idx_fees_contract ON fees(contract_id)",
