@@ -426,7 +426,7 @@ export default function ContractDetail() {
               ).length;
               const lateN = installments.filter(
                 (i) =>
-                  i.due_date < today &&
+                  i.due_date < asOf &&
                   outstanding(i.amount_due, i.late_fee, i.paid_total) > 0,
               ).length;
               const slots = Math.min(16, Math.max(8, installments.length));
@@ -623,7 +623,7 @@ export default function ContractDetail() {
               i.late_fee,
               i.paid_total,
               i.due_date,
-              today,
+              asOf,
             );
             return (
               <tr

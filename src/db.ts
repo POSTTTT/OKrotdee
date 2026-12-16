@@ -1061,13 +1061,22 @@ export async function contractProgress(
     await db.select<InstallmentRow>(INSTALLMENTS_SQL("1 = 1")),
     await db.select<Payment>("SELECT * FROM payments ORDER BY id"),
   );
+  // A closed contract stopped on the day it closed: what fell due after that
+  // is owed, not late.
+  const closedOn = new Map(
+    (
+      await db.select<{ id: number; closed_on: string | null }>(
+        `SELECT c.id, ${CLOSED_ON_SQL} AS closed_on FROM contracts c`,
+      )
+    ).map((c) => [c.id, c.closed_on] as const),
+  );
   const map = new Map<number, ContractProgress>();
   for (const r of rows) {
     const entry = map.get(r.contract_id) ?? { paid: 0, overdue: 0, total: 0 };
     entry.total += 1;
     const owed = outstanding(r.amount_due, r.late_fee, r.paid_total);
     if (owed <= 0) entry.paid += 1;
-    else if (r.due_date < today) entry.overdue += 1;
+    else if (r.due_date < (closedOn.get(r.contract_id) ?? today)) entry.overdue += 1;
     map.set(r.contract_id, entry);
   }
   return map;
@@ -1183,16 +1192,23 @@ export function overdueRow(i: InstallmentRow): OverdueRow {
   };
 }
 
+/**
+ * The day contract `c` ended, off the entry its ending wrote in the car's log,
+ * or NULL while it runs. Lateness stops counting on that day.
+ */
+const CLOSED_ON_SQL =
+  "CASE WHEN c.status IN ('repossessed', 'cancelled', 'refinanced') THEN COALESCE(" +
+  " (SELECT event_date FROM car_events WHERE contract_id = c.id AND type = c.status ORDER BY id LIMIT 1)," +
+  " (SELECT event_date FROM client_events WHERE contract_id = c.id AND type = c.status ORDER BY id LIMIT 1)" +
+  ") END";
+
 export async function getContract(db: Db, id: number): Promise<ContractRow | undefined> {
   return (
     await db.select<ContractRow>(
       "SELECT c.*, cl.first_name, cl.last_name, cars.brand, cars.series," +
-        " cars.plate_number," +
-        // The day it ended, off the entry its ending wrote in the car's log.
-        " CASE WHEN c.status IN ('repossessed', 'cancelled', 'refinanced') THEN COALESCE(" +
-        "  (SELECT event_date FROM car_events WHERE contract_id = c.id AND type = c.status ORDER BY id LIMIT 1)," +
-        "  (SELECT event_date FROM client_events WHERE contract_id = c.id AND type = c.status ORDER BY id LIMIT 1)" +
-        " ) END AS closed_on" +
+        " cars.plate_number, " +
+        CLOSED_ON_SQL +
+        " AS closed_on" +
         " FROM contracts c" +
         " JOIN clients cl ON cl.id = c.client_id" +
         " JOIN cars ON cars.id = c.car_id WHERE c.id = ?",

@@ -662,7 +662,11 @@ export default function FeeForm({
                       a part, red while one past its date is still short. */}
                   {coverParts(promised, paid).map((p) => {
                     const state =
-                      p.covered >= p.amount ? "part-paid" : p.due_on < todayIso() ? "part-late" : "";
+                      p.covered >= p.amount
+                        ? "part-paid"
+                        : p.due_on < (contract.closed_on ?? todayIso())
+                          ? "part-late"
+                          : "";
                     return (
                       <Fragment key={p.id}>
                         <span className={state}>{formatDate(p.due_on)}</span>
