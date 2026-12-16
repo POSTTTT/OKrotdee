@@ -1670,7 +1670,12 @@ export async function saveFee(
 ): Promise<void> {
   return inTransaction(db, async (db) => {
     // A fine of 0 is no fine: kept as 0, it read as an officer fee never paid.
-    fields = { ...fields, officer_amount: fields.officer_amount || null };
+    // A sum of 0 was never paid either: its old date would list a ฿0 payment.
+    fields = {
+      ...fields,
+      officer_amount: fields.officer_amount || null,
+      paid_on: fields.amount ? fields.paid_on : null,
+    };
     const before = id ? await getFee(db, id) : undefined;
     // Anything that leaves more owing: a new fee, a larger sum, a payment taken
     // off, or an earlier date the down payment's late fee is counted from.

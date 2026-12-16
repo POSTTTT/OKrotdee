@@ -19,6 +19,7 @@ import {
   normalizePlate,
   installmentsFor,
   paymentsFor,
+  paymentHistory,
   addPayment,
   getContract,
   refinanceContract,
@@ -263,5 +264,17 @@ describe("H12 an import takes only numbers that make sense", () => {
   it("joins a plate that starts with a digit", () => {
     expect(normalizePlate("1 กก 1234")).toBe("1กก1234");
     expect(normalizePlate("1 กก 1234 ชลบุรี")).toBe("1กก1234 ชลบุรี");
+  });
+});
+
+describe("H13 a cleared insurance sum leaves no paid entry", () => {
+  it("drops the paid date with the sum, keeping only the fine", async () => {
+    const { db, id } = await seeded();
+    const base = { type: "insurance" as const, due_on: "2026-01-10", officer_due_on: null, note: null };
+    await saveFee(db, id, { ...base, paid_on: null, amount: 1500000, officer_amount: 250000, officer_paid_on: null });
+    const [{ id: fee }] = await db.select<{ id: number }>("SELECT id FROM fees WHERE type = 'insurance'");
+    await saveFee(db, id, { ...base, paid_on: "2026-01-10", amount: 1500000, officer_amount: 250000, officer_paid_on: null }, fee);
+    await saveFee(db, id, { ...base, paid_on: "2026-01-10", amount: 0, officer_amount: 250000, officer_paid_on: null }, fee);
+    expect((await paymentHistory(db, id)).filter((e) => e.kind === "insurance")).toEqual([]);
   });
 });
