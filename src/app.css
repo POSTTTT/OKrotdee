@@ -3341,11 +3341,16 @@ input, select, textarea { border-radius: var(--radius-sm); }
 .theme-switch .theme-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .theme-switch .seg-btn.on { border-color: transparent; }
 
+/* The page panel is framed like the sidebar: the same gap and rounded
+   corners top and bottom, with its content scrolling inside it. */
+.app-shell { height: 100vh; }
 .app-content {
   background: var(--paper);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  min-height: calc(100vh - 20px);
+  height: calc(100vh - 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .app-content > main { margin-top: var(--s5); max-width: 1320px; }
 
@@ -3660,7 +3665,7 @@ ul.counts .head .tag { font-size: 0.76rem; }
 }
 @media (max-width: 720px) {
   .app-shell { padding: 0; gap: 0; }
-  .app-content { border-radius: 0; }
+  .app-content { border-radius: 0; height: 100vh; }
   .toolbar.action-bar { left: 50%; max-width: calc(100vw - 24px); }
 }
 
