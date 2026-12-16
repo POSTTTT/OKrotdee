@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import DueRows from "../DueRows";
+import DueRows, { FEE_LABEL } from "../DueRows";
 import { TickBar } from "../TickBar";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
@@ -117,9 +117,7 @@ function GroupedRows({ items }: { items: DashboardRow[] }) {
                     style={{ animationDelay: `${Math.min(n, 4) * 35}ms` }}
                   >
                     <td>{formatDate(i.due_date)}</td>
-                    <td>
-                      {t("seq")} {i.seq}
-                    </td>
+                    <td>{i.kind ? t(FEE_LABEL[i.kind]) : `${t("seq")} ${i.seq}`}</td>
                     <td />
                     <td className="num">
                       {formatBaht(outstanding(i.amount_due, i.late_fee, i.paid_total))}
@@ -228,7 +226,11 @@ export default function Dashboard() {
     return {
       dueThisMonthAll: inMonth,
       dueThisMonth: inMonth.filter(owing),
-      overdue: rows.filter((r) => r.due_date < today && owing(r)),
+      // Fees fall overdue as months do: a late down payment or insurance is a
+      // call to make too.
+      overdue: [...rows, ...feeRows]
+        .filter((r) => r.due_date < today && owing(r))
+        .sort((a, b) => a.due_date.localeCompare(b.due_date)),
       // list is ordered by due date, so list[0] is installment #1 and is
       // usually long paid. Show the oldest one still owing money.
       flagged: flaggedLists.map((list) => list.find(owing) ?? list[0]),
@@ -236,7 +238,7 @@ export default function Dashboard() {
       // the one row shown for each.
       flaggedOwing: flaggedLists.flat().filter((r) => r.due_date < today && owing(r)),
     };
-  }, [rows, today]);
+  }, [rows, feeRows, today]);
 
   const monthPaidCount = dueThisMonthAll.length - dueThisMonth.length;
   const activeCount = Math.max(1, counts.contracts);

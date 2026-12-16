@@ -263,11 +263,18 @@ export default function ContractDetail() {
   // The down payment can be late too, on its own or part by part.
   const downParts = downPartsOwing(downSchedule, downFee, downPaid);
   const overdueDown = downParts.filter((p) => p.due_on < today);
+  // Insurance and its fine are owed on their own dates, paid whole or not at all.
+  const overdueInsurance =
+    insuranceRows.filter((f) => !f.paid_on && f.due_on < today).length +
+    officerFees.filter((f) => !f.officer_paid_on && (f.officer_due_on ?? f.due_on) < today).length;
   const anyOverdue = overdueInstallments.length > 0 || overdueDown.length > 0;
-  // A late down payment reads as overdue, but only installments count toward
-  // repossession.
+  // A late down payment or insurance reads as overdue, but only installments
+  // count toward repossession.
   const installmentFlag = contractFlag(overdueCount(installments.map(overdueRow), today), rules);
-  const flag = installmentFlag === "OK" && overdueDown.length > 0 ? "OVERDUE" : installmentFlag;
+  const flag =
+    installmentFlag === "OK" && (overdueDown.length > 0 || overdueInsurance > 0)
+      ? "OVERDUE"
+      : installmentFlag;
   const overdueOwing =
     overdueInstallments.reduce(
       (sum, i) => sum + outstanding(i.amount_due, i.late_fee, i.paid_total),

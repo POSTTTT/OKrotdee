@@ -6,7 +6,14 @@ import Icon from "./Icon";
 import { shortcut } from "./keys";
 import { SlidingPill } from "./SlidingIndicator";
 import type { ThemeChoice } from "./theme";
-import { activeInstallments, contractRules, onDbWrite, overdueRow, type DashboardRow } from "./db";
+import {
+  activeFeeDues,
+  activeInstallments,
+  contractRules,
+  onDbWrite,
+  overdueRow,
+  type DashboardRow,
+} from "./db";
 import { contractFlag, outstanding, overdueCount, todayIso } from "./money";
 
 const THEMES: [Exclude<ThemeChoice, "system">, "sun" | "moon" | "sunset"][] = [
@@ -109,8 +116,9 @@ export default function Sidebar({
       one("SELECT COUNT(*) AS c FROM clients"),
       one("SELECT COUNT(*) AS c FROM cars WHERE status = 'available'"),
       one("SELECT COUNT(*) AS c FROM contracts WHERE status = 'active'"),
+      activeFeeDues(db),
     ])
-      .then(([rows, clients, cars, contracts]) => {
+      .then(([rows, clients, cars, contracts, feeRows]) => {
         if (!alive) return;
         const owing = (r: DashboardRow) => outstanding(r.amount_due, r.late_fee, r.paid_total) > 0;
         const byContract = new Map<number, DashboardRow[]>();
@@ -124,7 +132,8 @@ export default function Sidebar({
             contractFlag(overdueCount(list.map(overdueRow), today), contractRules(list[0])) ===
             "REPOSSESS_ELIGIBLE",
         ).length;
-        const overdue = rows.filter((r) => r.due_date < today && owing(r)).length;
+        // Counted as the dashboard counts them: late fees are calls to make too.
+        const overdue = [...rows, ...feeRows].filter((r) => r.due_date < today && owing(r)).length;
         const due = rows.filter((r) => r.due_date >= start && r.due_date <= end && owing(r)).length;
         setCounts({ flagged, overdue, due, clients, cars, contracts });
       })
