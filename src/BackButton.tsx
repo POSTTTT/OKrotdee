@@ -20,7 +20,11 @@ export default function BackButton() {
         el.isContentEditable ||
         el.tagName === "TEXTAREA" ||
         (el instanceof HTMLInputElement && !/^(checkbox|radio|button|submit)$/.test(el.type));
-      const open = document.querySelector('dialog[open], details[open], [aria-expanded="true"]');
+      // Only a popup's open state: a section or the sidebar left unfolded is
+      // not something open on top of the page.
+      const open = document.querySelector(
+        'dialog[open], details[open], [aria-haspopup][aria-expanded="true"]',
+      );
       if (!typing && !open) navigate(-1);
     };
     // Capture: seen before the menu or list closes itself on the same key.
