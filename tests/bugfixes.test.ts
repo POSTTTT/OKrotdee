@@ -29,6 +29,9 @@ import {
   refinancedInto,
   undoRefinance,
   cancelContract,
+  carContracts,
+  clientContracts,
+  listContracts,
   collectedBetween,
   saveFee,
   serialized,
@@ -300,5 +303,15 @@ describe("H2 who signed a closed contract stays on it", () => {
 
     await expect(removeContractCoClient(db, id, co)).rejects.toThrow("err_contract_car_moved");
     expect((await contractCoClients(db, id)).map((c) => c.id)).toEqual([co]);
+  });
+});
+
+describe("M a refinance written in the same second lists the new contract first", () => {
+  it("breaks a tie on the time by the newer record", async () => {
+    const { db, id } = await seeded();
+    await refinanceContract(db, id);
+    const next = await createContract(db, { ...CONTRACT, refinanced_from: id });
+    for (const list of [listContracts(db), clientContracts(db, 1), carContracts(db, 1)])
+      expect((await list).map((c) => c.id)).toEqual([next, id]);
   });
 });

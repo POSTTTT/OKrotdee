@@ -526,7 +526,9 @@ export async function clientContracts(db: Db, clientId: number): Promise<Contrac
     "SELECT c.*, cars.brand, cars.series, cars.plate_number FROM contracts c" +
       " JOIN cars ON cars.id = c.car_id WHERE c.client_id = ?" +
       " OR c.id IN (SELECT contract_id FROM contract_clients WHERE client_id = ?)" +
-      " ORDER BY c.created_at DESC",
+      // Saved in the same second, as a refinance and its new contract are,
+      // the later record is the newer one.
+      " ORDER BY c.created_at DESC, c.id DESC",
     [clientId, clientId],
   );
 }
@@ -977,7 +979,9 @@ export async function carContracts(db: Db, carId: number): Promise<ContractRow[]
   return db.select<ContractRow>(
     "SELECT c.*, cl.first_name, cl.last_name FROM contracts c" +
       " JOIN clients cl ON cl.id = c.client_id WHERE c.car_id = ?" +
-      " ORDER BY c.created_at DESC",
+      // Saved in the same second, as a refinance and its new contract are,
+      // the later record is the newer one.
+      " ORDER BY c.created_at DESC, c.id DESC",
     [carId],
   );
 }
@@ -1013,7 +1017,7 @@ export async function listContracts(db: Db, status?: string): Promise<ContractRo
     sql += " WHERE c.status = ?";
     params.push(status);
   }
-  return db.select<ContractRow>(sql + " ORDER BY c.created_at DESC", params);
+  return db.select<ContractRow>(sql + " ORDER BY c.created_at DESC, c.id DESC", params);
 }
 
 export interface ContractProgress {
