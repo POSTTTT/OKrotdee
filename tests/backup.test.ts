@@ -38,7 +38,8 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
 
 vi.mock("@tauri-apps/plugin-opener", () => ({ openPath: async () => undefined }));
 
-const { backupTo, moveDataTo, startupBackup } = await import("../src/backup");
+const { backupTo, holdsOtherDatabase, moveDataTo, startupBackup } = await import("../src/backup");
+const { todayIso } = await import("../src/money");
 
 /** A Db that records every statement it is asked to run. */
 function recordingDb(options: { fail?: boolean; busy?: number } = {}) {
@@ -119,5 +120,23 @@ describe("moveDataTo", () => {
     await moveDataTo(recordingDb(), "/usb");
     expect(calls).toEqual([]);
     expect(written.get("/config/datadir.txt")).toBe("/usb");
+  });
+});
+
+describe("a second backup on the same day", () => {
+  it("removes the morning's sidecars before copying the new file", async () => {
+    files.add("/config/backups");
+    files.add(`/config/backups/okrotdee-${todayIso()}.db-wal`);
+    await startupBackup(recordingDb());
+    expect(files.has(`/config/backups/okrotdee-${todayIso()}.db-wal`)).toBe(false);
+  });
+});
+
+describe("moving to a folder that already holds a database", () => {
+  it("says so, so the staff can be asked before it is used", async () => {
+    files.add("/usb/okrotdee.db");
+    expect(await holdsOtherDatabase("/usb")).toBe(true);
+    expect(await holdsOtherDatabase("/empty")).toBe(false);
+    expect(await holdsOtherDatabase("/config")).toBe(false);
   });
 });

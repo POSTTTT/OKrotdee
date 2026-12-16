@@ -29,6 +29,9 @@ interface AppValue {
 
 const AppContext = createContext<AppValue | null>(null);
 
+/** The start's backup, taken once however often the provider mounts. */
+let backingUp: Promise<void> | undefined;
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [db, setDb] = useState<Db | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +53,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // must never pass unnoticed either.
     const tr = (key: string) => translate(key, lang);
     openDatabase().then(async (opened) => {
-      await startupBackup(opened).catch((e) => setBackupError(errorMessage(e, tr)));
+      // Once per start: StrictMode runs this effect twice in development, and
+      // two copies into one file at once can tear it.
+      backingUp ??= startupBackup(opened);
+      await backingUp.catch((e) => setBackupError(errorMessage(e, tr)));
       setDb(opened);
     }, (e) => setError(errorMessage(e, tr)));
   }, []);

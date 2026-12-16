@@ -207,6 +207,9 @@ export const LABELS: Record<LangCode, Record<string, string>> = {
     data_folder: "Data folder",
     data_file: "Database in use",
     change_data_folder: "Change folder…",
+    adopt_data_question:
+      "This folder already holds an OKrotdee database. The program will use the data in it, and the data you use now will not be copied there. Use that folder's data?",
+    adopt_data_ok: "Use its data",
     open_data_folder: "Open data folder",
     open_log_folder: "Open log folder",
     log: "Log",
@@ -540,6 +543,9 @@ export const LABELS: Record<LangCode, Record<string, string>> = {
     data_folder: "ที่เก็บข้อมูล",
     data_file: "ไฟล์ข้อมูลที่ใช้อยู่",
     change_data_folder: "เปลี่ยนที่เก็บข้อมูล…",
+    adopt_data_question:
+      "โฟลเดอร์นี้มีฐานข้อมูล OKrotdee อยู่แล้ว โปรแกรมจะใช้ข้อมูลในโฟลเดอร์นั้น และจะไม่คัดลอกข้อมูลที่ใช้อยู่ตอนนี้ไปที่นั่น ใช้ข้อมูลในโฟลเดอร์นั้นไหม",
+    adopt_data_ok: "ใช้ข้อมูลในโฟลเดอร์นั้น",
     open_data_folder: "เปิดโฟลเดอร์ข้อมูล",
     open_log_folder: "เปิดโฟลเดอร์บันทึกการทำงาน",
     log: "บันทึกการทำงาน",

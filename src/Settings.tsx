@@ -3,13 +3,13 @@ import { errorMessage } from "./errors";
 import { invoke } from "@tauri-apps/api/core";
 import { appConfigDir, appLogDir, join } from "@tauri-apps/api/path";
 import { getVersion } from "@tauri-apps/api/app";
-import { open } from "@tauri-apps/plugin-dialog";
+import { ask, open } from "@tauri-apps/plugin-dialog";
 import { Link, useLocation } from "react-router-dom";
 
 import Icon, { type IconName } from "./Icon";
 import Modal from "./Modal";
 import { SlidingPill } from "./SlidingIndicator";
-import { backupTo, moveDataTo, showBackups } from "./backup";
+import { backupTo, holdsOtherDatabase, moveDataTo, showBackups } from "./backup";
 import { copyText } from "./clipboard";
 import { dataDir } from "./datadir";
 import { useApp } from "./context";
@@ -360,6 +360,19 @@ export default function Settings({ onClose }: { onClose: () => void }) {
                           defaultPath: folder,
                         });
                         if (typeof target !== "string") return null;
+                        // A database already there is used as it is, which is
+                        // right for a drive from another machine and wrong for
+                        // an old copy: only the staff know which.
+                        if (
+                          (await holdsOtherDatabase(target)) &&
+                          !(await ask(t("adopt_data_question"), {
+                            kind: "warning",
+                            okLabel: t("adopt_data_ok"),
+                            cancelLabel: t("cancel"),
+                          }))
+                        ) {
+                          return null;
+                        }
                         await moveDataTo(db, target);
                         // The database was opened when the program started, so the only
                         // honest way to use the new one is to start over.

@@ -47,6 +47,11 @@ export async function startupBackup(db: Db): Promise<void> {
   await checkpoint(db);
   const name = `okrotdee-${todayIso()}.db`;
   const target = await join(backups, name);
+  // A second start the same day replaces the morning's copy. Its sidecars go
+  // first: left beside the new file, SQLite would replay them into it.
+  for (const suffix of SIDECARS) {
+    if (await exists(target + suffix)) await remove(target + suffix);
+  }
   await copyFile(database, target);
   // A truncated WAL is empty, but copy it anyway: if the checkpoint could not
   // drain it, these hold the newest payments.
@@ -92,6 +97,14 @@ export async function showBackups(): Promise<void> {
  * same drive is plugged into a second machine; otherwise this one is copied
  * across. Nothing is deleted: the old copy stays where it was.
  */
+/** Whether moving to `target` would adopt a database already there instead
+ * of copying this one across, so the staff can be asked first. */
+export async function holdsOtherDatabase(target: string): Promise<boolean> {
+  const { database } = await paths();
+  const moved = await join(target, "okrotdee.db");
+  return moved !== database && (await exists(moved));
+}
+
 export async function moveDataTo(db: Db, target: string): Promise<void> {
   const { database } = await paths();
   const moved = await join(target, "okrotdee.db");
