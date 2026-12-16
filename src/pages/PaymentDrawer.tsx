@@ -171,7 +171,11 @@ export default function PaymentDrawer({
 
   // Several things can be paid with one sum: what the client hands over is
   // typed at the top, and the staff say how much of it goes to each.
-  const [picked, setPicked] = useState<string[]>([]);
+  const [chosen, setPicked] = useState<string[]>([]);
+  // The drawer stays open while the page behind it changes: something paid
+  // there is no longer offered here, and what was picked for it goes too, or
+  // it would be paid a second time.
+  const picked = chosen.filter((key) => options.some((o) => o.key === key));
   const [receivedText, setReceivedText] = useState("");
   const [parts, setParts] = useState<Record<string, string>>({});
   const tickedIn = (key: string, now = ticked) =>
