@@ -433,15 +433,32 @@ export async function setContractRules(
   });
 }
 
+/** A LIKE pattern finding the text anywhere, its % and _ read as themselves. */
+function contains(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+/** A search's words: each must be found in the row, in any of its fields. */
+function searchWords(q: string | undefined): string[] {
+  return (q ?? "").trim().split(/\s+/).filter(Boolean);
+}
+
 export async function listClients(db: Db, q?: string): Promise<Client[]> {
-  if (q) {
-    const like = `%${q}%`;
+  const words = searchWords(q);
+  if (words.length) {
+    // A phone is matched on its digits, typed with dashes or without.
+    const one =
+      "(first_name LIKE ? ESCAPE '\\' OR last_name LIKE ? ESCAPE '\\'" +
+      " OR nickname LIKE ? ESCAPE '\\' OR thai_id LIKE ? ESCAPE '\\'" +
+      " OR REPLACE(REPLACE(phone, '-', ''), ' ', '') LIKE ? ESCAPE '\\')";
     return db.select<Client>(
-      "SELECT * FROM clients" +
-        " WHERE first_name LIKE ? OR last_name LIKE ? OR nickname LIKE ?" +
-        " OR phone LIKE ? OR thai_id LIKE ?" +
+      "SELECT * FROM clients WHERE " +
+        words.map(() => one).join(" AND ") +
         " ORDER BY first_name, last_name",
-      [like, like, like, like, like],
+      words.flatMap((w) => {
+        const like = contains(w);
+        return [like, like, like, like, contains(w.replace(/-/g, ""))];
+      }),
     );
   }
   return db.select<Client>("SELECT * FROM clients ORDER BY first_name, last_name");
@@ -839,9 +856,11 @@ export async function listCars(db: Db, status?: string, q?: string): Promise<Car
     sql += " AND status = ?";
     params.push(status);
   }
-  if (q) {
-    sql += " AND (brand LIKE ? OR series LIKE ? OR plate_number LIKE ?)";
-    params.push(`%${q}%`, `%${q}%`, `%${normalizePlate(q)}%`);
+  for (const w of searchWords(q)) {
+    sql +=
+      " AND (brand LIKE ? ESCAPE '\\' OR series LIKE ? ESCAPE '\\'" +
+      " OR plate_number LIKE ? ESCAPE '\\')";
+    params.push(contains(w), contains(w), contains(normalizePlate(w) ?? w));
   }
   return db.select<Car>(sql + " ORDER BY brand, series", params);
 }

@@ -21,6 +21,8 @@ import {
   inTransaction,
   normalizePlate,
   installmentsFor,
+  listCars,
+  listClients,
   paymentsFor,
   paymentHistory,
   addPayment,
@@ -313,5 +315,25 @@ describe("M a refinance written in the same second lists the new contract first"
     const next = await createContract(db, { ...CONTRACT, refinanced_from: id });
     for (const list of [listContracts(db), clientContracts(db, 1), carContracts(db, 1)])
       expect((await list).map((c) => c.id)).toEqual([next, id]);
+  });
+});
+
+describe("M search finds what was typed, as it was typed", () => {
+  it("matches a full name, a phone with dashes, and make with model", async () => {
+    const db = memoryDb();
+    await createClient(db, { ...CLIENT, phone: "0812345678" });
+    await createCar(db, CAR);
+    expect(await listClients(db, "Somchai Jaidee")).toHaveLength(1);
+    expect(await listClients(db, "081-234-5678")).toHaveLength(1);
+    expect(await listCars(db, undefined, "Toyota Vios")).toHaveLength(1);
+  });
+
+  it("reads % and _ as the characters, not as wildcards", async () => {
+    const db = memoryDb();
+    await createClient(db, CLIENT);
+    await createCar(db, CAR);
+    expect(await listClients(db, "%")).toHaveLength(0);
+    expect(await listClients(db, "Som_hai")).toHaveLength(0);
+    expect(await listCars(db, undefined, "_")).toHaveLength(0);
   });
 });
