@@ -593,6 +593,8 @@ export async function removeContractCoClient(
   clientId: number,
 ): Promise<void> {
   return inTransaction(db, async (db) => {
+    // Who signed a contract closed for good is part of its record.
+    await checkContractCanReopen(db, contractId);
     await db.execute(
       "DELETE FROM contract_clients WHERE contract_id = ? AND client_id = ?",
       [contractId, clientId],

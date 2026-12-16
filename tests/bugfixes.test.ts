@@ -9,6 +9,9 @@ import {
   activeFeeDues,
   addFeePayment,
   addFeeSchedulePart,
+  addContractCoClient,
+  contractCoClients,
+  removeContractCoClient,
   createCar,
   createClient,
   createContract,
@@ -276,5 +279,26 @@ describe("H13 a cleared insurance sum leaves no paid entry", () => {
     await saveFee(db, id, { ...base, paid_on: "2026-01-10", amount: 1500000, officer_amount: 250000, officer_paid_on: null }, fee);
     await saveFee(db, id, { ...base, paid_on: "2026-01-10", amount: 0, officer_amount: 250000, officer_paid_on: null }, fee);
     expect((await paymentHistory(db, id)).filter((e) => e.kind === "insurance")).toEqual([]);
+  });
+});
+
+describe("H2 who signed a closed contract stays on it", () => {
+  it("refuses to take a co-signer off once the contract is locked", async () => {
+    const db = memoryDb();
+    await createClient(db, CLIENT);
+    const co = await createClient(db, { ...CLIENT, first_name: "Co", thai_id: null });
+    await createCar(db, CAR);
+    const id = await createContract(db, { ...CONTRACT, installment_count: 1 });
+    await addContractCoClient(db, id, co);
+    const [only] = await installmentsFor(db, id);
+    await addPayment(db, only.id, "2026-01-15", CONTRACT.installment_amount, null, null);
+    const down = (await ensureDownFee(db, id))!;
+    await addFeePayment(db, down.id, "2026-01-01", down.amount);
+    await syncContractStatus(db, id);
+    await setCarStatus(db, 1, "available");
+    await createContract(db, CONTRACT);
+
+    await expect(removeContractCoClient(db, id, co)).rejects.toThrow("err_contract_car_moved");
+    expect((await contractCoClients(db, id)).map((c) => c.id)).toEqual([co]);
   });
 });

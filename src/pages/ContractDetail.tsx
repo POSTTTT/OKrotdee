@@ -681,19 +681,21 @@ export default function ContractDetail() {
                     {[...phoneList(c.phone), c.address, c.lo_work].filter(Boolean).join(" · ")}
                   </span>
                 </Link>
-                <ConfirmButton
-                  question={t("confirm_remove_co_client")}
-                  className="icon-action danger"
-                  ariaLabel={t("delete")}
-                  confirmLabel={t("delete")}
-                  onConfirm={async () => {
-                    await removeContractCoClient(db, contract.id, c.id);
-                    setShowCo(false);
-                    await load();
-                  }}
-                >
-                  <Icon name="trash" size={15} />
-                </ConfirmButton>
+                {!locked && (
+                  <ConfirmButton
+                    question={t("confirm_remove_co_client")}
+                    className="icon-action danger"
+                    ariaLabel={t("delete")}
+                    confirmLabel={t("delete")}
+                    onConfirm={async () => {
+                      await removeContractCoClient(db, contract.id, c.id);
+                      setShowCo(false);
+                      await load();
+                    }}
+                  >
+                    <Icon name="trash" size={15} />
+                  </ConfirmButton>
+                )}
               </li>
             ))}
           </ul>
