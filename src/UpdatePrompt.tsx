@@ -53,7 +53,7 @@ export default function UpdatePrompt() {
 
   if (backingUp) {
     return (
-      <Modal onClose={() => setUpdate(null)}>
+      <Modal onClose={() => setUpdate(null)} locked={busy}>
         <div className="flash alarm update-backup" role="alert">
           <h2>{t("update_backup_title")}</h2>
           <p>{t("update_backup_body")}</p>
@@ -84,7 +84,7 @@ export default function UpdatePrompt() {
   }
 
   return (
-    <Modal onClose={() => setUpdate(null)}>
+    <Modal onClose={() => setUpdate(null)} locked={busy}>
       <p className="ask">
         {busy
           ? t("updating")

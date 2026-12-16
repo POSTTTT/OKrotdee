@@ -23,13 +23,19 @@ export default function Modal({
   onClose,
   children,
   className = "",
+  locked = false,
 }: {
   onClose: () => void;
   children: ReactNode;
   /** "drawer" slides it in from the window's right edge, beside the page. */
   className?: string;
+  /** While set, the dialog can't be closed: work it started is still running. */
+  locked?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Read by the Escape handler, which is set up once.
+  const lockedNow = useRef(locked);
+  lockedNow.current = locked;
   const [closing, setClosing] = useState(false);
   // Escape fires cancel and then close; the parent hears about it once.
   const closed = useRef(false);
@@ -52,7 +58,7 @@ export default function Modal({
   };
 
   const requestClose = () => {
-    if (closed.current || closeTimer.current !== null) return;
+    if (lockedNow.current || closed.current || closeTimer.current !== null) return;
     if (prefersReducedMotion()) {
       finishClose();
       return;
@@ -132,7 +138,13 @@ export default function Modal({
       {children}
       {/* Last in the DOM so opening the dialog puts the caret in the first
           field, not on the way out. Placed in the corner by the stylesheet. */}
-      <button type="button" className="ghost close" onClick={requestClose} aria-label="close">
+      <button
+        type="button"
+        className="ghost close"
+        onClick={requestClose}
+        disabled={locked}
+        aria-label="close"
+      >
         <Icon name="x" />
       </button>
     </dialog>
