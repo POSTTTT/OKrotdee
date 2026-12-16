@@ -131,7 +131,14 @@ export default function Select({
       event.stopPropagation();
       setOpen(false);
     } else if (event.key === "Tab") setOpen(false);
-    else if (event.key.length === 1 && /\S/.test(event.key)) {
+    else if (
+      event.key.length === 1 &&
+      /\S/.test(event.key) &&
+      // A shortcut such as ⌘B is not a letter typed to jump to.
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey
+    ) {
       // A letter or digit jumps to the next option starting with it.
       const key = event.key.toLowerCase();
       const from = open ? active : options.findIndex((o) => o.value === current);

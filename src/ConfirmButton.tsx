@@ -147,6 +147,8 @@ export default function ConfirmButton({
                 className={`hold-btn${holding ? " holding" : ""}${progress >= 0.42 ? " half" : ""}`}
                 onPointerDown={(event) => {
                   event.stopPropagation();
+                  // Only the main button holds: a right-click opens no hold.
+                  if (event.button !== 0) return;
                   event.currentTarget.setPointerCapture(event.pointerId);
                   startHold();
                 }}
@@ -164,9 +166,11 @@ export default function ConfirmButton({
                 }}
                 onPointerCancel={stopHold}
                 onKeyDown={(event) => {
-                  if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+                  if (event.key === " " || event.key === "Enter") {
+                    // The repeats of a held key are swallowed too, or each
+                    // could act on the button as a press of its own.
                     event.preventDefault();
-                    startHold();
+                    if (!event.repeat) startHold();
                   }
                 }}
                 onKeyUp={(event) => {
