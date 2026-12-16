@@ -107,9 +107,18 @@ export function toIsoDate(text: string): string {
   return `${y}-${pad(mo)}-${pad(d)}`;
 }
 
+// A year, a mileage or a price is never below 0, and a cell of nothing but
+// commas is no number, though Number("") reads it as 0.
 function whole(text: string): number {
-  const n = Number(text.replace(/,/g, ""));
-  if (!Number.isInteger(n)) throw new Error("err_import_number");
+  const digits = text.replace(/,/g, "").trim();
+  const n = Number(digits);
+  if (!digits || !Number.isInteger(n) || n < 0) throw new Error("err_import_number");
+  return n;
+}
+
+function money(text: string): number {
+  const n = toSatang(text);
+  if (n < 0) throw new Error("err_import_number");
   return n;
 }
 
@@ -162,8 +171,8 @@ function toCar(cell: (f: string) => string | null): CarFields {
     chassis_no: cell("chassis_no"),
     mileage: or("mileage", whole),
     mileage_unit: "km",
-    cost_price: or("cost_price", toSatang),
-    asking_price: or("asking_price", toSatang),
+    cost_price: or("cost_price", money),
+    asking_price: or("asking_price", money),
     insurance_expires_on: or("insurance_expires_on", toIsoDate),
     note: cell("note"),
   };

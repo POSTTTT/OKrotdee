@@ -802,7 +802,14 @@ export interface CarEvent {
  * search find a plate however it was typed.
  */
 export function normalizePlate(plate: string | null): string | null {
-  return plate && plate.replace(/([\u0E00-\u0E7FA-Za-z])\s+(\d)/g, "$1$2");
+  // Letters then digits ("กก 1234"), and the digit some plates start with
+  // ("1 กก"). The province after the number keeps its space.
+  return (
+    plate &&
+    plate
+      .replace(/^(\d)\s+([\u0E00-\u0E7FA-Za-z])/, "$1$2")
+      .replace(/([\u0E00-\u0E7FA-Za-z])\s+(\d)/g, "$1$2")
+  );
 }
 
 const CAR_VALUES = (f: CarFields) => [

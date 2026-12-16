@@ -16,6 +16,7 @@ import {
   ensureDownFee,
   getFee,
   inTransaction,
+  normalizePlate,
   installmentsFor,
   paymentsFor,
   addPayment,
@@ -33,6 +34,7 @@ import {
   updatePayment,
   type Db,
 } from "../src/db";
+import { prepare } from "../src/importing";
 import { lateCount, toSatang } from "../src/money";
 import { SCHEMA } from "../src/schema";
 import { payment } from "../src/validate";
@@ -239,5 +241,27 @@ describe("H11 odd input is refused, not crashed on", () => {
 
   it("refuses a payment with no date", () => {
     expect(() => payment(100, "", "2026-12-15")).toThrow("err_payment_date_missing");
+  });
+});
+
+describe("H12 an import takes only numbers that make sense", () => {
+  const mapping = { brand: 0, model_year: 1, mileage: 2, cost_price: 3 };
+  const errorsFor = (row: string[]) =>
+    prepare("cars", [["brand", "year", "mileage", "cost"], row], mapping).errors.map((e) => e.error);
+
+  it("refuses a negative year, mileage or price, and a lone comma", () => {
+    expect(errorsFor(["Toyota", "-2020", "", ""])).toEqual(["err_import_number"]);
+    expect(errorsFor(["Toyota", "", "-50000", ""])).toEqual(["err_import_number"]);
+    expect(errorsFor(["Toyota", "", "", "-1000"])).toEqual(["err_import_number"]);
+    expect(errorsFor(["Toyota", "", ",", ""])).toEqual(["err_import_number"]);
+  });
+
+  it("still takes ordinary numbers", () => {
+    expect(errorsFor(["Toyota", "2563", "120,000", "350,000.50"])).toEqual([]);
+  });
+
+  it("joins a plate that starts with a digit", () => {
+    expect(normalizePlate("1 กก 1234")).toBe("1กก1234");
+    expect(normalizePlate("1 กก 1234 ชลบุรี")).toBe("1กก1234 ชลบุรี");
   });
 });

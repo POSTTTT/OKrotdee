@@ -163,7 +163,11 @@ export default function ImportDialog({
           <input
             type="file"
             accept=".xlsx,.xls,.csv"
-            onChange={(e) => onFile(e.target.files?.[0])}
+            onChange={(e) => {
+              onFile(e.target.files?.[0]);
+              // Cleared, so the same file picked again after a fix is read again.
+              e.target.value = "";
+            }}
           />
         </label>
       </form>
@@ -183,6 +187,16 @@ export default function ImportDialog({
                   if (v === "") delete next[field];
                   else next[field] = Number(v);
                   setMapping(next);
+                  // A row that only now looks like a saved client starts
+                  // unticked, as it would have had the file been read this way.
+                  if (kind === "clients") {
+                    const found = importTwins(
+                      saved,
+                      prepare(kind, rows, next).ready as Prepared<ClientFields>["ready"],
+                    );
+                    const fresh = [...found.keys()].filter((line) => !twins.has(line));
+                    if (fresh.length > 0) setLeft(new Set([...left, ...fresh]));
+                  }
                 }}
                 options={[
                   { value: "", label: t("import_not_used") },
@@ -218,10 +232,12 @@ export default function ImportDialog({
                         <input
                           type="checkbox"
                           aria-label={t("import_all")}
-                          checked={left.size === 0}
+                          // Read off the rows shown: a row left out may since
+                          // have failed under a new matching and gone.
+                          checked={chosen.length === prepared.ready.length}
                           onChange={() =>
                             setLeft(
-                              left.size === 0
+                              chosen.length === prepared.ready.length
                                 ? new Set(prepared.ready.map((r) => r.line))
                                 : new Set(),
                             )
