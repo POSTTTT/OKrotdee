@@ -412,6 +412,10 @@ export default function Dashboard() {
             <div className="panel" key={panelSection.key}>
               {panelSection.key === "overdue" ? (
                 <GroupedRows items={panelSection.items} />
+              ) : panelSection.key === "flagged" ? (
+                /* Opens on the rows its sum is made of, one line per contract,
+                   so the card and the table can be checked against each other. */
+                <GroupedRows items={flaggedOwing} />
               ) : (
                 <DueRows items={panelSection.items} />
               )}
