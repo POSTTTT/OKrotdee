@@ -3393,16 +3393,17 @@ input, select, textarea { border-radius: var(--radius-sm); }
 .side-icon.warn { color: var(--warn); background: var(--warn-wash); }
 .side-icon.info { color: var(--info); background: var(--info-wash); }
 .side-count { background: transparent; padding: 0 0.2rem; }
-.side-foot { display: grid; gap: var(--s2); border-top: 0; }
+.side-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); border-top: 0; }
 .side-settings-btn { display: inline-flex; gap: var(--s2); border: 0; }
-/* One row at any sidebar width: each takes its own label's width and they
-   share what is left, so a short label lends room to a long one. Only a
-   sidebar dragged narrower than all three ends a label in an ellipsis. */
+/* Four looks in one row: only the chosen one shows its name, the others
+   are icons (their name shows on hover), so no label is cut short. */
 .theme-switch { display: flex; flex-wrap: nowrap; width: 100%; background: var(--paper-recess); border: 0; }
 .theme-switch .seg-btn { flex: 1 1 auto; min-width: 0; gap: 4px; padding: 0 0.3rem; font-size: 0.78rem; }
 .theme-switch .seg-btn svg { flex-shrink: 0; }
 .theme-switch .theme-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .theme-switch .seg-btn.on { border-color: transparent; }
+.theme-switch .seg-btn:not(.on) { flex: 0 0 auto; padding: 0 0.55rem; }
+.theme-switch .seg-btn:not(.on) .theme-label { display: none; }
 
 /* The page panel is framed like the sidebar: the same gap and rounded
    corners top and bottom, with its content scrolling inside it. */
