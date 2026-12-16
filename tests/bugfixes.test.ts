@@ -16,8 +16,15 @@ import {
   ensureDownFee,
   getFee,
   inTransaction,
+  installmentsFor,
+  paymentsFor,
+  addPayment,
   saveFee,
   serialized,
+  setCarStatus,
+  syncContractStatus,
+  updateInstallment,
+  updatePayment,
   type Db,
 } from "../src/db";
 import { SCHEMA } from "../src/schema";
@@ -153,5 +160,35 @@ describe("C4 a write cut short leaves nothing half done", () => {
     });
     await Promise.all([tx, read]);
     expect(order).toEqual(["write", "commit", "read red"]);
+  });
+});
+
+describe("H3 a closed contract can't be made late by moving a date", () => {
+  it("refuses an earlier due date or a later payment day", async () => {
+    const db = memoryDb();
+    await createClient(db, CLIENT);
+    await createCar(db, CAR);
+    // Finished, paid on time, and its car already sold on under a new contract.
+    const id = await createContract(db, { ...CONTRACT, installment_count: 1 });
+    const [only] = await installmentsFor(db, id);
+    await addPayment(db, only.id, "2026-01-15", CONTRACT.installment_amount, null, null);
+    const down = (await ensureDownFee(db, id))!;
+    await addFeePayment(db, down.id, "2026-01-01", down.amount);
+    await syncContractStatus(db, id);
+    await setCarStatus(db, 1, "available");
+    await createContract(db, CONTRACT);
+    const [paid] = await paymentsFor(db, only.id);
+
+    const moved = "err_contract_car_moved";
+    await expect(updateInstallment(db, only.id, "2025-12-15", only.amount_due)).rejects.toThrow(moved);
+    await expect(
+      updatePayment(db, paid.id, "2026-03-15", paid.amount, null, null),
+    ).rejects.toThrow(moved);
+    // Neither change took.
+    expect((await installmentsFor(db, id))[0].due_date).toBe("2026-01-15");
+    expect((await paymentsFor(db, only.id))[0].paid_on).toBe("2026-01-15");
+    // The other way leaves nothing owing, so it still goes through.
+    await updateInstallment(db, only.id, "2026-01-20", only.amount_due);
+    await updatePayment(db, paid.id, "2026-01-14", paid.amount, null, null);
   });
 });

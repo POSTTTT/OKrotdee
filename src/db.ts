@@ -1283,7 +1283,9 @@ export async function updateInstallment(
   return inTransaction(db, async (db) => {
     if (!(amountDue > 0)) throw new Error("err_installment_amount_positive");
     const before = await getInstallment(db, installmentId);
-    if (before && amountDue > before.amount_due) await checkCanReopen(db, installmentId);
+    // An earlier due date can turn a payment made on time into a late one.
+    if (before && (amountDue > before.amount_due || dueDate < before.due_date))
+      await checkCanReopen(db, installmentId);
     await db.execute("UPDATE installments SET due_date = ?, amount_due = ? WHERE id = ?", [
       dueDate,
       amountDue,
@@ -1332,7 +1334,9 @@ export async function updatePayment(
 ): Promise<void> {
   return inTransaction(db, async (db) => {
     const before = await getPayment(db, id);
-    if (before && amount < before.amount) await checkCanReopen(db, before.installment_id);
+    // A later day can make a payment that was on time late.
+    if (before && (amount < before.amount || paidOn > before.paid_on))
+      await checkCanReopen(db, before.installment_id);
     await db.execute(
       "UPDATE payments SET paid_on = ?, amount = ?, method = ?, note = ? WHERE id = ?",
       [paidOn, amount, method, note, id],
