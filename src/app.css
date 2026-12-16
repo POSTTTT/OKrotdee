@@ -544,7 +544,8 @@ dl.facts div:has(> dd > a):not(.settled, .owing):hover { background: var(--accen
 dl.facts dd > a { text-decoration: none; }
 dl.facts dd > a::after { content: ""; position: absolute; inset: -1px; border-radius: var(--radius); }
 dl.facts dd > a:focus-visible { outline: none; }
-dl.facts dd > a:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Drawn inside the card's edge: the card clips anything outside it. */
+dl.facts dd > a:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -3px; }
 dl.facts dd.sub {
   font-size: 0.85rem;
   font-weight: 500;
@@ -2579,14 +2580,14 @@ p.ask .ask-head {
   line-height: 1.2;
 }
 .pay-entry > button.pay-toggle:hover { color: var(--accent); }
-.pay-toggle i {
+.pay-toggle .i {
   display: inline-block;
   margin-left: var(--s1);
   font-style: normal;
   color: var(--ink-soft);
   transition: transform 160ms var(--ease-out);
 }
-.pay-toggle[aria-expanded="true"] i { transform: rotate(180deg); }
+.pay-toggle[aria-expanded="true"] .i { transform: rotate(180deg); }
 /* One part of the payment above it. */
 .pay-history .pay-entry.part { width: auto; margin-left: var(--s5); }
 .pay-entry > button.danger {
@@ -3389,6 +3390,8 @@ button.ghost, .button.ghost {
 button.ghost:hover, .button.ghost:hover { background: var(--row-hover); color: var(--ink); }
 button.danger { background: var(--alarm-bar); color: #fff; }
 button.danger:hover { background: var(--alarm); }
+/* The night reds are light: white on them is too faint to read. */
+[data-theme="dark"] button.danger { color: var(--on-dark); }
 td button, td .button { min-height: 30px; padding: 0 0.75rem; }
 dialog.modal .close {
   min-height: 0;
@@ -3449,6 +3452,9 @@ table {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
   overflow: hidden;
+  /* Clip, where the web view knows it: hidden makes the table a scroller of
+     its own, and the sticky header then sticks to a table that never scrolls. */
+  overflow: clip;
 }
 th, td { padding: 0.7rem var(--s4); }
 th { background: var(--bar); border-bottom: 1px solid var(--line); }
@@ -4678,6 +4684,7 @@ button.copy-pill.copied .copy-ico-stack .ico-check {
   color: #ffffff;
   border-color: transparent;
 }
+[data-theme="dark"] .pay-submit-btn.saved { color: var(--on-dark); }
 .pay-submit-btn .morph-label {
   display: inline-flex;
   align-items: center;
