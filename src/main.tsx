@@ -6,12 +6,15 @@ import App from "./App";
 import ErrorBoundary from "./ErrorBoundary";
 import { DEFAULT_LANG, t, type LangCode } from "./lang";
 import { AppProvider } from "./context";
+import "./fonts.css";
 import "./app.css";
 import { installMotionListeners } from "./motion";
 import { applyTheme, savedTheme } from "./theme";
+import { applyThaiFont, savedThaiFont } from "./thaiFont";
 
 // Before the first paint, so a dark Mac or saved theme never flashes.
 applyTheme(savedTheme());
+applyThaiFont(savedThaiFont());
 installMotionListeners();
 
 // The web view takes Backspace outside a text box as "go back", which threw

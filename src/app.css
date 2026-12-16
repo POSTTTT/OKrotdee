@@ -86,7 +86,7 @@
   --rail-active-ink: #ffffff;
   --rail-brand-bg: #141518;
   --rail-brand-ink: #ffffff;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, var(--thai), monospace;
   /* The scrim over the page behind a dialog. Charcoal with only a trace of
      the pen in it: the ink at full chroma turned the whole window blue. */
   --scrim: rgba(46, 46, 52, 0.4);
@@ -120,8 +120,8 @@
 
   /* Georgia for the display line only. It carries no Thai, so a Thai heading
      falls through to the same face the rest of the app is set in. */
-  --display: -apple-system, "SF Pro Display", "Segoe UI", "Sarabun", "Noto Sans Thai",
-    "Leelawadee UI", "Thonburi", system-ui, sans-serif;
+  --display: var(--thai), -apple-system, "SF Pro Display", "Segoe UI", "Leelawadee UI",
+    "Thonburi", system-ui, sans-serif;
 }
 
 /* The same look at night. Every colour in the app comes from these names, so
@@ -234,10 +234,10 @@
 
 body {
   margin: 0;
-  /* Thai faces sit early in the stack so Thai glyphs never fall back to a
-     Latin face that lacks proper tone-mark placement. */
-  font-family: -apple-system, "Segoe UI", "Sarabun", "Noto Sans Thai",
-    "Leelawadee UI", "Thonburi", system-ui, sans-serif;
+  /* The bundled Thai face comes first but covers Thai letters only, so
+     English and numbers stay in the system face. */
+  font-family: var(--thai), -apple-system, "Segoe UI", "Leelawadee UI", "Thonburi",
+    system-ui, sans-serif;
   font-size: 16px;
   /* Thai stacks tone marks above and vowels below; 1.5 crowds them. */
   line-height: 1.6;
@@ -5147,6 +5147,13 @@ button.theme-card.on {
   border-color: #2f3039;
 }
 
+.font-sample {
+  display: block;
+  padding: var(--s2) 2px;
+  font-size: 1.15rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
 .theme-card-foot {
   display: flex;
   align-items: center;

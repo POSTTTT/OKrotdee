@@ -1,0 +1,67 @@
+/* The two Thai faces the app ships, so every computer shows the same letters
+   offline. Each covers Thai letters only (unicode-range), so English and
+   numbers keep the system face while Thai text uses IBM Plex. */
+@font-face {
+  font-family: "OK Thai Looped";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-sans-thai-looped/files/ibm-plex-sans-thai-looped-thai-400-normal.woff2") format("woff2");
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "OK Thai Looped";
+  font-weight: 500;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-sans-thai-looped/files/ibm-plex-sans-thai-looped-thai-500-normal.woff2") format("woff2");
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "OK Thai Looped";
+  font-weight: 600;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-sans-thai-looped/files/ibm-plex-sans-thai-looped-thai-600-normal.woff2") format("woff2");
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "OK Thai Looped";
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-sans-thai-looped/files/ibm-plex-sans-thai-looped-thai-700-normal.woff2") format("woff2");
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "OK Thai Plex";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-sans-thai/files/ibm-plex-sans-thai-thai-400-normal.woff2") format("woff2");
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "OK Thai Plex";
+  font-weight: 500;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-sans-thai/files/ibm-plex-sans-thai-thai-500-normal.woff2") format("woff2");
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "OK Thai Plex";
+  font-weight: 600;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-sans-thai/files/ibm-plex-sans-thai-thai-600-normal.woff2") format("woff2");
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "OK Thai Plex";
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/ibm-plex-sans-thai/files/ibm-plex-sans-thai-thai-700-normal.woff2") format("woff2");
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+
+/* Looped is the default; Settings can switch to the plain Plex face. */
+:root {
+  --thai: "OK Thai Looped";
+}
+:root[data-thai-font="plex"] {
+  --thai: "OK Thai Plex";
+}

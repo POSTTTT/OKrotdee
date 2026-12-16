@@ -14,6 +14,7 @@ import { copyText } from "./clipboard";
 import { dataDir } from "./datadir";
 import { useApp } from "./context";
 import type { ThemeChoice } from "./theme";
+import { applyThaiFont, savedThaiFont, type ThaiFont } from "./thaiFont";
 
 const TABS: { id: "general" | "visual" | "data"; icon: IconName }[] = [
   { id: "general", icon: "sliders" },
@@ -26,6 +27,11 @@ const THEMES: { id: ThemeChoice; icon: IconName }[] = [
   { id: "warm", icon: "sunset" },
   { id: "dark", icon: "moon" },
   { id: "system", icon: "monitor" },
+];
+
+const THAI_FONTS: { id: ThaiFont; face: string }[] = [
+  { id: "looped", face: '"OK Thai Looped", sans-serif' },
+  { id: "plex", face: '"OK Thai Plex", sans-serif' },
 ];
 
 function PathRow({ label, value }: { label: string; value: string }) {
@@ -78,6 +84,12 @@ function PathRow({ label, value }: { label: string; value: string }) {
 export default function Settings({ onClose }: { onClose: () => void }) {
   const { db, t, lang, setLang, newestFirst, setNewestFirst, theme, setTheme } =
     useApp();
+  const [thaiFont, setThaiFontState] = useState(savedThaiFont);
+  const setThaiFont = (font: ThaiFont) => {
+    localStorage.setItem("thaiFont", font);
+    applyThaiFont(font);
+    setThaiFontState(font);
+  };
   const { pathname } = useLocation();
   const [version, setVersion] = useState("");
   const [folder, setFolder] = useState("");
@@ -325,6 +337,36 @@ export default function Settings({ onClose }: { onClose: () => void }) {
                         <span className="theme-card-name">
                           <Icon name={icon} size={15} />
                           <span>{t(`theme_${id}`)}</span>
+                        </span>
+                        <span className="theme-check" aria-hidden="true">
+                          {active && <Icon name="check" size={13} />}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="settings-section">
+              <span className="settings-section-label">{t("thai_font")}</span>
+              <div className="theme-grid" role="radiogroup" aria-label={t("thai_font")}>
+                {THAI_FONTS.map(({ id, face }) => {
+                  const active = thaiFont === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      className={`theme-card${active ? " on" : ""}`}
+                      onClick={() => setThaiFont(id)}
+                    >
+                      <span className="font-sample" style={{ fontFamily: face }} aria-hidden="true">
+                        สมชาย ใจดี ค่างวด
+                      </span>
+                      <span className="theme-card-foot">
+                        <span className="theme-card-name">
+                          <span>{t(`thai_font_${id}`)}</span>
                         </span>
                         <span className="theme-check" aria-hidden="true">
                           {active && <Icon name="check" size={13} />}
