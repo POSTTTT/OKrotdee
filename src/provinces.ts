@@ -13,6 +13,24 @@ export const PROVINCES = [
   "อุดรธานี", "อุตรดิตถ์", "อุทัยธานี", "อุบลราชธานี",
 ];
 
+// Short forms staff type for a province.
+const SHORT: Record<string, string> = { กทม: "กรุงเทพมหานคร", อยุธยา: "พระนครศรีอยุธยา" };
+
+/**
+ * The provinces that match what is typed: those that start with it first,
+ * then those that contain it. "จ." or "จังหวัด" in front, spaces and dots
+ * are ignored, and "กทม" finds Bangkok.
+ */
+export function findProvinces(typed: string): string[] {
+  const words = typed.replace(/^\s*(จังหวัด|จ\.)/, "").replace(/[\s.]/g, "");
+  if (!words) return PROVINCES;
+  const short = SHORT[words];
+  const starts = PROVINCES.filter((p) => p.startsWith(words));
+  const within = PROVINCES.filter((p) => !p.startsWith(words) && p.includes(words));
+  const found = [...starts, ...within];
+  return short && !found.includes(short) ? [short, ...found] : found;
+}
+
 /**
  * A saved plate is one line, "ฆม4290 ชลบุรี". The form asks for the two parts
  * apart; a plate that does not end in a known province stays whole, so

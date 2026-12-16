@@ -4150,7 +4150,7 @@ dialog.modal .form-card {
   padding: 0 1.85rem 0 0.65rem;
   box-shadow: none;
 }
-.form-shell .with-unit.plate input:not(.select-field) {
+.form-shell .with-unit.plate > input {
   flex: 0 0 7rem;
   font-family: var(--mono);
   font-weight: 500;
@@ -4158,6 +4158,15 @@ dialog.modal .form-card {
 .form-shell .with-unit.plate .select {
   flex: 1;
   min-width: 0;
+}
+/* The province you can type in: drawn like the list button it replaced. */
+.form-shell .with-unit .combo-input,
+.form-shell .with-unit .combo-input:hover,
+.form-shell .with-unit .combo-input:focus {
+  height: 100%;
+  background: transparent var(--arrow) no-repeat right var(--s2) center;
+  padding: 0 1.85rem 0 0.65rem;
+  text-overflow: ellipsis;
 }
 
 /* Affixed currency / unit inputs inside contract terms. */

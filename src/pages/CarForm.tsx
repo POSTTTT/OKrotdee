@@ -4,6 +4,7 @@ import { errorMessage } from "../errors";
 import { useNavigate, useParams } from "react-router-dom";
 
 import BackButton from "../BackButton";
+import ComboBox from "../ComboBox";
 import DateInput from "../DateInput";
 import Modal from "../Modal";
 import Select from "../Select";
@@ -19,7 +20,7 @@ import {
   type CarStatus,
 } from "../db";
 import { todayIso } from "../money";
-import { PROVINCES, joinPlate, splitPlate } from "../provinces";
+import { PROVINCES, findProvinces, joinPlate, splitPlate } from "../provinces";
 import { modelYear, ValidationError } from "../validate";
 
 const STATUSES: CarStatus[] = ["available", "on_contract", "sold", "repossessed"];
@@ -156,18 +157,18 @@ export default function CarForm({
               </label>
               <label className="span-6">
                 <span>{t("plate_number")}</span>
-                {/* The letters and number, then the province from the list: one
-                    spelling for each province, so plates compare and search alike. */}
+                {/* The letters and number, then the province: typing narrows the
+                    list, but only a name from it is kept, one spelling for each
+                    province, so plates compare and search alike. */}
                 <span className="with-unit plate">
                   <input name="plate_number" defaultValue={plate.number} placeholder="กข1234" />
-                  <Select
+                  <ComboBox
                     name="plate_province"
                     aria-label={t("province")}
+                    placeholder={t("province")}
                     defaultValue={plate.province}
-                    options={[
-                      { value: "", label: t("province") },
-                      ...PROVINCES.map((p) => ({ value: p, label: p })),
-                    ]}
+                    options={PROVINCES}
+                    filter={findProvinces}
                   />
                 </span>
               </label>
