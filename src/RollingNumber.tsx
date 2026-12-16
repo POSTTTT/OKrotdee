@@ -1,8 +1,8 @@
 const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /**
- * Odometer-style rolling digits with tabular alignment and a single clean
- * accessible label so screen readers read the full formatted number once.
+ * Odometer-style rolling digits with tabular alignment, and the number once
+ * as hidden text so screen readers and copying get it whole.
  */
 export default function RollingText({
   text,
@@ -14,10 +14,10 @@ export default function RollingText({
   className?: string;
 }) {
   return (
-    <span
-      className={className ? `roll-num ${className}` : "roll-num"}
-      aria-label={ariaLabel ?? text}
-    >
+    <span className={className ? `roll-num ${className}` : "roll-num"}>
+      {/* The figure as plain text, for screen readers and for copying: a
+          label on a plain span is not read, and the reels hold every digit. */}
+      <span className="roll-label">{ariaLabel ?? text}</span>
       {[...text].map((ch, idx) => {
         if (!/\d/.test(ch)) {
           return (

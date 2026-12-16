@@ -4541,6 +4541,21 @@ ul.counts .section button:active {
 .roll-num {
   display: inline-flex;
   align-items: baseline;
+  position: relative;
+}
+/* Unseen but read aloud and copied; the drawn digits are left out of a copy. */
+.roll-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.roll-num > [aria-hidden],
+.baht .satang[aria-hidden] {
+  -webkit-user-select: none;
+  user-select: none;
 }
 /* Clipped with clip-path, not overflow: an inline-block with overflow hidden
    takes its bottom edge as its baseline, which lifted the digits above the
