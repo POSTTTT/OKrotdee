@@ -298,7 +298,10 @@ export function lateFee(
   timesLate: number,
   rules: Rules = DEFAULT_RULES,
 ): number {
-  return Math.round((installmentAmount * rules.feePercent) / 100) * timesLate;
+  // To twelve figures first: 10,000 × 1.005 comes out a hair under 10,050,
+  // and half a satang would round down.
+  const fee = Number(((installmentAmount * rules.feePercent) / 100).toPrecision(12));
+  return Math.round(fee) * timesLate;
 }
 
 /** Today in the machine's own timezone, as an ISO date string. */

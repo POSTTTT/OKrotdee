@@ -44,7 +44,7 @@ import {
   type Db,
 } from "../src/db";
 import { prepare } from "../src/importing";
-import { lateCount, toSatang } from "../src/money";
+import { lateCount, lateFee, toSatang } from "../src/money";
 import { SCHEMA } from "../src/schema";
 import { payment } from "../src/validate";
 import { memoryDb } from "./helpers";
@@ -335,5 +335,11 @@ describe("M search finds what was typed, as it was typed", () => {
     expect(await listClients(db, "%")).toHaveLength(0);
     expect(await listClients(db, "Som_hai")).toHaveLength(0);
     expect(await listCars(db, undefined, "_")).toHaveLength(0);
+  });
+});
+
+describe("L a fee on the half satang rounds up", () => {
+  it("rounds 1.005% of 100.00 to 1.01, not 1.00", () => {
+    expect(lateFee(10000, 1, { graceDays: 0, feePercent: 1.005, repossessAfter: 3, downFeePercent: 0 })).toBe(101);
   });
 });
