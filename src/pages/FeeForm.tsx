@@ -142,7 +142,11 @@ export default function FeeForm({
   useEffect(() => {
     contractRuleChanges(db, contractId).then(setRuleChanges);
     const feeRead = editingId
-      ? getFee(db, editingId).then((f) => f ?? null)
+      ? // A link to another contract's fee, or a fee of another kind, is
+        // not this page's to change.
+        getFee(db, editingId).then((f) =>
+          f && f.contract_id === contractId && f.type === type ? f : null,
+        )
       : type === "down"
         // A contract has one down payment, so this page always corrects it
         // rather than adding a second one. Insurance is paid again every year

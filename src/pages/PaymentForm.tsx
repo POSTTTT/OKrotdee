@@ -63,8 +63,10 @@ export default function PaymentForm({
     });
     paymentsFor(db, installmentId).then(setPayments);
     if (editingId) {
-      getPayment(db, editingId).then((p) => {
-        setEditing(p ?? null);
+      getPayment(db, editingId).then((found) => {
+        // A link to a payment on another installment is not this page's to change.
+        const p = found?.installment_id === installmentId ? found : null;
+        setEditing(p);
         if (p) setPaidOn(p.paid_on);
       });
     } else {
