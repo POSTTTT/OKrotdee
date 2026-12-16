@@ -3,6 +3,7 @@ import { useState } from "react";
 import Icon, { type IconName } from "./Icon";
 import Modal from "./Modal";
 import { useApp } from "./context";
+import { matchesSearch } from "./db";
 
 interface PickerItem {
   id: number;
@@ -44,9 +45,8 @@ export default function Picker({
   const [q, setQ] = useState("");
   const chosen = items.find((i) => i.id === value);
 
-  const needle = q.trim().toLowerCase();
-  const shown = needle
-    ? items.filter((i) => `${i.text} ${i.sub ?? ""}`.toLowerCase().includes(needle))
+  const shown = q.trim()
+    ? items.filter((i) => matchesSearch(`${i.text} ${i.sub ?? ""}`, q))
     : items;
 
   return (

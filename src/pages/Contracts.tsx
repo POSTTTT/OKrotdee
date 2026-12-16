@@ -13,6 +13,7 @@ import {
   contractProgress,
   deleteContract,
   listContracts,
+  matchesSearch,
   type ContractProgress,
   type ContractRow,
 } from "../db";
@@ -31,12 +32,12 @@ export default function Contracts() {
   const [error, setError] = useState<string | null>(null);
   const filterSegRef = useRef<HTMLDivElement>(null);
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return contracts;
+    if (!query.trim()) return contracts;
     return contracts.filter((c) =>
-      `${c.first_name} ${c.last_name} ${c.brand} ${c.series ?? ""} ${c.plate_number ?? ""}`
-        .toLowerCase()
-        .includes(q),
+      matchesSearch(
+        `${c.first_name} ${c.last_name} ${c.brand} ${c.series ?? ""} ${c.plate_number ?? ""}`,
+        query,
+      ),
     );
   }, [contracts, query]);
   const { rows, toggle } = useChains(filtered);

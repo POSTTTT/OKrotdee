@@ -446,6 +446,16 @@ function searchWords(q: string | undefined): string[] {
   return (q ?? "").trim().split(/\s+/).filter(Boolean);
 }
 
+/**
+ * The same rule for a list already on screen: every word typed is found
+ * somewhere in `text`, in any order and any case. A plate typed with spaces
+ * ("1 กก 1234") still finds the joined spelling it is saved in.
+ */
+export function matchesSearch(text: string, q: string): boolean {
+  const hay = text.toLowerCase();
+  return searchWords(q.toLowerCase()).every((w) => hay.includes(w));
+}
+
 export async function listClients(db: Db, q?: string): Promise<Client[]> {
   const words = searchWords(q);
   if (words.length) {
