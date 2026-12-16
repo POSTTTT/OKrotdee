@@ -11,15 +11,12 @@ import Select from "../Select";
 import { useApp } from "../context";
 import {
   activeContractForCar,
-  addCarEvent,
   createCar,
   getCar,
-  setCarStatus,
   updateCar,
   type Car,
   type CarStatus,
 } from "../db";
-import { todayIso } from "../money";
 import { PROVINCES, findProvinces, joinPlate, splitPlate } from "../provinces";
 import { modelYear, ValidationError } from "../validate";
 
@@ -120,19 +117,15 @@ export default function CarForm({
         if (changingStatus && status === "on_contract") {
           throw new ValidationError("err_car_no_active_contract");
         }
-        await updateCar(db, carId, fields);
-        if (changingStatus) {
-          await setCarStatus(db, carId, status!);
-          // Written in the language in use, like a note typed by hand.
-          await addCarEvent(
-            db,
-            carId,
-            todayIso(),
-            "status_changed",
-            null,
-            `${t(car!.status)} → ${t(status!)}`,
-          );
-        }
+        // Written in the language in use, like a note typed by hand.
+        await updateCar(
+          db,
+          carId,
+          fields,
+          changingStatus
+            ? { status: status!, note: `${t(car!.status)} → ${t(status!)}` }
+            : undefined,
+        );
         if (onClose) {
           onSaved?.();
           onClose();

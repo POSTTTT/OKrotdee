@@ -11,7 +11,6 @@ import DateInput from "../DateInput";
 import Picker from "../Picker";
 import { phoneList } from "../phone";
 import {
-  addContractCoClient,
   availableCars,
   checkRules,
   createContract,
@@ -151,10 +150,8 @@ export default function ContractForm() {
         setPreview({ dates, amount: fields.installment_amount });
         return;
       }
-      const id = await createContract(db, fields, rules ?? undefined);
-      for (const co of coIds) {
-        if (co) await addContractCoClient(db, id, co);
-      }
+      const coClients = coIds.filter((co): co is number => !!co);
+      const id = await createContract(db, fields, rules ?? undefined, coClients);
       navigate(`/contracts/${id}`);
     } catch (e) {
       setError(errorMessage(e, t));

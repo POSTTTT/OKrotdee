@@ -916,7 +916,13 @@ export async function createCar(db: Db, fields: CarFields): Promise<number> {
   });
 }
 
-export async function updateCar(db: Db, id: number, fields: CarFields): Promise<void> {
+export async function updateCar(
+  db: Db,
+  id: number,
+  fields: CarFields,
+  /** A status set by hand, saved with the edit and logged with `note`. */
+  statusChange?: { status: CarStatus; note: string },
+): Promise<void> {
   return inTransaction(db, async (db) => {
     await db.execute(
       "UPDATE cars SET brand = ?, series = ?, model_year = ?, color = ?," +
@@ -925,6 +931,10 @@ export async function updateCar(db: Db, id: number, fields: CarFields): Promise<
         " WHERE id = ?",
       [...CAR_VALUES(fields), id],
     );
+    if (statusChange) {
+      await setCarStatus(db, id, statusChange.status);
+      await addCarEvent(db, id, todayIso(), "status_changed", null, statusChange.note);
+    }
   });
 }
 
@@ -1101,6 +1111,8 @@ export async function createContract(
   db: Db,
   fields: ContractFields,
   given?: Rules,
+  /** Co-signers, written in the same step: a failure leaves no contract without them. */
+  coClientIds: number[] = [],
 ): Promise<number> {
   return inTransaction(db, async (db) => {
     if (given) checkRules(given);
@@ -1159,6 +1171,7 @@ export async function createContract(
     await setCarStatus(db, fields.car_id, "on_contract");
     await addCarEvent(db, fields.car_id, todayIso(), "contract_started", lastInsertId);
     await addClientEvent(db, fields.client_id, todayIso(), "contract_started", lastInsertId);
+    for (const co of coClientIds) await addContractCoClient(db, lastInsertId, co);
     return lastInsertId;
   });
 }
