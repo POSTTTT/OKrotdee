@@ -1896,6 +1896,8 @@ export async function updateFeeSchedulePart(
 ): Promise<void> {
   return inTransaction(db, async (db) => {
     const [part] = await db.select<FeeSchedulePart>("SELECT * FROM fee_schedule WHERE id = ?", [id]);
+    // Removed meanwhile, from another window.
+    if (!part) throw new Error("err_no_such_fee_part");
     await checkFeeOpen(db, part.fee_id);
     await checkFeeCanReopen(db, part.fee_id);
     await checkPromised(db, part.fee_id, amount - part.amount);
