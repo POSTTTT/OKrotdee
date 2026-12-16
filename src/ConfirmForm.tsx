@@ -7,14 +7,17 @@ import { useApp } from "./context";
  * A form that asks before it saves. The browser checks the fields first, then
  * the question is put; a yes sends the same submit again, so the form's own
  * handler runs unchanged. `skip` lets a submit that saves nothing, such as a
- * preview, go straight through.
+ * preview, go straight through. `check` runs the form's own checks before the
+ * question, so a staff member isn't asked to confirm a save that then fails.
  */
 export default function ConfirmForm({
   onSubmit,
   skip,
+  check,
   ...props
 }: ComponentProps<"form"> & {
   skip?: (event: FormEvent<HTMLFormElement>) => boolean;
+  check?: (form: HTMLFormElement) => Promise<boolean>;
 }) {
   const { t } = useApp();
   const confirmed = useRef(false);
@@ -31,7 +34,9 @@ export default function ConfirmForm({
             return;
           }
           event.preventDefault();
-          setAsking(event.currentTarget);
+          const form = event.currentTarget;
+          if (!check) setAsking(form);
+          else check(form).then((ok) => ok && setAsking(form));
         }}
       />
       {asking && (

@@ -51,45 +51,59 @@ export default function ClientForm({
       });
   }, [db, clientId]);
 
+  // Read and checked before the save is confirmed, and again when it is made.
+  const readFields = (element: HTMLFormElement) => {
+    const form = new FormData(element);
+    const value = (key: string) => ((form.get(key) as string) ?? "").trim() || null;
+    const first_name = value("first_name");
+    const last_name = value("last_name");
+    if (!first_name || !last_name) {
+      throw new ValidationError("err_name_required");
+    }
+    const idText = value("thai_id");
+    return {
+      first_name,
+      last_name,
+      nickname: value("nickname"),
+      // An ID already on file is kept as it is: one saved by an older
+      // version must not stop the staff correcting a phone number.
+      thai_id: !idText ? null : idText === client?.thai_id ? idText : thaiId(idText),
+      phone:
+        form
+          .getAll("phone")
+          .map((p) => String(p).trim())
+          .filter(Boolean)
+          .join("\n") || null,
+      address: value("address"),
+      lo_work: value("lo_work"),
+      // Not on the form; carried through so an edit does not erase what an
+      // older version of the form recorded.
+      note: client?.note ?? null,
+    };
+  };
+
+  // A wrong Thai ID or a likely duplicate is shown before the question is put.
+  const check = async (element: HTMLFormElement) => {
+    setError(null);
+    try {
+      const found = similarClients(await listClients(db), readFields(element), clientId);
+      setSimilar(found);
+      return found.length === 0;
+    } catch (e) {
+      setError(errorMessage(e, t));
+      return false;
+    }
+  };
+
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const value = (key: string) => ((form.get(key) as string) ?? "").trim() || null;
-
+    // Cleared at once: kept after a failed save, it would skip both the
+    // duplicate check and the question on the next try.
+    saveAnyway.current = false;
     setError(null);
     setBusy(true);
     try {
-      const first_name = value("first_name");
-      const last_name = value("last_name");
-      if (!first_name || !last_name) {
-        throw new ValidationError("err_name_required");
-      }
-      const idText = value("thai_id");
-      const fields = {
-        first_name,
-        last_name,
-        nickname: value("nickname"),
-        // An ID already on file is kept as it is: one saved by an older
-        // version must not stop the staff correcting a phone number.
-        thai_id: !idText ? null : idText === client?.thai_id ? idText : thaiId(idText),
-        phone:
-          form
-            .getAll("phone")
-            .map((p) => String(p).trim())
-            .filter(Boolean)
-            .join("\n") || null,
-        address: value("address"),
-        lo_work: value("lo_work"),
-        // Not on the form; carried through so an edit does not erase what an
-        // older version of the form recorded.
-        note: client?.note ?? null,
-      };
-      if (!saveAnyway.current) {
-        const found = similarClients(await listClients(db), fields, clientId);
-        setSimilar(found);
-        if (found.length > 0) return;
-      }
-      saveAnyway.current = false;
+      const fields = readFields(event.currentTarget);
       if (clientId) {
         await updateClient(db, clientId, fields);
         if (onClose) {
@@ -117,6 +131,7 @@ export default function ClientForm({
       <ConfirmForm
         // "Save anyway" already answers the question.
         skip={() => saveAnyway.current}
+        check={check}
         className="form-shell"
         key={client?.id ?? "new"}
         onSubmit={onSubmit}
