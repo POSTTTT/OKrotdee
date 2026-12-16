@@ -56,19 +56,39 @@ export default function CarForm({
     }
   }, [db, carId]);
 
+  // The fields that are checked by hand, read before the save is asked
+  // about as well as on the save itself.
+  const readChecked = (text: (key: string) => string | null) => {
+    const brand = text("brand");
+    if (!brand) throw new Error("err_brand_required");
+    const year = modelYear(text("model_year"), new Date().getFullYear());
+    const mileage = text("mileage")?.replace(/,/g, "") ?? null;
+    if (mileage !== null && !/^\d+$/.test(mileage)) throw new Error("err_mileage");
+    return { brand, year, mileage };
+  };
+  const reader = (form: FormData) => (key: string) =>
+    ((form.get(key) as string) ?? "").trim() || null;
+
+  // So a bad year or mileage is shown before the "save?" question, not after.
+  const check = async (element: HTMLFormElement) => {
+    setError(null);
+    try {
+      readChecked(reader(new FormData(element)));
+      return true;
+    } catch (e) {
+      setError(errorMessage(e, t));
+      return false;
+    }
+  };
+
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const text = (key: string) => ((form.get(key) as string) ?? "").trim() || null;
+    const text = reader(new FormData(event.currentTarget));
 
     setError(null);
     setBusy(true);
     try {
-      const brand = text("brand");
-      if (!brand) throw new Error("err_brand_required");
-      const year = modelYear(text("model_year"), new Date().getFullYear());
-      const mileage = text("mileage")?.replace(/,/g, "") ?? null;
-      if (mileage !== null && !/^\d+$/.test(mileage)) throw new Error("err_mileage");
+      const { brand, year, mileage } = readChecked(text);
       const fields = {
         brand,
         series: text("series"),
@@ -139,7 +159,12 @@ export default function CarForm({
         <h1>{onClose && !carId ? t("add_car") : onClose ? t("edit") : t("cars")}</h1>
       </div>
       {error && <p className="flash">{error}</p>}
-      <ConfirmForm className="form-shell" key={car?.id ?? "new"} onSubmit={onSubmit}>
+      <ConfirmForm
+        className="form-shell"
+        key={car?.id ?? "new"}
+        onSubmit={onSubmit}
+        check={check}
+      >
         <div className="form-card">
           <section className="form-section">
             <div className="form-section-title">{t("section_vehicle")}</div>
