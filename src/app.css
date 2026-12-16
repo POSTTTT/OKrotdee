@@ -3390,8 +3390,9 @@ button.ghost, .button.ghost {
 button.ghost:hover, .button.ghost:hover { background: var(--row-hover); color: var(--ink); }
 button.danger { background: var(--alarm-bar); color: #fff; }
 button.danger:hover { background: var(--alarm); }
-/* The night reds are light: white on them is too faint to read. */
-[data-theme="dark"] button.danger { color: var(--on-dark); }
+/* The night reds are light: white on them is too faint to read. Only the
+   filled button: the outlined ones keep their red text. */
+:where([data-theme="dark"]) button.danger { color: var(--on-dark); }
 td button, td .button { min-height: 30px; padding: 0 0.75rem; }
 dialog.modal .close {
   min-height: 0;
@@ -4684,7 +4685,7 @@ button.copy-pill.copied .copy-ico-stack .ico-check {
   color: #ffffff;
   border-color: transparent;
 }
-[data-theme="dark"] .pay-submit-btn.saved { color: var(--on-dark); }
+:where([data-theme="dark"]) .pay-submit-btn.saved { color: var(--on-dark); }
 .pay-submit-btn .morph-label {
   display: inline-flex;
   align-items: center;
