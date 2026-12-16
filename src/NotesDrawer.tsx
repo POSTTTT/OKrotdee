@@ -4,6 +4,7 @@ import ConfirmButton from "./ConfirmButton";
 import ConfirmForm from "./ConfirmForm";
 import { useApp } from "./context";
 import DateInput from "./DateInput";
+import { errorMessage } from "./errors";
 import Modal from "./Modal";
 import { formatDate } from "./dates";
 import type { ContractNoteFields, NoteAction } from "./db";
@@ -82,6 +83,8 @@ export default function NotesDrawer({
   // Bumped after a save, to give the next note an empty form.
   const [formKey, setFormKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  // Why the last save failed, shown in the form; the words typed are kept.
+  const [error, setError] = useState<string | null>(null);
   // What the note is about decides how it is pinned down: an installment by
   // its number, the down payment by the day that part falls due.
   const [action, setAction] = useState("");
@@ -114,6 +117,7 @@ export default function NotesDrawer({
 
   // Back to an empty form for a new note.
   const clearForm = () => {
+    setError(null);
     setEdit(null);
     setAction("");
     setSubject("");
@@ -138,6 +142,7 @@ export default function NotesDrawer({
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const text = (key: string) => ((form.get(key) as string | null) ?? "").trim() || null;
+    setError(null);
     setBusy(true);
     try {
       const fields = {
@@ -162,6 +167,8 @@ export default function NotesDrawer({
       await load();
       onChange?.();
       setView("history");
+    } catch (e) {
+      setError(errorMessage(e, t));
     } finally {
       setBusy(false);
     }
@@ -230,6 +237,7 @@ export default function NotesDrawer({
       </div>
       {view === "write" && (
         <ConfirmForm className="stack view-in" key={formKey} onSubmit={onSubmit}>
+          {error && <p className="flash">{error}</p>}
           <label>
             {t("note_written_on")}
             <DateInput name="noted_on" defaultValue={edit?.noted_on ?? todayIso()} required />
