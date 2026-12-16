@@ -63,7 +63,7 @@ export default function DateInput({
       next.year.length === 4 && y >= 1000 && m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m);
     const value = whole ? toIso(y, m, d) : "";
     // Half a date blocks the save, rather than saving no date.
-    hidden.current?.setCustomValidity(next.day && !whole ? "d/m/yyyy" : "");
+    hidden.current?.setCustomValidity(next.day && !whole ? t("date_incomplete") : "");
     set(value);
     onChange?.(value);
   };
