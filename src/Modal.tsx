@@ -76,8 +76,9 @@ export default function Modal({
   useEffect(() => {
     if (!side) {
       // showModal, not the open attribute: only showModal gives the top layer,
-      // the backdrop, and Escape.
-      ref.current?.showModal();
+      // the backdrop, and Escape. StrictMode runs this twice in development,
+      // and showModal on a dialog already open throws.
+      if (!ref.current?.open) ref.current?.showModal();
       skipInfo();
       return () => {
         if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
