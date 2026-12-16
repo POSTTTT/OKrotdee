@@ -267,6 +267,9 @@ export default function FeeForm({
   const saveDue = async (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault();
     if (!fee || !dueForm.current) return;
+    // The confirm button saves without a submit, so the browser hasn't checked
+    // the date: an empty or half-typed one would be saved as no date.
+    if (!dueForm.current.reportValidity()) return;
     const dueOn = ((new FormData(dueForm.current).get("due_on") as string) ?? "").trim();
     setError(null);
     setBusy(true);
@@ -276,6 +279,7 @@ export default function FeeForm({
       await syncContractStatus(db, contractId);
       setFee((await getFee(db, fee.id)) ?? null);
       await loadParts(fee.id);
+      close(setEditingDue);
     } catch (e) {
       setError(errorMessage(e, t));
     } finally {
