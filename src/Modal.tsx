@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import Icon from "./Icon";
+import { useApp } from "./context";
 
 // How many drawers are open: the page narrows while any one is, so the last to
 // close, not the first, takes the class away.
@@ -32,6 +33,7 @@ export default function Modal({
   /** While set, the dialog can't be closed: work it started is still running. */
   locked?: boolean;
 }) {
+  const { t } = useApp();
   const ref = useRef<HTMLDialogElement>(null);
   // Read by the Escape handler, which is set up once.
   const lockedNow = useRef(locked);
@@ -143,7 +145,7 @@ export default function Modal({
         className="ghost close"
         onClick={requestClose}
         disabled={locked}
-        aria-label="close"
+        aria-label={t("close")}
       >
         <Icon name="x" />
       </button>
