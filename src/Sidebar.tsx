@@ -5,7 +5,7 @@ import { useApp } from "./context";
 import Icon from "./Icon";
 import { shortcut } from "./keys";
 import { SlidingPill } from "./SlidingIndicator";
-import type { ThemeChoice } from "./theme";
+import { resolvedMode, type ThemeChoice } from "./theme";
 import {
   activeFeeDues,
   activeInstallments,
@@ -49,6 +49,8 @@ export default function Sidebar({
   onOpenSettings: () => void;
 }) {
   const { db, t, lang, theme, setTheme } = useApp();
+  // "Follow the Mac" has no button here; the look it gives now is marked.
+  const themeShown = resolvedMode(theme);
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
 
@@ -436,14 +438,14 @@ export default function Sidebar({
 
           <div className="side-foot">
             <div className="seg-group theme-switch" ref={themeSegRef} role="radiogroup" aria-label={t("theme")}>
-              <SlidingPill containerRef={themeSegRef} activeKey={`${theme}:${lang}`} />
+              <SlidingPill containerRef={themeSegRef} activeKey={`${themeShown}:${lang}`} />
               {THEMES.map(([choice, icon]) => (
                 <button
                   key={choice}
                   type="button"
                   role="radio"
-                  aria-checked={theme === choice}
-                  className={`seg-btn${theme === choice ? " on" : ""}`}
+                  aria-checked={themeShown === choice}
+                  className={`seg-btn${themeShown === choice ? " on" : ""}`}
                   title={t(`theme_${choice}`)}
                   onClick={() => setTheme(choice)}
                 >
