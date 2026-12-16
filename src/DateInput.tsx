@@ -62,8 +62,12 @@ export default function DateInput({
     const whole =
       next.year.length === 4 && y >= 1000 && m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m);
     const value = whole ? toIso(y, m, d) : "";
-    // Half a date blocks the save, rather than saving no date.
-    hidden.current?.setCustomValidity(next.day && !whole ? t("date_incomplete") : "");
+    // Half a date blocks the save, rather than saving no date. All three
+    // typed but no such day, such as 31 February, says so.
+    const full = m >= 1 && m <= 12 && y >= 1000 && next.year.length === 4;
+    hidden.current?.setCustomValidity(
+      next.day && !whole ? t(full ? "date_no_such_day" : "date_incomplete") : "",
+    );
     set(value);
     onChange?.(value);
   };
@@ -75,6 +79,15 @@ export default function DateInput({
   // a leap year, though 2567 is not.
   const year = ceYear(Number(text.year) || thisYear);
   const month = Number(text.month) || 1;
+
+  // A month or year picked from its list moves the day back to the last one
+  // that month has: 31 January, then February, is 28 or 29 February.
+  const pick = (key: "month" | "year", value: string) => {
+    const next = { ...text, [key]: value };
+    const last = daysInMonth(ceYear(Number(next.year) || thisYear), Number(next.month) || 1);
+    if (Number(next.day) > last) next.day = String(last);
+    update(next);
+  };
 
   const typed = (key: Part, value: string, done: (v: string) => boolean, then?: Part) => {
     const digits = value.replace(/\D/g, "");
@@ -156,7 +169,7 @@ export default function DateInput({
           anchor=".date-part-box"
           aria-label={t("month")}
           value={text.month}
-          onChange={(v) => update({ ...text, month: v })}
+          onChange={(v) => pick("month", v)}
           options={Array.from({ length: 12 }, (_, i) => ({
             value: String(i + 1),
             label: monthName.format(Date.UTC(2000, i, 1)),
@@ -170,11 +183,12 @@ export default function DateInput({
           anchor=".date-part-box"
           aria-label={t("year")}
           value={text.year}
-          onChange={(v) => update({ ...text, year: v })}
+          onChange={(v) => pick("year", v)}
           options={years.map((y) => ({ value: String(y), label: String(y) }))}
         />
       </span>
-      {!required && iso && (
+      {/* Half a date can be cleared too: the day is what makes it a date. */}
+      {!required && text.day && (
         <button
           type="button"
           className="ghost icon-action"
