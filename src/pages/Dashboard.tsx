@@ -67,13 +67,16 @@ function GroupedRows({ items }: { items: DashboardRow[] }) {
       <tbody>
         {[...groups.values()].map((list) => {
           const head = list[0];
-          const shown = open.includes(head.contract_id);
+          // A contract behind on one thing has nothing more to open: its
+          // only row would repeat the one above.
+          const many = list.length > 1;
+          const shown = many && open.includes(head.contract_id);
           return (
             <Fragment key={head.contract_id}>
               <tr
-                className="clickable"
+                className={many ? "clickable" : undefined}
                 onClick={(event) => {
-                  if ((event.target as HTMLElement).closest("a")) return;
+                  if (!many || (event.target as HTMLElement).closest("a")) return;
                   setOpen((ids) =>
                     shown
                       ? ids.filter((id) => id !== head.contract_id)
@@ -82,7 +85,7 @@ function GroupedRows({ items }: { items: DashboardRow[] }) {
                 }}
               >
                 <td>
-                  {list.length > 1 && (
+                  {many && (
                     <span className={`caret${shown ? " on" : ""}`} aria-hidden="true">
                       <Icon name="right" size={14} />
                     </span>
@@ -102,7 +105,7 @@ function GroupedRows({ items }: { items: DashboardRow[] }) {
                 <td>
                   <span className="tag OVERDUE">
                     {t("OVERDUE")}
-                    {list.length > 1 ? ` × ${list.length}` : ""}
+                    {many ? ` × ${list.length}` : ""}
                   </span>
                 </td>
               </tr>
