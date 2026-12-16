@@ -18,6 +18,7 @@ import {
   getContract,
   undoRefinance,
   installmentsFor,
+  refinancedInto,
   listClients,
   shopRules,
   type Car,
@@ -86,8 +87,15 @@ export default function ContractForm() {
 
   useEffect(() => {
     if (!previousId) return;
-    getContract(db, previousId).then((row) => {
+    getContract(db, previousId).then(async (row) => {
       if (!row) return;
+      // Only a refinance not yet written goes on here. Once its new contract
+      // exists (or it was undone), the old contract's page says where it went;
+      // reached again by Back, this form would offer a car already taken.
+      if (row.status !== "refinanced" || (await refinancedInto(db, row.id))) {
+        navigate(`/contracts/${row.id}`, { replace: true });
+        return;
+      }
       setPrevious(row);
       setClientId(row.client_id);
       setCarId(row.car_id);
@@ -97,7 +105,7 @@ export default function ContractForm() {
         rows.reduce((sum, i) => sum + outstanding(i.amount_due, i.late_fee, i.paid_total), 0),
       ),
     );
-  }, [db, previousId]);
+  }, [db, previousId, navigate]);
 
   const readFields = (form: FormData): ContractFields => {
     const text = (key: string) => ((form.get(key) as string) ?? "").trim();
