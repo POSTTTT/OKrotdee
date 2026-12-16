@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import Select from "./Select";
 import Icon from "./Icon";
@@ -45,6 +45,11 @@ export default function DateInput({
     };
   });
   const [typingMonth, setTypingMonth] = useState(false);
+  // Focus selects the month's name, which then turns into its number: select
+  // the number, or the digit typed next lands after it ("4" then "5" is "45").
+  useLayoutEffect(() => {
+    if (typingMonth) inputs.current.month?.select();
+  }, [typingMonth]);
   const field = useRef<HTMLSpanElement>(null);
   const hidden = useRef<HTMLInputElement>(null);
   const inputs = useRef<Partial<Record<Part, HTMLInputElement | null>>>({});
@@ -53,8 +58,9 @@ export default function DateInput({
     setText(next);
     const [d, m] = [Number(next.day), Number(next.month)];
     const y = ceYear(Number(next.year));
+    // Four digits that make a year of four: "0025" would be written as "25-…".
     const whole =
-      next.year.length === 4 && m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m);
+      next.year.length === 4 && y >= 1000 && m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m);
     const value = whole ? toIso(y, m, d) : "";
     // Half a date blocks the save, rather than saving no date.
     hidden.current?.setCustomValidity(next.day && !whole ? "d/m/yyyy" : "");
