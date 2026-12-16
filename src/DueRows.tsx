@@ -113,6 +113,15 @@ export default function DueRows({ items }: { items: DashboardRow[] }) {
           const [first] = list;
           const isOpen = open.has(contractId);
           const worst = WORST_FIRST.find((s) => list.some((i) => state(i) === s))!;
+          // Named by what is in it: two fees are not "2 installments".
+          const counts = new Map<string, number>();
+          for (const i of list) {
+            const name = t(i.kind ? FEE_LABEL[i.kind] : "installments");
+            counts.set(name, (counts.get(name) ?? 0) + 1);
+          }
+          const what = [...counts]
+            .map(([name, n]) => (n > 1 || name === t("installments") ? `${n} ${name}` : name))
+            .join(" · ");
           return (
             <Fragment key={`c${contractId}`}>
               <tr
@@ -132,8 +141,7 @@ export default function DueRows({ items }: { items: DashboardRow[] }) {
                       toggle(contractId);
                     }}
                   >
-                    <Icon name={isOpen ? "down" : "right"} size={14} /> {list.length}{" "}
-                    {t("installments")}
+                    <Icon name={isOpen ? "down" : "right"} size={14} /> {what}
                   </button>
                 </td>
                 <td>
