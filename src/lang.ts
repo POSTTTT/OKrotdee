@@ -272,6 +272,7 @@ export const LABELS: Record<LangCode, Record<string, string>> = {
       "Only part of this payment was saved. Check the payment history, then enter only what is missing",
     err_contract_car_moved:
       "This car has since been sold or put on another contract, so this contract cannot be reopened",
+    err_contract_closed: "This contract is closed, so nothing on it can be changed",
     err_invalid_amount: "Not a valid amount",
     err_promised_over_total: "The parts add up to more than the down payment",
     err_installment_min_one: "A contract needs at least one installment",
@@ -611,6 +612,7 @@ export const LABELS: Record<LangCode, Record<string, string>> = {
     err_payment_partly_saved:
       "บันทึกการชำระได้เพียงบางส่วน ตรวจประวัติการชำระ แล้วบันทึกเฉพาะส่วนที่ขาด",
     err_contract_car_moved: "รถคันนี้ขายไปแล้วหรืออยู่ในสัญญาอื่นแล้ว จึงเปิดสัญญานี้อีกครั้งไม่ได้",
+    err_contract_closed: "สัญญานี้ปิดแล้ว จึงแก้ไขอะไรในสัญญานี้ไม่ได้",
     err_invalid_amount: "จำนวนเงินไม่ถูกต้อง",
     err_promised_over_total: "ยอดรวมของทุกงวดเกินเงินดาวน์",
     err_installment_min_one: "สัญญาต้องมีอย่างน้อยหนึ่งงวด",

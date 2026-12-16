@@ -1355,10 +1355,12 @@ describe("correcting a payment", () => {
     await db.execute("UPDATE contracts SET status = 'repossessed' WHERE id = ?", [contractId]);
     const [payment] = await paymentsFor(db, installmentId);
 
-    await deletePayment(db, payment.id);
+    // A closed contract takes no corrections at all.
+    await expect(deletePayment(db, payment.id)).rejects.toThrow("err_contract_closed");
     await syncContractStatus(db, contractId);
 
     expect((await getContract(db, contractId))?.status).toBe("repossessed");
+    expect(await paymentsFor(db, installmentId)).toHaveLength(1);
   });
 });
 

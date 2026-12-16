@@ -80,9 +80,11 @@ export default function LateFees({
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    setContract((await getContract(db, contractId)) ?? null);
+    const found = await getContract(db, contractId);
+    setContract(found ?? null);
     setInstallments(await installmentsFor(db, contractId));
-    setDownLines(await downFeeLines(db, contractId, todayIso()));
+    // A closed contract stops counting late on the day it closed.
+    setDownLines(await downFeeLines(db, contractId, found?.closed_on ?? todayIso()));
     setRuleChanges(await contractRuleChanges(db, contractId));
     setLocked(await contractLocked(db, contractId));
     const rows = await lateFeePayments(db, contractId, kind);
@@ -115,7 +117,7 @@ export default function LateFees({
               settled:
                 outstanding(i.amount_due, i.late_fee, i.paid_total) > 0 ? null : i.last_paid_on,
             },
-            today,
+            contract.closed_on ?? today,
             rulesOn(contractRules(contract), ruleChanges, i.due_date),
           ),
         );

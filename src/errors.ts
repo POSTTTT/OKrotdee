@@ -36,6 +36,7 @@ export const ERROR_CODES: Record<string, string> = {
   err_rules_invalid: "E3007",
   err_contract_car_moved: "E3008",
   err_installment_whole: "E3009",
+  err_contract_closed: "E3010",
   // 4xxx money
   err_payment_amount_positive: "E4001",
   err_payment_date_future: "E4002",

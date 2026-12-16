@@ -130,7 +130,8 @@ export default function ContractDetail() {
   const [changed, setChanged] = useState<Set<number>>(new Set());
 
   const load = useCallback(async () => {
-    setContract((await getContract(db, contractId)) ?? null);
+    const found = await getContract(db, contractId);
+    setContract(found ?? null);
     const rows = await installmentsFor(db, contractId);
     const sig = (i: (typeof rows)[number]) => `${i.paid_total}|${i.late_fee}|${i.carried_out}`;
     const before = seen.current?.contractId === contractId ? seen.current.rows : null;
@@ -156,7 +157,8 @@ export default function ContractDetail() {
     const total = (rows: { amount: number }[]) => rows.reduce((sum, r) => sum + r.amount, 0);
     setLateFeePaid(total(await lateFeePayments(db, contractId, "installment")));
     setDownFinePaid(total(await lateFeePayments(db, contractId, "down")));
-    setDownFine(await downFeeFine(db, contractId, todayIso()));
+    // A closed contract stops counting late on the day it closed.
+    setDownFine(await downFeeFine(db, contractId, found?.closed_on ?? todayIso()));
     setRuleChanges(await contractRuleChanges(db, contractId));
     setCoClients(await contractCoClients(db, contractId));
     setSuccessor(await refinancedInto(db, contractId));
@@ -245,11 +247,13 @@ export default function ContractDetail() {
 
 
   // A settled installment is judged by the day it was paid; one still owing
-  // keeps counting against today, so the number climbs until it is paid.
+  // keeps counting against today, so the number climbs until it is paid, or
+  // until the day the contract closed, when everything on it stopped.
+  const asOf = contract.closed_on ?? today;
   const lateTimes = (i: InstallmentRow) =>
     lateCount(
       i.due_date,
-      outstanding(i.amount_due, i.late_fee, i.paid_total) > 0 ? today : (i.last_paid_on ?? today),
+      outstanding(i.amount_due, i.late_fee, i.paid_total) > 0 ? asOf : (i.last_paid_on ?? asOf),
       rulesFor(i.due_date),
     );
   const lateTotal = installments.reduce((sum, i) => sum + lateTimes(i), 0);

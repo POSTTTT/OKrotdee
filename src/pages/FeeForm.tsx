@@ -236,7 +236,7 @@ export default function FeeForm({
     ? scheduleFee(
         downParts(promised, fee),
         parts,
-        todayIso(),
+        contract.closed_on ?? todayIso(),
         (dueOn) => downRules(rulesOn(contractRules(contract), ruleChanges, dueOn)),
       )
     : 0;

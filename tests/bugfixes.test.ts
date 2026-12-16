@@ -21,6 +21,10 @@ import {
   inTransaction,
   normalizePlate,
   installmentsFor,
+  activeInstallments,
+  overdueRow,
+  repossessContract,
+  saveLateFeePayment,
   listCars,
   listClients,
   paymentsFor,
@@ -44,7 +48,7 @@ import {
   type Db,
 } from "../src/db";
 import { prepare } from "../src/importing";
-import { lateCount, lateFee, toSatang } from "../src/money";
+import { contractFlag, lateCount, lateFee, overdueCount, todayIso, toSatang } from "../src/money";
 import { SCHEMA } from "../src/schema";
 import { payment } from "../src/validate";
 import { memoryDb } from "./helpers";
@@ -341,5 +345,53 @@ describe("M search finds what was typed, as it was typed", () => {
 describe("L a fee on the half satang rounds up", () => {
   it("rounds 1.005% of 100.00 to 1.01, not 1.00", () => {
     expect(lateFee(10000, 1, { graceDays: 0, feePercent: 1.005, repossessAfter: 3, downFeePercent: 0 })).toBe(101);
+  });
+});
+
+describe("a closed contract stops everything", () => {
+  for (const [label, close] of [
+    ["repossessed", repossessContract],
+    ["cancelled", cancelContract],
+  ] as const) {
+    it(`refuses payments and edits once ${label}, and remembers the day it closed`, async () => {
+      const { db, id } = await seeded();
+      const [first] = await installmentsFor(db, id);
+      await close(db, id);
+
+      expect((await getContract(db, id))?.closed_on).toBe(todayIso());
+      await expect(addPayment(db, first.id, "2026-01-15", 1000, null, null)).rejects.toThrow(
+        "err_contract_closed",
+      );
+      await expect(updateInstallment(db, first.id, first.due_date, 100)).rejects.toThrow(
+        "err_contract_closed",
+      );
+      await expect(
+        saveLateFeePayment(db, id, "installment", { paid_on: "2026-01-15", amount: 100, note: null }),
+      ).rejects.toThrow("err_contract_closed");
+      expect(await paymentsFor(db, first.id)).toHaveLength(0);
+    });
+  }
+
+  it("leaves closed_on empty while the contract runs", async () => {
+    const { db, id } = await seeded();
+    expect((await getContract(db, id))?.closed_on ?? null).toBeNull();
+  });
+});
+
+describe("a late down payment never counts toward repossession", () => {
+  it("keeps the contract out of the repossess list", async () => {
+    const db = memoryDb();
+    await createClient(db, CLIENT);
+    await createCar(db, CAR);
+    const id = await createContract(db, { ...CONTRACT, first_due_date: "2099-01-15" });
+    const down = await ensureDownFee(db, id);
+    expect(down).not.toBeNull();
+    // The down payment is years late and nothing was paid on it.
+    await db.execute("UPDATE fees SET due_on = '2020-01-01' WHERE id = ?", [down!.id]);
+
+    const rows = (await activeInstallments(db)).filter((r) => r.contract_id === id);
+    const late = overdueCount(rows.map(overdueRow), todayIso());
+    expect(late).toBe(0);
+    expect(contractFlag(late)).toBe("OK");
   });
 });
