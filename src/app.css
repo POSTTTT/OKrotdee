@@ -6061,12 +6061,32 @@ dialog.modal.fee-calc { width: min(54rem, calc(100vw - var(--s8))); }
    is pressed in. */
 :root[data-style="neumorph"] .date-input :is(input, select) { box-shadow: none; background: transparent; }
 :root[data-style="neumorph"] :is(input[type="checkbox"], input[type="radio"]) { box-shadow: none; }
+/* Plate + province, mileage + unit and the amount boxes are one field each:
+   the whole frame is pressed in, with no outline, like a lone input. */
+:root[data-style="neumorph"] .form-shell .with-unit,
+:root[data-style="neumorph"] .input-affix {
+  border-color: transparent;
+  background: var(--paper);
+  box-shadow: var(--nm-press);
+}
+:root[data-style="neumorph"] .form-shell .with-unit:hover,
+:root[data-style="neumorph"] .input-affix:hover { border-color: transparent; }
+:root[data-style="neumorph"] .form-shell .with-unit:has(:focus, [aria-expanded="true"]),
+:root[data-style="neumorph"] .input-affix:focus-within {
+  border-color: transparent;
+  background: var(--paper);
+  box-shadow: var(--nm-press), 0 0 0 3px var(--focus-glow);
+}
+:root[data-style="neumorph"] :is(.with-unit, .input-affix) :is(input, select) { box-shadow: none; background-color: transparent; }
 
 /* Buttons stand up; pressing one pushes it in. */
 :root[data-style="neumorph"] :is(button, .button):not(.seg-btn, .side-item, .theme-card, .rail-btn, .plate-badge, .disclose) {
   border-color: transparent;
   box-shadow: var(--nm-raise-sm);
 }
+/* The list button inside a unit or date field is part of that field's
+   pressed-in frame: it doesn't stand up out of it. */
+:root[data-style="neumorph"] :is(.with-unit, .date-input, .input-affix) .select-button.select-button { box-shadow: none; }
 /* A plate you can copy reads as the same plate as everywhere else, and a
    heading that folds its list is a heading: neither stands up as a button. */
 :root[data-style="neumorph"] :is(button.plate-badge, button.disclose) { box-shadow: none; }
