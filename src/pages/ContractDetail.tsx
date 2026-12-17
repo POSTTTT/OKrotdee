@@ -131,7 +131,6 @@ export default function ContractDetail() {
 
   const load = useCallback(async () => {
     const found = await getContract(db, contractId);
-    setContract(found ?? null);
     const rows = await installmentsFor(db, contractId);
     const sig = (i: (typeof rows)[number]) => `${i.paid_total}|${i.late_fee}|${i.carried_out}`;
     const before = seen.current?.contractId === contractId ? seen.current.rows : null;
@@ -165,6 +164,9 @@ export default function ContractDetail() {
     setRefinancedDate(await refinancedOn(db, contractId));
     setPlace(await chainPosition(db, contractId));
     setLocked(await contractLocked(db, contractId));
+    // Last, so the page first shows with every figure in place: set first, it
+    // drew once per read, and the bar's status changed width as they came in.
+    setContract(found ?? null);
   }, [db, contractId]);
 
   useEffect(() => {
