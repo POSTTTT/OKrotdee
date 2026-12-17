@@ -4356,7 +4356,11 @@ dialog.modal .form-card {
   padding: 0 1.85rem 0 0.65rem;
   box-shadow: none;
 }
-.form-shell .with-unit.plate > input {
+/* Hover and focus too: the shared input rule above sets flex: 1 for those
+   states, which pushed the divider to the middle while the pointer was on it. */
+.form-shell .with-unit.plate > input,
+.form-shell .with-unit.plate > input:hover,
+.form-shell .with-unit.plate > input:focus {
   flex: 0 0 7rem;
   font-family: var(--mono);
   font-weight: 500;
