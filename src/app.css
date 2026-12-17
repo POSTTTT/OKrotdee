@@ -230,11 +230,33 @@
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%2375654f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
-/* Glass: frosted, see-through panels over a deep teal backdrop, after the
-   glassy dashboards the owner liked. Dark underneath, so it takes the dark
-   theme's state colours; only the paper and the accent change. Menus and
-   dialogs stay near solid: text over text is not readable. */
-:root[data-theme="glass"] {
+/* ---------- Styles ----------
+
+   The look is two choices: a style (Minimal, Glass, Neumorph) and a mode
+   (light, dark, warm). Minimal is the palette above as it is. Each other
+   style keeps the mode's state colours and changes the paper, the surfaces
+   and how edges are drawn, in each of the three modes. */
+
+/* Glass: frosted, see-through panels over a soft glow, after the glassy
+   dashboards the owner liked. Menus and dialogs stay near solid: text over
+   text is not readable. Cards, tables and dialogs are solid colours (the
+   --gl- names), for the redraw reason given with the glass rules below. */
+:root[data-style="glass"][data-theme="dark"] {
+  --gl-backdrop:
+    radial-gradient(55rem 38rem at 12% 8%, rgba(52, 132, 150, 0.75), transparent 62%),
+    radial-gradient(48rem 36rem at 88% 92%, rgba(66, 98, 132, 0.7), transparent 60%),
+    radial-gradient(36rem 28rem at 70% 20%, rgba(124, 200, 232, 0.22), transparent 65%),
+    linear-gradient(160deg, #0a1519 0%, #12262d 50%, #091215 100%);
+  --gl-card: #1f2d33;
+  --gl-table-paper: #18262c;
+  --gl-table-hover: #27373e;
+  --gl-table-wash: #2a3a41;
+  --gl-sheet: #14242b;
+  --gl-sheet-bar: #182a32;
+  --gl-sheet-paper: #1b2c33;
+  --gl-paybox: #1d2e35;
+  --gl-rim: rgba(255, 255, 255, 0.08);
+  --gl-menu: rgba(18, 31, 38, 0.95);
   color-scheme: dark;
   --paper: rgba(20, 34, 41, 0.42);
   --surface: rgba(255, 255, 255, 0.07);
@@ -292,6 +314,159 @@
   --rail-brand-ink: #06222e;
   --scrim: rgba(3, 10, 14, 0.55);
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23aebdc3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Glass by day: white frost over a pale sky-and-teal glow. */
+:root[data-style="glass"][data-theme="light"] {
+  --gl-backdrop:
+    radial-gradient(55rem 38rem at 12% 8%, rgba(120, 196, 214, 0.55), transparent 62%),
+    radial-gradient(48rem 36rem at 88% 92%, rgba(150, 172, 224, 0.5), transparent 60%),
+    radial-gradient(36rem 28rem at 70% 20%, rgba(255, 255, 255, 0.7), transparent 65%),
+    linear-gradient(160deg, #dbe7ec 0%, #eef3f5 50%, #dfe8ee 100%);
+  --gl-card: #fbfdfe;
+  --gl-table-paper: #f3f7f9;
+  --gl-table-hover: #edf3f6;
+  --gl-table-wash: #e5eef2;
+  --gl-sheet: #f8fbfc;
+  --gl-sheet-bar: #eef4f7;
+  --gl-sheet-paper: #f2f7f9;
+  --gl-paybox: #ffffff;
+  --gl-rim: rgba(255, 255, 255, 0.95);
+  --gl-menu: rgba(250, 252, 253, 0.96);
+  --paper: rgba(255, 255, 255, 0.5);
+  --surface: rgba(255, 255, 255, 0.6);
+  --line: rgba(16, 35, 43, 0.08);
+  --line-strong: rgba(16, 35, 43, 0.16);
+  --ink: #10232b;
+  --ink-soft: #46606b;
+  --ink-faint: #556d77;
+  --ink-rgb: 16, 35, 43;
+  --canvas: #dfe9ee;
+  --action: #1f7a99;
+  --action-deep: #17657f;
+  --action-ink: #ffffff;
+  --action-wash: rgba(31, 122, 153, 0.12);
+  --focus: #1f7a99;
+  --focus-glow: rgba(31, 122, 153, 0.22);
+  --row-hover: rgba(16, 35, 43, 0.04);
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.8);
+  --specular: rgba(31, 122, 153, 0.08);
+  --accent: #10232b;
+  --accent-deep: #0a171c;
+  --accent-wash: rgba(16, 35, 43, 0.05);
+  --accent-edge: rgba(16, 35, 43, 0.16);
+  --idle-wash: rgba(16, 35, 43, 0.05);
+  --paper-recess: rgba(16, 35, 43, 0.05);
+  --rail-ink: #556d77;
+  --rail-brand-bg: #1f7a99;
+  --rail-brand-ink: #ffffff;
+  --scrim: rgba(30, 50, 60, 0.35);
+}
+
+/* Glass in warm light: cream frost over an amber and rose glow. */
+:root[data-style="glass"][data-theme="warm"] {
+  --gl-backdrop:
+    radial-gradient(55rem 38rem at 12% 8%, rgba(222, 170, 118, 0.5), transparent 62%),
+    radial-gradient(48rem 36rem at 88% 92%, rgba(198, 146, 128, 0.45), transparent 60%),
+    radial-gradient(36rem 28rem at 70% 20%, rgba(255, 244, 226, 0.7), transparent 65%),
+    linear-gradient(160deg, #e8dccb 0%, #f3ebdf 50%, #e6d9c6 100%);
+  --gl-card: #fcf8f1;
+  --gl-table-paper: #f6f0e6;
+  --gl-table-hover: #f1e9dc;
+  --gl-table-wash: #ece2d2;
+  --gl-sheet: #faf5ed;
+  --gl-sheet-bar: #f3ece1;
+  --gl-sheet-paper: #f4ede2;
+  --gl-paybox: #fdf9f3;
+  --gl-rim: rgba(255, 255, 255, 0.9);
+  --gl-menu: rgba(250, 245, 237, 0.96);
+  --paper: rgba(255, 251, 245, 0.5);
+  --surface: rgba(255, 251, 245, 0.6);
+  --line: rgba(59, 47, 34, 0.1);
+  --line-strong: rgba(59, 47, 34, 0.18);
+  --canvas: #eadfcf;
+  --row-hover: rgba(59, 47, 34, 0.04);
+  --glass: rgba(252, 249, 243, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --accent-wash: rgba(59, 47, 34, 0.06);
+  --idle-wash: rgba(59, 47, 34, 0.05);
+  --paper-recess: rgba(59, 47, 34, 0.06);
+}
+
+/* Neumorph: one colour that everything is pressed out of. Panels, cards and
+   buttons share the background and stand up only by light: a highlight to
+   the top left, a shadow to the bottom right. Boxes you type in are pressed
+   in the other way. Each mode gives the base colour and the two lights; the
+   state and action colours are the mode's own. */
+:root[data-style="neumorph"] {
+  --nm-raise: 6px 6px 14px var(--nm-lo), -6px -6px 14px var(--nm-hi);
+  --nm-raise-sm: 3px 3px 7px var(--nm-lo), -3px -3px 7px var(--nm-hi);
+  --nm-press: inset 3px 3px 7px var(--nm-lo), inset -3px -3px 7px var(--nm-hi);
+  --nm-press-sm: inset 2px 2px 4px var(--nm-lo), inset -2px -2px 4px var(--nm-hi);
+  --shadow: var(--nm-raise);
+  --shadow-lift: 10px 10px 24px var(--nm-lo), -10px -10px 24px var(--nm-hi);
+  --glass-border: transparent;
+  --rail: transparent;
+}
+:root[data-style="neumorph"][data-theme="light"] {
+  --nm-hi: rgba(255, 255, 255, 0.95);
+  --nm-lo: rgba(158, 172, 194, 0.62);
+  --paper: #e4e8ee;
+  --surface: #e4e8ee;
+  --canvas: #e4e8ee;
+  --line: rgba(130, 146, 172, 0.2);
+  --line-strong: rgba(110, 126, 152, 0.34);
+  --ink: #2d3748;
+  --ink-soft: #4f5b6e;
+  --ink-faint: #5a6679;
+  --ink-rgb: 74, 88, 112;
+  --row-hover: #dde2e9;
+  --solid: #2d3748;
+  --solid-ink: #f2f4f8;
+  --solid-soft: #9aa5b6;
+  --glass: rgba(228, 232, 238, 0.9);
+  --accent: #2d3748;
+  --accent-deep: #1f2733;
+  --accent-wash: #dde2ec;
+  --accent-edge: rgba(110, 126, 152, 0.34);
+  --idle-wash: #dde2e9;
+  --paper-recess: #dde2e9;
+  --rail-ink: #5a6679;
+  --rail-active-bg: #2d3748;
+  --rail-active-ink: #f2f4f8;
+  --rail-brand-bg: #2d3748;
+  --rail-brand-ink: #f2f4f8;
+  --scrim: rgba(74, 88, 112, 0.32);
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%235a6679' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+:root[data-style="neumorph"][data-theme="dark"] {
+  --nm-hi: rgba(255, 255, 255, 0.055);
+  --nm-lo: rgba(0, 0, 0, 0.55);
+  --paper: #262a31;
+  --surface: #262a31;
+  --canvas: #262a31;
+  --line: rgba(255, 255, 255, 0.06);
+  --line-strong: rgba(255, 255, 255, 0.12);
+  --row-hover: #2c3139;
+  --glass: rgba(38, 42, 49, 0.92);
+  --accent-wash: #2e333b;
+  --idle-wash: #2c3139;
+  --paper-recess: #22262c;
+}
+:root[data-style="neumorph"][data-theme="warm"] {
+  --nm-hi: rgba(255, 252, 246, 0.9);
+  --nm-lo: rgba(168, 146, 114, 0.5);
+  --paper: #ebe3d6;
+  --surface: #ebe3d6;
+  --canvas: #ebe3d6;
+  --line: rgba(120, 95, 60, 0.14);
+  --line-strong: rgba(120, 95, 60, 0.26);
+  --row-hover: #e4dbcc;
+  --glass: rgba(235, 227, 214, 0.9);
+  --accent-wash: #e4d8c4;
+  --idle-wash: #e4dbcc;
+  --paper-recess: #e4dbcc;
 }
 
 * { box-sizing: border-box; }
@@ -3167,7 +3342,7 @@ dialog.modal:has(.confirm-hold-card) .close {
 .hold-btn.half .hold-label {
   color: var(--on-dark);
 }
-:root:is([data-theme="dark"], [data-theme="glass"]) .hold-btn.half .hold-label {
+:root[data-theme="dark"] .hold-btn.half .hold-label {
   color: var(--accent-deep);
 }
 
@@ -3411,7 +3586,9 @@ input, select, textarea { border-radius: var(--radius-sm); }
 .theme-switch { display: flex; flex-wrap: nowrap; width: 100%; background: var(--paper-recess); border: 0; }
 .theme-switch .seg-btn { flex: 1 1 auto; min-width: 0; gap: 4px; padding: 0 0.25rem; font-size: 0.78rem; }
 .theme-switch .seg-btn svg { flex-shrink: 0; }
-.theme-switch .theme-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Room above and below the line, so the cut-off end does not also cut Thai
+   vowel marks written over or under it (นูนนุ่ม). */
+.theme-switch .theme-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-block: 0.2em; }
 .theme-switch .seg-btn.on { border-color: transparent; }
 /* Tight icons, so the chosen name fits whole at the narrowest sidebar (168px). */
 .theme-switch .seg-btn:not(.on) { flex: 0 0 auto; }
@@ -3431,72 +3608,70 @@ input, select, textarea { border-radius: var(--radius-sm); }
 .app-content > main { margin-top: var(--s5); max-width: 1320px; }
 
 /* Glass: the backdrop the panels float over, and the frost on them. */
-:root[data-theme="glass"] body {
-  background:
-    radial-gradient(55rem 38rem at 12% 8%, rgba(52, 132, 150, 0.75), transparent 62%),
-    radial-gradient(48rem 36rem at 88% 92%, rgba(66, 98, 132, 0.7), transparent 60%),
-    radial-gradient(36rem 28rem at 70% 20%, rgba(124, 200, 232, 0.22), transparent 65%),
-    linear-gradient(160deg, #0a1519 0%, #12262d 50%, #091215 100%);
+:root[data-style="glass"] body {
+  background: var(--gl-backdrop);
   background-attachment: fixed;
 }
 /* No backdrop-filter on the panels or dialogs: it makes them the frame for
    everything placed against the window inside them, so the drawer, the
    dropdown lists, the tips and the action bar land in the wrong place. Over
    the soft fixed backdrop, the frost showed next to nothing anyway. */
-:root[data-theme="glass"] :is(.app-content, .workspace-nav) {
+:root[data-style="glass"] :is(.app-content, .workspace-nav) {
   border: 1px solid var(--glass-border);
 }
-:root[data-theme="glass"] .card { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px var(--line); }
+:root[data-style="glass"] .card { box-shadow: inset 0 1px 0 var(--gl-rim), 0 0 0 1px var(--line); }
 /* Tables are solid in Glass. A see-through cell over a see-through table:
    when the Mac web view redraws only part of a cell, it lays the colour over
    what is already there, and a lighter block stays until hover redraws the
    row. Solid colours look the same however often they are drawn. */
-:root[data-theme="glass"] table {
-  --bar: #1f2d33;
-  --paper: #18262c;
-  --row-hover: #27373e;
-  --accent-wash: #2a3a41;
+:root[data-style="glass"] table {
+  --bar: var(--gl-card);
+  --paper: var(--gl-table-paper);
+  --row-hover: var(--gl-table-hover);
+  --accent-wash: var(--gl-table-wash);
 }
 /* Everything on the page panel is solid for the same reason: the cards and
    the frame round the two fee tables drew lighter strips where they were
    redrawn. The panel under them stays see-through, so the glow still shows
-   round the cards. Same colour as the tables, as in Dark, so a frame and its
-   tables read as one. */
-:root[data-theme="glass"] .app-content { --surface: #1f2d33; }
-:root[data-theme="glass"] :is(dialog.modal, .paybox) { --sheet: #14242b; --bar: #182a32; }
-:root[data-theme="glass"] :is(dialog.modal, .paybox) table { --bar: #182a32; --paper: #14242b; }
+   round the cards. Same colour as the tables, so a frame and its tables
+   read as one. */
+:root[data-style="glass"] .app-content { --surface: var(--gl-card); }
+:root[data-style="glass"] :is(dialog.modal, .paybox) { --sheet: var(--gl-sheet); --bar: var(--gl-sheet-bar); }
+:root[data-style="glass"] :is(dialog.modal, .paybox) table { --bar: var(--gl-sheet-bar); --paper: var(--gl-sheet); }
 /* Dialogs and the drawer are solid, and their own surface is their
    background. The drawer's save bar is painted in the surface colour, so a
    see-through surface made it a lighter strip that stopped short of the
    bottom, with the darker drawer showing under it. */
-:root[data-theme="glass"] dialog.modal {
-  --surface: #14242b;
-  --paper: #1b2c33;
+:root[data-style="glass"] dialog.modal {
+  --surface: var(--gl-sheet);
+  --paper: var(--gl-sheet-paper);
   background-color: var(--surface);
 }
 /* The drawer's boxes keep the lighter glass tone they had, now solid. */
-:root[data-theme="glass"] dialog.modal .paybox { background: #1d2e35; }
+:root[data-style="glass"] dialog.modal .paybox { background: var(--gl-paybox); }
 /* The payment drawer is a third panel beside the page, so it takes the page
    panel's frame: the same see-through tint and thin glass edge, with its
    boxes solid and ringed like the cards on the page. Its save bar adds no
    tint of its own, which showed as a darker band when the form is short; it
-   only blurs what scrolls under it. */
-:root[data-theme="glass"] dialog.modal.drawer {
-  background-color: rgba(20, 34, 41, 0.42);
+   only blurs what scrolls under it. The tint is read on the root, since the
+   dialog has a paper of its own. */
+:root[data-style="glass"] { --gl-tint: var(--paper); }
+:root[data-style="glass"] dialog.modal.drawer {
+  background-color: var(--gl-tint);
   border: 1px solid var(--glass-border);
 }
-:root[data-theme="glass"] dialog.modal.drawer .paybox {
-  background: #1f2d33;
+:root[data-style="glass"] dialog.modal.drawer .paybox {
+  background: var(--gl-card);
   border: 0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px var(--line);
+  box-shadow: inset 0 1px 0 var(--gl-rim), 0 0 0 1px var(--line);
 }
-:root[data-theme="glass"] .drawer-form .drawer-footer {
+:root[data-style="glass"] .drawer-form .drawer-footer {
   background: transparent;
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
-:root[data-theme="glass"] .select-list {
-  background-color: rgba(18, 31, 38, 0.95);
+:root[data-style="glass"] .select-list {
+  background-color: var(--gl-menu);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
 }
@@ -3544,7 +3719,7 @@ button.danger { background: var(--alarm-bar); color: #fff; }
 button.danger:hover { background: var(--alarm); }
 /* The night reds are light: white on them is too faint to read. Only the
    filled button: the outlined ones keep their red text. */
-:where([data-theme="dark"], [data-theme="glass"]) button.danger { color: var(--on-dark); }
+:where([data-theme="dark"]) button.danger { color: var(--on-dark); }
 td button, td .button { min-height: 30px; padding: 0 0.75rem; }
 dialog.modal .close {
   min-height: 0;
@@ -4875,7 +5050,7 @@ button.copy-pill.copied .copy-ico-stack .ico-check {
   color: #ffffff;
   border-color: transparent;
 }
-:where([data-theme="dark"], [data-theme="glass"]) .pay-submit-btn.saved { color: var(--on-dark); }
+:where([data-theme="dark"]) .pay-submit-btn.saved { color: var(--on-dark); }
 .pay-submit-btn .morph-label {
   display: inline-flex;
   align-items: center;
@@ -5196,10 +5371,12 @@ dialog.modal.settings-modal .close {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s3);
 }
-/* Five looks: three to the top row, two halves under them. */
-.theme-grid-five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.theme-grid-five > .theme-card { grid-column: span 2; }
-.theme-grid-five > .theme-card:nth-child(n + 4) { grid-column: span 3; }
+/* Three styles in a row; under them, the four modes in a row. */
+.theme-grid-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.theme-grid-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Four to a row leaves little room: a tighter card, so "ตามเครื่อง" fits. */
+.theme-grid-four > button.theme-card { padding: var(--s2); }
+.theme-grid-four .theme-card-name { gap: 5px; font-size: 0.84rem; }
 button.theme-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -5287,7 +5464,8 @@ button.theme-card.on {
   border: 1px solid var(--sw-line);
 }
 
-.swatch-light {
+.swatch-light,
+.swatch-minimal {
   --sw-canvas: #e9e9ec;
   --sw-paper: #f5f5f6;
   --sw-surface: #ffffff;
@@ -5319,6 +5497,22 @@ button.theme-card.on {
   --sw-line: rgba(255, 255, 255, 0.18);
   --sw-ink: #eef4f6;
   --sw-accent: #7cc8e8;
+}
+/* The style swatches each show the style as it is best known: Glass at
+   night, Neumorph by day. */
+.swatch-neumorph {
+  --sw-canvas: #e4e8ee;
+  --sw-paper: #e4e8ee;
+  --sw-surface: #e4e8ee;
+  --sw-line: transparent;
+  --sw-ink: #2d3748;
+  --sw-accent: #c8461b;
+}
+.swatch-neumorph :is(.sw-rail, .sw-page) {
+  box-shadow: 2px 2px 4px rgba(158, 172, 194, 0.7), -2px -2px 4px #ffffff;
+}
+.swatch-neumorph .sw-card {
+  box-shadow: inset 1.5px 1.5px 3px rgba(158, 172, 194, 0.7), inset -1.5px -1.5px 3px #ffffff;
 }
 .swatch-system {
   background: linear-gradient(135deg, #e9e9ec 50%, #0d0e11 50%);
@@ -5483,11 +5677,9 @@ button.settings-copy-btn.copied {
   .settings-row {
     flex-wrap: wrap;
   }
-  .theme-grid, .theme-grid-five {
+  .theme-grid, .theme-grid-three, .theme-grid-four {
     grid-template-columns: minmax(0, 1fr);
   }
-  .theme-grid-five > .theme-card,
-  .theme-grid-five > .theme-card:nth-child(n + 4) { grid-column: auto; }
 }
 
 /* ---------- Depth & Motion v2 (X-inspired counter-side polish) ---------- */
@@ -5831,4 +6023,89 @@ dialog.modal.fee-calc { width: min(54rem, calc(100vw - var(--s8))); }
 @media (prefers-reduced-motion: no-preference) {
   dialog.modal.fee-calc[open] { animation-name: arrive-up; }
   dialog.modal.fee-calc[data-closing="true"] { animation-name: modal-out-fade; }
+}
+
+/* ---------- Neumorph ----------
+
+   The style's palette gives every panel, card and table the raised shadow.
+   This block takes away the hairline borders the other looks draw, since
+   here an edge is made by light, and presses in what you type into or
+   choose between. */
+:root[data-style="neumorph"] :is(.app-content, .workspace-nav) { border: 0; }
+:root[data-style="neumorph"] :is(.card, .paybox, .scroll, .settings-card, .pair .party) { border: 0; }
+:root[data-style="neumorph"] :is(input, select, textarea),
+:root[data-style="neumorph"] .search-wrap input[name="q"],
+:root[data-style="neumorph"] .date-input {
+  border-color: transparent;
+  background: var(--paper);
+  box-shadow: var(--nm-press);
+}
+:root[data-style="neumorph"] :is(input, select, textarea):hover { border-color: transparent; }
+:root[data-style="neumorph"] :is(input, select, textarea):focus,
+:root[data-style="neumorph"] .date-input:has(:focus) {
+  border-color: transparent;
+  box-shadow: var(--nm-press), 0 0 0 3px var(--focus-glow);
+}
+/* A box inside a date or plate field is the field's own: only the outer one
+   is pressed in. */
+:root[data-style="neumorph"] .date-input :is(input, select) { box-shadow: none; background: transparent; }
+:root[data-style="neumorph"] :is(input[type="checkbox"], input[type="radio"]) { box-shadow: none; }
+
+/* Buttons stand up; pressing one pushes it in. */
+:root[data-style="neumorph"] :is(button, .button):not(.seg-btn, .side-item, .theme-card, .rail-btn) {
+  box-shadow: var(--nm-raise-sm);
+}
+:root[data-style="neumorph"] :is(button.ghost, .button.ghost) {
+  border-color: transparent;
+  background: var(--surface);
+}
+:root[data-style="neumorph"] :is(button.ghost, .button.ghost):hover { background: var(--surface); color: var(--action); }
+:root[data-style="neumorph"] :is(button, .button):not(:disabled):active {
+  box-shadow: var(--nm-press-sm);
+}
+:root[data-style="neumorph"] dialog.modal .close { background: var(--surface); }
+:root[data-style="neumorph"] dialog.modal .close:hover { background: var(--surface); color: var(--ink); }
+
+/* Choices sit in a pressed-in tray; the chosen one is raised out of it. */
+:root[data-style="neumorph"] :is(.seg-group, .views) {
+  border: 0;
+  background: var(--paper);
+  box-shadow: var(--nm-press-sm);
+}
+:root[data-style="neumorph"] :is(.seg-btn.on, .views button.ghost.on) {
+  background: var(--surface);
+  border-color: transparent;
+  box-shadow: var(--nm-raise-sm);
+}
+:root[data-style="neumorph"] .views button.ghost:not(.on) { box-shadow: none; }
+:root[data-style="neumorph"] .side-item.on {
+  background: var(--surface);
+  box-shadow: var(--nm-raise-sm);
+}
+:root[data-style="neumorph"] .side-item:hover:not(.on) { background: var(--row-hover); }
+:root[data-style="neumorph"] .rail-btn.on { box-shadow: var(--nm-raise-sm); }
+
+/* Tables: raised as one block, with faint rules between rows. */
+:root[data-style="neumorph"] dialog.modal table,
+:root[data-style="neumorph"] .paybox table,
+:root[data-style="neumorph"] dialog.modal .scroll:has(> table) {
+  border: 0;
+  outline: 0;
+  box-shadow: var(--nm-press-sm);
+}
+
+/* Dialogs, the drawer, menus and the floating action bar lift furthest. */
+:root[data-style="neumorph"] dialog.modal,
+:root[data-style="neumorph"] .select-list {
+  border: 0;
+  box-shadow: var(--shadow-lift);
+}
+:root[data-style="neumorph"] .toolbar.action-bar { border: 0; background: var(--paper); }
+:root[data-style="neumorph"] .drawer-form .drawer-footer { border-top-color: transparent; }
+
+/* Settings look cards: raised, with the chosen one pressed in. */
+:root[data-style="neumorph"] button.theme-card { border-color: transparent; }
+:root[data-style="neumorph"] button.theme-card.on {
+  border-color: var(--focus);
+  box-shadow: var(--nm-press-sm);
 }

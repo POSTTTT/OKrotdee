@@ -176,6 +176,21 @@ const PATHS = {
       <path d="M6 10.5l3-3M6 14.5l6-6" />
     </>
   ),
+  // One plain card with a single rule on it: the minimal look.
+  minimal: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="M8 10h8" />
+    </>
+  ),
+  // A raised button lit from the top left, its shadow falling to the bottom
+  // right: the neumorph look.
+  neumorph: (
+    <>
+      <rect x="4" y="4" width="13" height="13" rx="4" />
+      <path d="M20 8.5V16a4 4 0 0 1-4 4H8.5" />
+    </>
+  ),
   contrast: (
     <>
       <circle cx="12" cy="12" r="9" />

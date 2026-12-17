@@ -6,7 +6,14 @@ import { clearDataDir } from "./datadir";
 import { openDatabase, type Db } from "./db";
 import Icon from "./Icon";
 import { DEFAULT_LANG, t as translate, type LangCode } from "./lang";
-import { applyTheme, savedTheme, type ThemeChoice } from "./theme";
+import {
+  applyStyle,
+  applyTheme,
+  savedStyle,
+  savedTheme,
+  type DesignStyle,
+  type ThemeChoice,
+} from "./theme";
 
 interface ToastItem {
   id: number;
@@ -23,6 +30,8 @@ interface AppValue {
   setNewestFirst: (on: boolean) => void;
   theme: ThemeChoice;
   setTheme: (choice: ThemeChoice) => void;
+  designStyle: DesignStyle;
+  setDesignStyle: (style: DesignStyle) => void;
   toast: (message: string) => void;
   t: (key: string) => string;
 }
@@ -78,6 +87,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     applyTheme(choice);
     setThemeState(choice);
   };
+  const [designStyle, setDesignStyleState] = useState(savedStyle);
+  const setDesignStyle = (style: DesignStyle) => {
+    localStorage.setItem("style", style);
+    applyStyle(style);
+    setDesignStyleState(style);
+  };
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastSeq = useRef(0);
@@ -125,6 +140,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setNewestFirst,
         theme,
         setTheme,
+        designStyle,
+        setDesignStyle,
         toast,
         t: (key: string) => translate(key, lang),
       }}

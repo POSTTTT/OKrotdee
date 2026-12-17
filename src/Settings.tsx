@@ -13,7 +13,7 @@ import { backupTo, holdsOtherDatabase, moveDataTo, showBackups } from "./backup"
 import { copyText } from "./clipboard";
 import { dataDir } from "./datadir";
 import { useApp } from "./context";
-import type { ThemeChoice } from "./theme";
+import type { DesignStyle, ThemeChoice } from "./theme";
 import { applyThaiFont, savedThaiFont, type ThaiFont } from "./thaiFont";
 
 const TABS: { id: "general" | "visual" | "data"; icon: IconName }[] = [
@@ -22,13 +22,16 @@ const TABS: { id: "general" | "visual" | "data"; icon: IconName }[] = [
   { id: "data", icon: "database" },
 ];
 
-// The three plain looks in a row, then Glass and System (Light or Dark with
-// the Mac) under them, each half the width.
+// The design system first, then its colours: every style comes in each mode.
+const STYLES: { id: DesignStyle; icon: IconName }[] = [
+  { id: "minimal", icon: "minimal" },
+  { id: "glass", icon: "glass" },
+  { id: "neumorph", icon: "neumorph" },
+];
 const THEMES: { id: ThemeChoice; icon: IconName }[] = [
   { id: "light", icon: "sun" },
   { id: "dark", icon: "moon" },
   { id: "warm", icon: "sunset" },
-  { id: "glass", icon: "glass" },
   { id: "system", icon: "monitor" },
 ];
 
@@ -36,6 +39,55 @@ const THAI_FONTS: { id: ThaiFont; face: string }[] = [
   { id: "looped", face: '"OK Thai Looped", sans-serif' },
   { id: "plex", face: '"OK Thai Plex", sans-serif' },
 ];
+
+/** One look to pick in Settings: a small drawing of the app in it, its name,
+ * and a tick when it is the one in use. */
+function LookCard({
+  swatch,
+  icon,
+  label,
+  active,
+  onPick,
+}: {
+  swatch: string;
+  icon: IconName;
+  label: string;
+  active: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      className={`theme-card${active ? " on" : ""}`}
+      onClick={onPick}
+    >
+      <span className={`theme-swatch swatch-${swatch}`} aria-hidden="true">
+        <span className="sw-rail" />
+        <span className="sw-page">
+          <span className="sw-head">
+            <span className="sw-bar" />
+            <span className="sw-dot" />
+          </span>
+          <span className="sw-cards">
+            <span className="sw-card" />
+            <span className="sw-card" />
+          </span>
+        </span>
+      </span>
+      <span className="theme-card-foot">
+        <span className="theme-card-name">
+          <Icon name={icon} size={15} />
+          <span>{label}</span>
+        </span>
+        <span className="theme-check" aria-hidden="true">
+          {active && <Icon name="check" size={13} />}
+        </span>
+      </span>
+    </button>
+  );
+}
 
 function PathRow({ label, value }: { label: string; value: string }) {
   const { t } = useApp();
@@ -85,7 +137,18 @@ function PathRow({ label, value }: { label: string; value: string }) {
  * doing, because none of it is a place you go to.
  */
 export default function Settings({ onClose }: { onClose: () => void }) {
-  const { db, t, lang, setLang, newestFirst, setNewestFirst, theme, setTheme } =
+  const {
+    db,
+    t,
+    lang,
+    setLang,
+    newestFirst,
+    setNewestFirst,
+    theme,
+    setTheme,
+    designStyle,
+    setDesignStyle,
+  } =
     useApp();
   const [thaiFont, setThaiFontState] = useState(savedThaiFont);
   const setThaiFont = (font: ThaiFont) => {
@@ -338,51 +401,41 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         {shown === "visual" && (
           <div className="settings-stack">
             <div className="settings-section">
+              <span className="settings-section-label">{t("style")}</span>
+              <div
+                className="theme-grid theme-grid-three"
+                role="radiogroup"
+                aria-label={t("style")}
+              >
+                {STYLES.map(({ id, icon }) => (
+                  <LookCard
+                    key={id}
+                    swatch={id}
+                    icon={icon}
+                    label={t(`style_${id}`)}
+                    active={designStyle === id}
+                    onPick={() => setDesignStyle(id)}
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="settings-section">
               <span className="settings-section-label">{t("theme")}</span>
               <div
-                className="theme-grid theme-grid-five"
+                className="theme-grid theme-grid-four"
                 role="radiogroup"
                 aria-label={t("theme")}
               >
-                {THEMES.map(({ id, icon }) => {
-                  const active = theme === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      className={`theme-card${active ? " on" : ""}`}
-                      onClick={() => setTheme(id)}
-                    >
-                      <span
-                        className={`theme-swatch swatch-${id}`}
-                        aria-hidden="true"
-                      >
-                        <span className="sw-rail" />
-                        <span className="sw-page">
-                          <span className="sw-head">
-                            <span className="sw-bar" />
-                            <span className="sw-dot" />
-                          </span>
-                          <span className="sw-cards">
-                            <span className="sw-card" />
-                            <span className="sw-card" />
-                          </span>
-                        </span>
-                      </span>
-                      <span className="theme-card-foot">
-                        <span className="theme-card-name">
-                          <Icon name={icon} size={15} />
-                          <span>{t(`theme_${id}`)}</span>
-                        </span>
-                        <span className="theme-check" aria-hidden="true">
-                          {active && <Icon name="check" size={13} />}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
+                {THEMES.map(({ id, icon }) => (
+                  <LookCard
+                    key={id}
+                    swatch={id}
+                    icon={icon}
+                    label={t(`theme_${id}`)}
+                    active={theme === id}
+                    onPick={() => setTheme(id)}
+                  />
+                ))}
               </div>
             </div>
             <div className="settings-section">

@@ -9,11 +9,12 @@ import { AppProvider } from "./context";
 import "./fonts.css";
 import "./app.css";
 import { installMotionListeners } from "./motion";
-import { applyTheme, savedTheme } from "./theme";
+import { applyStyle, applyTheme, savedStyle, savedTheme } from "./theme";
 import { applyThaiFont, savedThaiFont } from "./thaiFont";
 
 // Before the first paint, so a dark Mac or saved theme never flashes.
 applyTheme(savedTheme());
+applyStyle(savedStyle());
 applyThaiFont(savedThaiFont());
 installMotionListeners();
 
