@@ -5894,10 +5894,17 @@ button.add-more {
   grid-template-rows: 1fr;
   opacity: 1;
 }
+/* The inner box clips while the panel slides, so it reaches 24px past each
+   edge: a card shadow (Neumorph casts the widest) fades out inside the clip
+   instead of ending on a hard line. The margins cancel the padding, so the
+   layout doesn't move. */
 .panel-accordion-inner {
   overflow: hidden;
   min-height: 0;
+  padding: 24px;
+  margin: -24px;
 }
+.panel-accordion:not(.open) { pointer-events: none; }
 
 .updates-list {
   position: relative;
@@ -6052,9 +6059,13 @@ dialog.modal.fee-calc { width: min(54rem, calc(100vw - var(--s8))); }
 :root[data-style="neumorph"] :is(input[type="checkbox"], input[type="radio"]) { box-shadow: none; }
 
 /* Buttons stand up; pressing one pushes it in. */
-:root[data-style="neumorph"] :is(button, .button):not(.seg-btn, .side-item, .theme-card, .rail-btn) {
+:root[data-style="neumorph"] :is(button, .button):not(.seg-btn, .side-item, .theme-card, .rail-btn, .plate-badge, .disclose) {
+  border-color: transparent;
   box-shadow: var(--nm-raise-sm);
 }
+/* A plate you can copy reads as the same plate as everywhere else, and a
+   heading that folds its list is a heading: neither stands up as a button. */
+:root[data-style="neumorph"] :is(button.plate-badge, button.disclose) { box-shadow: none; }
 :root[data-style="neumorph"] :is(button.ghost, .button.ghost) {
   border-color: transparent;
   background: var(--surface);
@@ -6095,11 +6106,14 @@ dialog.modal.fee-calc { width: min(54rem, calc(100vw - var(--s8))); }
 }
 
 /* Dialogs, the drawer, menus and the floating action bar lift furthest. */
-:root[data-style="neumorph"] dialog.modal,
+/* Over the dimmed page a light shadow up and left reads as a white haze, so
+   pop-ups and menus cast only the dark one, with a thin lit rim on top. */
+:root[data-style="neumorph"] dialog.modal:not(.drawer),
 :root[data-style="neumorph"] .select-list {
   border: 0;
-  box-shadow: var(--shadow-lift);
+  box-shadow: inset 0 1px 0 var(--nm-hi), 0 18px 44px var(--nm-lo), 0 4px 12px var(--nm-lo);
 }
+:root[data-style="neumorph"] dialog.modal.drawer { border: 0; box-shadow: var(--shadow-lift); }
 :root[data-style="neumorph"] .toolbar.action-bar { border: 0; background: var(--paper); }
 :root[data-style="neumorph"] .drawer-form .drawer-footer { border-top-color: transparent; }
 
@@ -6109,3 +6123,20 @@ dialog.modal.fee-calc { width: min(54rem, calc(100vw - var(--s8))); }
   border-color: var(--focus);
   box-shadow: var(--nm-press-sm);
 }
+
+/* Calendar: an empty day is a well pressed into the page; a day with
+   payments due stands up out of it, so the busy days are the ones you see. */
+:root[data-style="neumorph"] .calendar .day {
+  border-color: transparent;
+  background: var(--paper);
+  box-shadow: var(--nm-press-sm);
+}
+:root[data-style="neumorph"] .calendar .day:has(.counts .tag) {
+  background: var(--surface);
+  box-shadow: var(--nm-raise-sm);
+}
+:root[data-style="neumorph"] .calendar .day.blank { background: transparent; box-shadow: none; }
+:root[data-style="neumorph"] .calendar .day.pick:hover { border-color: transparent; background: var(--surface); }
+:root[data-style="neumorph"] .calendar .day.today { border-color: var(--action); }
+:root[data-style="neumorph"] .calendar .day.selected { border-color: var(--focus); }
+:root[data-style="neumorph"] .pagehead .actions button.icon-action { border-color: transparent; }
