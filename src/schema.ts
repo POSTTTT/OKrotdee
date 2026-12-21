@@ -306,7 +306,8 @@ export const MIGRATIONS = [
       " WHERE type = 'contract_completed'" +
       " AND contract_id IN (SELECT id FROM contracts WHERE status <> 'completed')";
     return [
-      `UPDATE ${table} SET type = 'note', contract_id = NULL${stale} AND note IS NOT NULL`,
+      `UPDATE ${table} SET type = 'note', contract_id = NULL${stale}` +
+        " AND trim(coalesce(note, '')) <> ''",
       `DELETE FROM ${table}${stale}`,
     ];
   }),
@@ -477,14 +478,17 @@ export const REBUILDS = [
     "CREATE INDEX IF NOT EXISTS idx_client_events_client ON client_events(client_id)",
   ],
   // v6: contracts cancelled before cancelling was logged get their entry. The
-  // day it happened was never kept, so the contract's own start date stands in.
+  // day it happened was never kept, so the contract's own start date stands in
+  // (its first due date when created_at was never a readable date).
   [
     "INSERT INTO car_events (car_id, event_date, type, contract_id)" +
-      " SELECT car_id, date(created_at, 'localtime'), 'cancelled', id FROM contracts c" +
+      " SELECT car_id, coalesce(date(created_at, 'localtime'), first_due_date), 'cancelled', id" +
+      " FROM contracts c" +
       " WHERE status = 'cancelled' AND NOT EXISTS" +
       " (SELECT 1 FROM car_events e WHERE e.contract_id = c.id AND e.type = 'cancelled')",
     "INSERT INTO client_events (client_id, event_date, type, contract_id)" +
-      " SELECT client_id, date(created_at, 'localtime'), 'cancelled', id FROM contracts c" +
+      " SELECT client_id, coalesce(date(created_at, 'localtime'), first_due_date), 'cancelled', id" +
+      " FROM contracts c" +
       " WHERE status = 'cancelled' AND NOT EXISTS" +
       " (SELECT 1 FROM client_events e WHERE e.contract_id = c.id AND e.type = 'cancelled')",
   ],
@@ -506,7 +510,8 @@ export const REBUILDS = [
   // keep their text.
   [
     "INSERT INTO contract_notes (contract_id, noted_on, note, created_at)" +
-      " SELECT id, date(created_at, 'localtime'), note, created_at FROM contracts" +
+      " SELECT id, coalesce(date(created_at, 'localtime'), first_due_date), note, created_at" +
+      " FROM contracts" +
       " WHERE trim(coalesce(note, '')) <> ''",
     "INSERT INTO contract_notes (contract_id, noted_on, subject, seq, note, created_at)" +
       " SELECT i.contract_id, p.paid_on, 'installment', i.seq, p.note, p.created_at" +
@@ -525,7 +530,8 @@ export const REBUILDS = [
       " SELECT contract_id, paid_on, 'late_' || kind, note, created_at FROM late_fee_payments" +
       " WHERE trim(coalesce(note, '')) <> ''",
     "INSERT INTO car_events (car_id, event_date, type, note, general)" +
-      " SELECT id, date(created_at, 'localtime'), 'note', note, 1 FROM cars" +
+      " SELECT id, coalesce(date(created_at, 'localtime'), date('now', 'localtime')), 'note', note, 1" +
+      " FROM cars" +
       " WHERE trim(coalesce(note, '')) <> ''",
   ],
   // v9: an insurance row may now carry only the police fine, with 0 insurance.
@@ -552,6 +558,14 @@ export const REBUILDS = [
     "DROP TABLE fees",
     "ALTER TABLE fees_rebuilt RENAME TO fees",
     "CREATE INDEX IF NOT EXISTS idx_fees_contract ON fees(contract_id)",
+  ],
+  // v10: the client form's note box went the way of the car's in v8, but its
+  // text was left behind. Copied into the client's notes the same way; the
+  // column keeps its text.
+  [
+    "INSERT INTO client_events (client_id, event_date, type, note, general)" +
+      " SELECT id, coalesce(date(created_at, 'localtime'), date('now', 'localtime')), 'note', note, 1" +
+      " FROM clients WHERE trim(coalesce(note, '')) <> ''",
   ],
 ];
 

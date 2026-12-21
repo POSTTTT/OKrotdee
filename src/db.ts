@@ -241,24 +241,31 @@ export async function upgrade(db: Db): Promise<void> {
     // A rebuild drops the old table, which the tables pointing at it would
     // otherwise refuse. Nothing is deleted: every row is copied first.
     await db.execute("PRAGMA foreign_keys = OFF");
-    // Columns a later rebuild copies by name have to be there before it, under
-    // the names it uses. Only the columns: the data steps belong after, on the
-    // rebuilt tables (one empties fees.paid_on, which the v1 rebuild still reads).
-    for (const statement of MIGRATIONS.filter((m) => /^ALTER TABLE \w+ (ADD|RENAME) COLUMN/.test(m))) {
-      await db.execute(statement).catch(() => {});
+    // Back on even when a step fails: the connection outlives the failure, and
+    // whatever runs on it next must not skip the checks.
+    try {
+      // Columns a later rebuild copies by name have to be there before it, under
+      // the names it uses. Only the columns: the data steps belong after, on the
+      // rebuilt tables (one empties fees.paid_on, which the v1 rebuild still reads).
+      for (const statement of MIGRATIONS.filter((m) =>
+        /^ALTER TABLE \w+ (ADD|RENAME) COLUMN/.test(m),
+      )) {
+        await db.execute(statement).catch(() => {});
+      }
+      // Each step records its version as it finishes, so a start cut short
+      // carries on from the step it stopped at instead of running the finished
+      // ones again (one copies notes, and would copy them twice).
+      // A step is one transaction with its version, so it lands whole or not at all.
+      for (let version = user_version; version < SCHEMA_VERSION; version++) {
+        await inTransaction(db, async (tx) => {
+          for (const statement of REBUILDS[version]) await tx.execute(statement);
+          // Not a bound parameter: SQLite does not allow one in a PRAGMA.
+          await tx.execute(`PRAGMA user_version = ${version + 1}`);
+        });
+      }
+    } finally {
+      await db.execute("PRAGMA foreign_keys = ON");
     }
-    // Each step records its version as it finishes, so a start cut short
-    // carries on from the step it stopped at instead of running the finished
-    // ones again (one copies notes, and would copy them twice).
-    // A step is one transaction with its version, so it lands whole or not at all.
-    for (let version = user_version; version < SCHEMA_VERSION; version++) {
-      await inTransaction(db, async (tx) => {
-        for (const statement of REBUILDS[version]) await tx.execute(statement);
-        // Not a bound parameter: SQLite does not allow one in a PRAGMA.
-        await tx.execute(`PRAGMA user_version = ${version + 1}`);
-      });
-    }
-    await db.execute("PRAGMA foreign_keys = ON");
   }
   if (user_version < SCHEMA_VERSION) {
     // Not a bound parameter: SQLite does not allow one in a PRAGMA.
@@ -271,6 +278,16 @@ export async function upgrade(db: Db): Promise<void> {
     await db.execute(statement).catch(() => {});
   }
   await joinPlates(db);
+
+  if (!fresh && user_version < SCHEMA_VERSION) {
+    // Older versions closed a contract once its installments were paid, even
+    // with down payment, fees or late fees still owed. Those open again, so
+    // the money can be recorded; the rest stay closed.
+    const closed = await db.select<{ id: number }>(
+      "SELECT id FROM contracts WHERE status = 'completed'",
+    );
+    for (const { id } of closed) await syncContractStatus(db, id);
+  }
 }
 
 /**
@@ -1573,7 +1590,7 @@ async function removeContractEvent(
   for (const table of ["car_events", "client_events"]) {
     await db.execute(
       `UPDATE ${table} SET type = 'note', contract_id = NULL` +
-        " WHERE contract_id = ? AND type = ? AND note IS NOT NULL",
+        " WHERE contract_id = ? AND type = ? AND trim(coalesce(note, '')) <> ''",
       [contractId, type],
     );
     await db.execute(`DELETE FROM ${table} WHERE contract_id = ? AND type = ?`, [contractId, type]);

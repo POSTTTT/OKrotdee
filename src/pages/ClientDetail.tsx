@@ -144,12 +144,6 @@ export default function ClientDetail() {
           <dt>{t("lo_work")}</dt>
           <dd className="text">{client.lo_work ?? "-"}</dd>
         </div>
-        {client.note && (
-          <div>
-            <dt>{t("note")}</dt>
-            <dd className="text">{client.note}</dd>
-          </div>
-        )}
       </dl>
 
       <h2>{t("contracts")}</h2>
