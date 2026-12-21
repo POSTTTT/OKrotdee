@@ -514,21 +514,24 @@ export default function ContractDetail() {
 
       {/* One record holds both fees, but each is paid and falls due on its own,
           so each gets its own table, side by side in one frame. Edit opens the
-          record; delete takes away only that table's half. */}
-      <h2 className="with-action">
-        {t("insurance_and_officer")}
-        {!locked && (
-          <Link
-            className="button add icon-action"
-            to={`/contracts/${contract.id}/fees/insurance`}
-            onClick={openInsurance("new")}
-            aria-label={t("insurance_fee")}
-            title={t("insurance_fee")}
-          >
-            <Icon name="plus" size={15} />
-          </Link>
-        )}
-      </h2>
+          record; delete takes away only that table's half. A closed contract
+          with none has nothing to show and nothing to add, so no heading. */}
+      {(!locked || insuranceFees.length > 0) && (
+        <h2 className="with-action">
+          {t("insurance_and_officer")}
+          {!locked && (
+            <Link
+              className="button add icon-action"
+              to={`/contracts/${contract.id}/fees/insurance`}
+              onClick={openInsurance("new")}
+              aria-label={t("insurance_fee")}
+              title={t("insurance_fee")}
+            >
+              <Icon name="plus" size={15} />
+            </Link>
+          )}
+        </h2>
+      )}
       {insuranceFees.length > 0 && (
         <div className="scroll short split-tables">
           {insuranceRows.length > 0 && (
