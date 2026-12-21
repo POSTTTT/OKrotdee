@@ -217,7 +217,7 @@ export default function Calendar() {
           const worst = rank.find((state) => states.includes(state)) ?? "PAID";
           return (
             <span key={label} className={`tag count ${worst}`}>
-              {rows.length} {t(label)}
+              {rows.length} {t(label === "installments" && rows.length === 1 ? "installment" : label)}
             </span>
           );
         })}
