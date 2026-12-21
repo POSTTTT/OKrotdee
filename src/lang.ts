@@ -33,7 +33,7 @@ export const LABELS: Record<LangCode, Record<string, string>> = {
     style_minimal: "Minimal",
     style_glass: "Glass",
     style_neumorph: "Neumorph",
-    theme_system: "Same as the Mac",
+    theme_system: "Auto",
     thai_font: "Thai font",
     thai_font_looped: "IBM Plex Thai Looped",
     thai_font_plex: "IBM Plex Thai",
