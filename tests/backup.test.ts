@@ -38,7 +38,9 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
 
 vi.mock("@tauri-apps/plugin-opener", () => ({ openPath: async () => undefined }));
 
-const { backupTo, holdsOtherDatabase, moveDataTo, startupBackup } = await import("../src/backup");
+const { backupTo, holdsOtherDatabase, moveDataTo, startupBackup, upgradeBackup } = await import(
+  "../src/backup"
+);
 const { todayIso } = await import("../src/money");
 
 /** A Db that records every statement it is asked to run. */
@@ -138,5 +140,35 @@ describe("moving to a folder that already holds a database", () => {
     expect(await holdsOtherDatabase("/usb")).toBe(true);
     expect(await holdsOtherDatabase("/empty")).toBe(false);
     expect(await holdsOtherDatabase("/config")).toBe(false);
+  });
+});
+
+describe("upgradeBackup", () => {
+  const copy = () => `/config/backups/before-upgrade-v4-${todayIso()}.db`;
+
+  it("checkpoints, then copies the database aside under its own name", async () => {
+    await upgradeBackup(recordingDb(), 4);
+    expect(calls).toEqual([
+      "sql PRAGMA wal_checkpoint(TRUNCATE)",
+      `copy /config/okrotdee.db -> ${copy()}`,
+    ]);
+  });
+
+  it("keeps the first copy when a start cut short runs it again", async () => {
+    files.add("/config/backups");
+    files.add(copy());
+    await upgradeBackup(recordingDb(), 4);
+    expect(calls).toEqual([]);
+  });
+
+  it("survives the day's backup and the 30-copy pruning", async () => {
+    files.add("/config/backups");
+    files.add(copy());
+    for (let day = 1; day <= 31; day++) {
+      files.add(`/config/backups/okrotdee-2020-01-${String(day).padStart(2, "0")}.db`);
+    }
+    await startupBackup(recordingDb());
+    expect(files.has(copy())).toBe(true);
+    expect(calls.some((c) => c.endsWith(copy()))).toBe(false);
   });
 });

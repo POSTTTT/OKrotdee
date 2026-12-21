@@ -71,6 +71,26 @@ export async function startupBackup(db: Db): Promise<void> {
   }
 }
 
+/**
+ * Copy the database aside before an upgrade changes it. Named apart from the
+ * daily copies, so neither the day's later copy nor the 30-copy pruning ever
+ * replaces it. A start cut short mid-upgrade keeps the first copy, which is
+ * the one from before anything changed.
+ */
+export async function upgradeBackup(db: Db, fromVersion: number): Promise<void> {
+  const { database, backups } = await paths();
+  if (!(await exists(database))) return;
+  if (!(await exists(backups))) await mkdir(backups, { recursive: true });
+
+  const target = await join(backups, `before-upgrade-v${fromVersion}-${todayIso()}.db`);
+  if (await exists(target)) return;
+  await checkpoint(db);
+  await copyFile(database, target);
+  for (const suffix of SIDECARS) {
+    if (await exists(database + suffix)) await copyFile(database + suffix, target + suffix);
+  }
+}
+
 /** Copy the database somewhere the staff choose. Returns the path, or null. */
 export async function backupTo(db: Db): Promise<string | null> {
   const { database } = await paths();

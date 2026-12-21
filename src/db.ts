@@ -11,6 +11,7 @@ import { exists } from "@tauri-apps/plugin-fs";
 import { join } from "@tauri-apps/api/path";
 import { invoke } from "@tauri-apps/api/core";
 
+import { upgradeBackup } from "./backup";
 import { dataDir } from "./datadir";
 
 import {
@@ -204,6 +205,13 @@ async function openOnce(): Promise<Db> {
   const db = serialized(raw);
   // The only connection, so this holds for every query the app makes.
   await db.execute("PRAGMA foreign_keys = ON");
+
+  // The day's startup backup is taken after this, from the upgraded file, so
+  // an upgrade gets a copy of its own first. No copy, no upgrade.
+  const [{ user_version }] = await db.select<{ user_version: number }>("PRAGMA user_version");
+  const hasTables =
+    (await db.select("SELECT name FROM sqlite_master WHERE type = 'table' LIMIT 1")).length > 0;
+  if (hasTables && user_version < SCHEMA_VERSION) await upgradeBackup(db, user_version);
 
   await upgrade(db);
   return notifyingWrites(db);
