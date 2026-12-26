@@ -154,6 +154,7 @@ describe("clients", () => {
     const id = await createClient(db, foreign);
     expect(await getClient(db, id)).toMatchObject({ thai_id: null, passport_no: "AB1234567" });
     expect(await listClients(db, "ab-1234")).toHaveLength(1);
+    expect(await listClients(db, "-")).toHaveLength(0);
     await updateClient(db, id, { ...foreign, passport_no: "CD7654321" });
     expect((await getClient(db, id))?.passport_no).toBe("CD7654321");
   });
@@ -206,6 +207,7 @@ describe("clients", () => {
     await createClient(db, CLIENT);
     expect(await listClients(db, "Jaidee")).toHaveLength(1);
     expect(await listClients(db, "11017")).toHaveLength(1);
+    expect(await listClients(db, "1-1017-00207-26-9")).toHaveLength(1);
     expect(await listClients(db, "nobody")).toHaveLength(0);
   });
 

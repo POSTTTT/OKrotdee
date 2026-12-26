@@ -483,20 +483,29 @@ function searchWords(q: string | undefined): string[] {
   return (q ?? "").trim().split(/\s+/).filter(Boolean);
 }
 
+/** A word without its dashes; one of nothing but dashes stays, or it would match every row. */
+function undashed(word: string): string {
+  return word.replace(/-/g, "") || word;
+}
+
 /**
  * The same rule for a list already on screen: every word typed is found
  * somewhere in `text`, in any order and any case. A plate typed with spaces
- * ("1 กก 1234") still finds the joined spelling it is saved in.
+ * ("1 กก 1234") still finds the joined spelling it is saved in, and a number
+ * is found typed with dashes or without.
  */
 export function matchesSearch(text: string, q: string): boolean {
   const hay = text.toLowerCase();
-  return searchWords(q.toLowerCase()).every((w) => hay.includes(w));
+  const bare = hay.replace(/-/g, "");
+  return searchWords(q.toLowerCase()).every(
+    (w) => hay.includes(w) || bare.includes(undashed(w)),
+  );
 }
 
 export async function listClients(db: Db, q?: string): Promise<Client[]> {
   const words = searchWords(q);
   if (words.length) {
-    // A phone or passport is matched typed with dashes or without.
+    // A phone, Thai ID or passport is matched typed with dashes or without.
     const one =
       "(first_name LIKE ? ESCAPE '\\' OR last_name LIKE ? ESCAPE '\\'" +
       " OR nickname LIKE ? ESCAPE '\\' OR thai_id LIKE ? ESCAPE '\\'" +
@@ -508,8 +517,8 @@ export async function listClients(db: Db, q?: string): Promise<Client[]> {
         " ORDER BY first_name, last_name",
       words.flatMap((w) => {
         const like = contains(w);
-        const number = contains(w.replace(/-/g, ""));
-        return [like, like, like, like, number, number];
+        const number = contains(undashed(w));
+        return [like, like, like, number, number, number];
       }),
     );
   }

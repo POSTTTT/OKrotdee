@@ -75,6 +75,12 @@ describe("matchesSearch", () => {
     expect(matchesSearch(row, "กก1234")).toBe(true);
   });
 
+  it("finds a number typed with dashes or without", () => {
+    expect(matchesSearch("John AB1234567", "ab-1234")).toBe(true);
+    expect(matchesSearch("Somchai 081-234-5678", "0812345678")).toBe(true);
+    expect(matchesSearch(row, "-")).toBe(false);
+  });
+
   it("needs every word", () => {
     expect(matchesSearch(row, "Somchai Honda")).toBe(false);
   });
