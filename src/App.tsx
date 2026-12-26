@@ -25,12 +25,14 @@ import { errorMessage, logInfo, UNHANDLED } from "./errors";
 import Modal from "./Modal";
 import Updates, { UpdateNotes, VERSIONS } from "./pages/Updates";
 import UpdatePrompt from "./UpdatePrompt";
+import { useUpdate } from "./updateCheck";
 
 export default function App() {
   const { t } = useApp();
   const { pathname } = useLocation();
   const [settings, setSettings] = useState(false);
   const [rules, setRules] = useState(false);
+  const { update, asking, ask, dismiss } = useUpdate();
   // The version whose notes pop up on its first open, until closed.
   const [fresh, setFresh] = useState<string | null>(null);
   // An error no screen handled — a failed load, a button whose work threw —
@@ -64,6 +66,8 @@ export default function App() {
         rulesOpen={rules}
         onOpenRules={() => setRules(true)}
         onOpenSettings={() => setSettings(true)}
+        updateVersion={update?.version ?? null}
+        onOpenUpdate={ask}
       />
       <div className="app-content">
         <main>
@@ -120,7 +124,7 @@ export default function App() {
           <UpdateNotes version={fresh} sidebar />
         </Modal>
       )}
-      <UpdatePrompt />
+      {update && asking && <UpdatePrompt update={update} onClose={dismiss} />}
     </div>
   );
 }

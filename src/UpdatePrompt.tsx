@@ -1,32 +1,24 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { errorMessage } from "./errors";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { check, type Update } from "@tauri-apps/plugin-updater";
+import type { Update } from "@tauri-apps/plugin-updater";
 
 import Modal from "./Modal";
 import { backupTo } from "./backup";
 import { useApp } from "./context";
 
 /**
- * Asks once at startup whether to install a newer release. Offline, or with
- * no release yet, the check fails and the shop is not told: nothing is wrong
- * with the copy they have.
+ * Asks whether to install a newer release. "Later" leaves the button in the
+ * sidebar, which opens this again.
  */
-export default function UpdatePrompt() {
+export default function UpdatePrompt({ update, onClose }: { update: Update; onClose: () => void }) {
   const { db, t } = useApp();
-  const [update, setUpdate] = useState<Update | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Update now leads to a second step: a backup of the data, which the
   // update waits for. Where it was saved, once it is.
   const [backingUp, setBackingUp] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
-
-  useEffect(() => {
-    check().then(setUpdate, () => {});
-  }, []);
-
-  if (!update) return null;
 
   const install = async () => {
     setBusy(true);
@@ -53,7 +45,7 @@ export default function UpdatePrompt() {
 
   if (backingUp) {
     return (
-      <Modal onClose={() => setUpdate(null)} locked={busy}>
+      <Modal onClose={onClose} locked={busy}>
         <div className="flash alarm update-backup" role="alert">
           <h2>{t("update_backup_title")}</h2>
           <p>{t("update_backup_body")}</p>
@@ -75,7 +67,7 @@ export default function UpdatePrompt() {
               {t("update_backup_save")}
             </button>
           )}
-          <button type="button" className="ghost" disabled={busy} onClick={() => setUpdate(null)}>
+          <button type="button" className="ghost" disabled={busy} onClick={onClose}>
             {t("later")}
           </button>
         </div>
@@ -84,7 +76,7 @@ export default function UpdatePrompt() {
   }
 
   return (
-    <Modal onClose={() => setUpdate(null)} locked={busy}>
+    <Modal onClose={onClose} locked={busy}>
       <p className="ask">
         {busy
           ? t("updating")
@@ -96,7 +88,7 @@ export default function UpdatePrompt() {
         <button type="button" disabled={busy} onClick={() => setBackingUp(true)}>
           {t("update_now")}
         </button>
-        <button type="button" className="ghost" disabled={busy} onClick={() => setUpdate(null)}>
+        <button type="button" className="ghost" disabled={busy} onClick={onClose}>
           {t("later")}
         </button>
       </div>

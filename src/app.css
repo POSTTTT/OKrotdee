@@ -3584,6 +3584,13 @@ input, select, textarea { border-radius: var(--radius-sm); }
 .side-count { background: transparent; padding: 0 0.2rem; }
 .side-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); border-top: 0; }
 .side-settings-btn { display: inline-flex; gap: var(--s2); border: 0; }
+/* A newer release is ready: the one coloured button above Settings. */
+.rail-update,
+.rail-update:hover:not(.on),
+.side-foot .side-update,
+.side-foot .side-update:hover { background: var(--info-wash); color: var(--info); }
+.rail-update:hover:not(.on) { border-color: currentColor; }
+.side-update .side-count { margin-left: auto; color: inherit; }
 /* Four looks in one row: only the chosen one shows its name, the others
    are icons (their name shows on hover), so no label is cut short. */
 .theme-switch { display: flex; flex-wrap: nowrap; width: 100%; background: var(--paper-recess); border: 0; }

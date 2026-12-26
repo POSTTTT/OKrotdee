@@ -43,10 +43,15 @@ export default function Sidebar({
   rulesOpen,
   onOpenRules,
   onOpenSettings,
+  updateVersion,
+  onOpenUpdate,
 }: {
   rulesOpen: boolean;
   onOpenRules: () => void;
   onOpenSettings: () => void;
+  /** A newer release ready to install, or null while there is none. */
+  updateVersion: string | null;
+  onOpenUpdate: () => void;
 }) {
   const { db, t, lang, theme, setTheme } = useApp();
   // "Follow the Mac" has no button here; the look it gives now is marked.
@@ -284,6 +289,17 @@ export default function Sidebar({
 
         <span className="rail-spacer" />
 
+        {updateVersion && (
+          <button
+            type="button"
+            className="rail-btn rail-update"
+            onClick={onOpenUpdate}
+            title={`${t("update_available")} ${updateVersion}`}
+            aria-label={`${t("update_available")} ${updateVersion}`}
+          >
+            <Icon name="download" />
+          </button>
+        )}
         <button
           type="button"
           className="rail-btn"
@@ -454,6 +470,13 @@ export default function Sidebar({
                 </button>
               ))}
             </div>
+            {updateVersion && (
+              <button type="button" className="ghost side-settings-btn side-update" onClick={onOpenUpdate}>
+                <Icon name="download" size={14} />
+                {t("update_now")}
+                <span className="side-count">{updateVersion}</span>
+              </button>
+            )}
             <button type="button" className="ghost side-settings-btn" onClick={onOpenSettings}>
               <Icon name="settings" size={14} />
               {t("settings")}
