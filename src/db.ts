@@ -218,6 +218,16 @@ async function openOnce(): Promise<Db> {
 }
 
 /**
+ * A migration that ran on an earlier start fails again on this one: its column
+ * is already there, or already renamed. Any other failure (a locked, full or
+ * read-only file) is real, and would leave the app running without a column.
+ */
+function ignoreApplied(e: unknown): void {
+  const text = e instanceof Error ? e.message : String(e);
+  if (!/duplicate column name|no such column: "?times\b/i.test(text)) throw e;
+}
+
+/**
  * Bring a database of any earlier version up to this one. Exported so the
  * shop's own backups can be put through it in tests, the same way.
  */
@@ -250,7 +260,7 @@ export async function upgrade(db: Db): Promise<void> {
       for (const statement of MIGRATIONS.filter((m) =>
         /^ALTER TABLE \w+ (ADD|RENAME) COLUMN/.test(m),
       )) {
-        await db.execute(statement).catch(() => {});
+        await db.execute(statement).catch(ignoreApplied);
       }
       // Each step records its version as it finishes, so a start cut short
       // carries on from the step it stopped at instead of running the finished
@@ -275,7 +285,7 @@ export async function upgrade(db: Db): Promise<void> {
   // Columns added since. Run after the rebuilds, so a rebuilt table gets them
   // too; already applied on every start after the first.
   for (const statement of MIGRATIONS) {
-    await db.execute(statement).catch(() => {});
+    await db.execute(statement).catch(ignoreApplied);
   }
   await joinPlates(db);
 

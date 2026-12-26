@@ -1,8 +1,9 @@
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { statements } from "../src/db";
+import { statements, upgrade } from "../src/db";
 import { MIGRATIONS, REBUILDS, SCHEMA } from "../src/schema";
+import { memoryDb } from "./helpers";
 
 let db: Database.Database;
 
@@ -360,5 +361,23 @@ describe("an insurance row with only the police fine", () => {
       { amount: 100000, officer_amount: 50000 },
     ]);
     expect(() => fee("insurance", 0, 25000)).not.toThrow();
+  });
+});
+
+describe("a migration that fails", () => {
+  it("is ignored when it ran before, and reported when the file refused it", async () => {
+    const db = memoryDb();
+    await upgrade(db);
+    await expect(upgrade(db)).resolves.toBeUndefined();
+
+    const locked = {
+      ...db,
+      execute: async (sql: string, params?: unknown[]) => {
+        // The app's database plugin rejects with a string, not an Error.
+        if (sql.includes("ADD COLUMN passport_no")) throw "(code: 5) database is locked";
+        return db.execute(sql, params);
+      },
+    };
+    await expect(upgrade(locked)).rejects.toBe("(code: 5) database is locked");
   });
 });
