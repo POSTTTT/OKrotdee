@@ -820,6 +820,9 @@ dl.facts > div.rules dd {
 }
 dl.facts > div.rules dd span { font-weight: 400; color: var(--ink-soft); }
 dl.facts > div.rules dd b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+/* A long passport number breaks rather than leaving its card. Not for every
+   figure: a price split over two lines reads as another price. */
+dl.facts dd.passport { overflow-wrap: anywhere; }
 /* A free-text value (address, note) is prose, not a figure. */
 dl.facts dd.text { font-size: 0.95rem; font-weight: 400; letter-spacing: 0; }
 

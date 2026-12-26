@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS clients (
   last_name   TEXT NOT NULL,
   nickname    TEXT,
   thai_id     TEXT UNIQUE,
+  -- For a foreign client. Not unique: two countries can issue the same number.
+  passport_no TEXT,
   phone       TEXT,
   -- Where the client lives ("lo living" on the intake sheet).
   address     TEXT,
@@ -257,6 +259,7 @@ CREATE INDEX IF NOT EXISTS idx_contracts_car         ON contracts(car_id);
 export const MIGRATIONS = [
   "ALTER TABLE clients ADD COLUMN nickname TEXT",
   "ALTER TABLE clients ADD COLUMN lo_work TEXT",
+  "ALTER TABLE clients ADD COLUMN passport_no TEXT",
   // contract_fees allowed one row per type; fees replaces it. Never held data.
   "DROP TABLE IF EXISTS contract_fees",
   "ALTER TABLE fees ADD COLUMN officer_paid_on TEXT",

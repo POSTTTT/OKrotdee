@@ -130,6 +130,7 @@ const CLIENT = {
   last_name: "Jaidee",
   nickname: "Chai",
   thai_id: "1101700207269",
+  passport_no: null,
   phone: "0812345678",
   address: "Bangkok",
   lo_work: "Silom",
@@ -145,6 +146,16 @@ describe("clients", () => {
     expect(client?.thai_id).toBe("1101700207269");
     expect(client?.nickname).toBe("Chai");
     expect(client?.lo_work).toBe("Silom");
+  });
+
+  it("takes a passport instead of a Thai ID, and finds the client by it", async () => {
+    const db = memoryDb();
+    const foreign = { ...CLIENT, thai_id: null, passport_no: "AB1234567" };
+    const id = await createClient(db, foreign);
+    expect(await getClient(db, id)).toMatchObject({ thai_id: null, passport_no: "AB1234567" });
+    expect(await listClients(db, "ab-1234")).toHaveLength(1);
+    await updateClient(db, id, { ...foreign, passport_no: "CD7654321" });
+    expect((await getClient(db, id))?.passport_no).toBe("CD7654321");
   });
 
   it("stores a missing Thai ID as null", async () => {
@@ -1057,6 +1068,7 @@ describe("delete", () => {
     last_name: "B",
     nickname: null,
     thai_id: null,
+    passport_no: null,
     phone: null,
     address: null,
     lo_work: null,
@@ -1607,6 +1619,16 @@ describe("similarClients", () => {
   it("finds a phone in common, written either way", () => {
     const found = similarClients(saved, { first_name: "A", last_name: "B", phone: "0812345678" });
     expect(found.map((c) => c.id)).toEqual([1]);
+  });
+
+  it("finds the same passport, and never matches two clients without one", () => {
+    const two = [
+      { id: 1, first_name: "John", last_name: "Smith", phone: null, passport_no: "AB1234567" },
+      { id: 2, first_name: "Malee", last_name: "Rakthai", phone: null, passport_no: null },
+    ] as Client[];
+    const typed = { first_name: "Jon", last_name: "Smyth", phone: null };
+    expect(similarClients(two, { ...typed, passport_no: "AB1234567" }).map((c) => c.id)).toEqual([1]);
+    expect(similarClients(two, { ...typed, passport_no: null })).toEqual([]);
   });
 
   it("leaves out the client being edited and anyone unalike", () => {

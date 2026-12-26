@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { payment, thaiId, ValidationError } from "../src/validate";
+import { passportNo, payment, thaiId, ValidationError } from "../src/validate";
 
 describe("thaiId", () => {
   it("accepts a valid number", () => expect(thaiId("1101700207269")).toBe("1101700207269"));
@@ -16,6 +16,14 @@ describe("thaiId", () => {
 
   it("rejects non-digits", () =>
     expect(() => thaiId("110170020726X")).toThrow(ValidationError));
+});
+
+describe("passportNo", () => {
+  it("keeps capitals and digits, without spaces or dashes", () =>
+    expect(passportNo(" ab 123-4567 ")).toBe("AB1234567"));
+
+  it.each(["1234", "A".repeat(16), "AB12/4567", "กข1234567"])("rejects %s", (text) =>
+    expect(() => passportNo(text)).toThrow("err_passport_no"));
 });
 
 describe("payment", () => {

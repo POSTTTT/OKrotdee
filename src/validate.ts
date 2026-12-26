@@ -15,6 +15,17 @@ export function thaiId(value: string): string {
   return text;
 }
 
+/**
+ * Return the passport number in capitals without spaces or dashes, or throw.
+ * Every country has its own format, so only the characters and a sane length
+ * are checked.
+ */
+export function passportNo(value: string): string {
+  const text = value.replace(/[-\s]/g, "").toUpperCase();
+  if (!/^[A-Z0-9]{5,15}$/.test(text)) throw new ValidationError("err_passport_no");
+  return text;
+}
+
 /** Throw if a payment amount or date is not acceptable. */
 export function payment(amountSatang: number, paidOn: string, today: string): void {
   if (amountSatang <= 0) {

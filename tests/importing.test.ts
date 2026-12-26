@@ -80,6 +80,15 @@ describe("guessMapping", () => {
   it("ignores a unit in brackets, so older sheets still match", () => {
     expect(guessMapping(["เลขไมล์ (กม.)"], "cars", Object.values(LABELS))).toEqual({ mileage: 0 });
   });
+
+  it("knows the other names for a passport column, the field's own name first", () => {
+    const map = (...headers: string[]) =>
+      guessMapping(headers, "clients", Object.values(LABELS)).passport_no;
+    for (const h of ["Passport", "Passport No.", "พาสปอร์ต", "หมายเลขพาสปอร์ต", "เลขหนังสือเดินทาง"]) {
+      expect(map("x", h)).toBe(1);
+    }
+    expect(map("Passport", "Passport number")).toBe(1);
+  });
 });
 
 describe("prepare", () => {
@@ -98,6 +107,7 @@ describe("prepare", () => {
           first_name: "สมชาย",
           last_name: "ใจดี",
           thai_id: null,
+          passport_no: null,
           phone: "0812345678\n02-123-4567",
         }),
       },
@@ -106,6 +116,15 @@ describe("prepare", () => {
       { line: 3, error: "err_name_required" },
       { line: 4, error: "err_thai_id_checksum" },
     ]);
+  });
+
+  it("takes a client with only a passport", () => {
+    const rows = [["n", "passport"], ["John Smith", "ab 1234567"], ["Jane Doe", "?"]];
+    const { ready, errors } = prepare("clients", rows, { first_name: 0, passport_no: 1 });
+    expect(ready.map((r) => r.fields)).toEqual([
+      expect.objectContaining({ thai_id: null, passport_no: "AB1234567" }),
+    ]);
+    expect(errors).toEqual([{ line: 3, error: "err_passport_no" }]);
   });
 
   it("converts car years, money and dates", () => {
@@ -167,6 +186,7 @@ describe("importTwins", () => {
       last_name: "Jaidee",
       nickname: null,
       thai_id: null,
+      passport_no: null,
       phone,
       address: null,
       lo_work: null,

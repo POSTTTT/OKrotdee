@@ -120,9 +120,12 @@ export default function ClientDetail() {
       {editing && <ClientForm onClose={() => setEditing(false)} onSaved={load} />}
       {error && <p className="flash">{error}</p>}
       <dl className="facts">
+        {/* Either is enough. Both share a card, so the row stays at four. */}
         <div>
-          <dt>{t("thai_id")}</dt>
-          <dd>{client.thai_id ?? "-"}</dd>
+          <dt>{t(!client.passport_no ? "thai_id" : client.thai_id ? "thai_id_or_passport" : "passport_no")}</dt>
+          {client.thai_id && <dd>{client.thai_id}</dd>}
+          {client.passport_no && <dd className="passport">{client.passport_no}</dd>}
+          {!client.thai_id && !client.passport_no && <dd>-</dd>}
         </div>
         <div>
           <dt>{t("phone")}</dt>

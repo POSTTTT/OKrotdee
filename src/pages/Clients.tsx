@@ -68,7 +68,7 @@ export default function Clients() {
               <th>{t("last_name")}</th>
               <th>{t("phone")}</th>
               <th>{t("nickname")}</th>
-              <th>{t("thai_id")}</th>
+              <th>{t("thai_id_or_passport")}</th>
             </tr>
           </thead>
           <tbody>
@@ -87,7 +87,7 @@ export default function Clients() {
                   </span>
                 </td>
                 <td>{c.nickname ?? ""}</td>
-                <td>{c.thai_id ?? ""}</td>
+                <td>{[c.thai_id, c.passport_no].filter(Boolean).join(" / ")}</td>
               </RowLink>
             ))}
             {clients.length === 0 && (

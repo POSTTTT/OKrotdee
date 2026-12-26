@@ -314,6 +314,8 @@ export interface Client {
   last_name: string;
   nickname: string | null;
   thai_id: string | null;
+  /** A foreign client's passport, in capitals without spaces. */
+  passport_no: string | null;
   phone: string | null;
   /** Where the client lives. */
   address: string | null;
@@ -484,10 +486,11 @@ export function matchesSearch(text: string, q: string): boolean {
 export async function listClients(db: Db, q?: string): Promise<Client[]> {
   const words = searchWords(q);
   if (words.length) {
-    // A phone is matched on its digits, typed with dashes or without.
+    // A phone or passport is matched typed with dashes or without.
     const one =
       "(first_name LIKE ? ESCAPE '\\' OR last_name LIKE ? ESCAPE '\\'" +
       " OR nickname LIKE ? ESCAPE '\\' OR thai_id LIKE ? ESCAPE '\\'" +
+      " OR passport_no LIKE ? ESCAPE '\\'" +
       " OR REPLACE(REPLACE(phone, '-', ''), ' ', '') LIKE ? ESCAPE '\\')";
     return db.select<Client>(
       "SELECT * FROM clients WHERE " +
@@ -495,7 +498,8 @@ export async function listClients(db: Db, q?: string): Promise<Client[]> {
         " ORDER BY first_name, last_name",
       words.flatMap((w) => {
         const like = contains(w);
-        return [like, like, like, like, contains(w.replace(/-/g, ""))];
+        const number = contains(w.replace(/-/g, ""));
+        return [like, like, like, like, number, number];
       }),
     );
   }
@@ -507,13 +511,14 @@ export async function getClient(db: Db, id: number): Promise<Client | undefined>
 }
 
 /**
- * Saved clients who may be the same person: the same first and last name, or
- * a phone number in common. Only a warning, never a refusal: two people can
- * share a name, and a family can share a phone.
+ * Saved clients who may be the same person: the same first and last name, the
+ * same passport number, or a phone number in common. Only a warning, never a
+ * refusal: two people can share a name, a family can share a phone, and two
+ * countries can issue the same passport number.
  */
 export function similarClients(
   existing: Client[],
-  fields: Pick<ClientFields, "first_name" | "last_name" | "phone">,
+  fields: Pick<ClientFields, "first_name" | "last_name" | "phone" | "passport_no">,
   exceptId: number | null = null,
 ): Client[] {
   const name = (s: string) => s.trim().toLowerCase();
@@ -530,6 +535,7 @@ export function similarClients(
       c.id !== exceptId &&
       ((name(c.first_name) === name(fields.first_name) &&
         name(c.last_name) === name(fields.last_name)) ||
+        (!!fields.passport_no && c.passport_no === fields.passport_no) ||
         numbers(c.phone).some((p) => theirs.has(p))),
   );
 }
@@ -537,13 +543,14 @@ export function similarClients(
 export async function createClient(db: Db, fields: ClientFields): Promise<number> {
   return inTransaction(db, async (db) => {
     const { lastInsertId } = await db.execute(
-      "INSERT INTO clients (first_name, last_name, nickname, thai_id, phone," +
-        " address, lo_work, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO clients (first_name, last_name, nickname, thai_id, passport_no, phone," +
+        " address, lo_work, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [
         fields.first_name,
         fields.last_name,
         fields.nickname,
         fields.thai_id,
+        fields.passport_no,
         fields.phone,
         fields.address,
         fields.lo_work,
@@ -558,13 +565,14 @@ export async function createClient(db: Db, fields: ClientFields): Promise<number
 export async function updateClient(db: Db, id: number, fields: ClientFields): Promise<void> {
   return inTransaction(db, async (db) => {
     await db.execute(
-      "UPDATE clients SET first_name = ?, last_name = ?, nickname = ?, thai_id = ?," +
+      "UPDATE clients SET first_name = ?, last_name = ?, nickname = ?, thai_id = ?, passport_no = ?," +
         " phone = ?, address = ?, lo_work = ?, note = ? WHERE id = ?",
       [
         fields.first_name,
         fields.last_name,
         fields.nickname,
         fields.thai_id,
+        fields.passport_no,
         fields.phone,
         fields.address,
         fields.lo_work,

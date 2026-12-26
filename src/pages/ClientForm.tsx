@@ -14,7 +14,7 @@ import {
   updateClient,
   type Client,
 } from "../db";
-import { thaiId, ValidationError } from "../validate";
+import { passportNo, thaiId, ValidationError } from "../validate";
 import Icon from "../Icon";
 
 /**
@@ -62,6 +62,7 @@ export default function ClientForm({
       throw new ValidationError("err_name_required");
     }
     const idText = value("thai_id");
+    const passportText = value("passport_no");
     return {
       first_name,
       last_name,
@@ -69,6 +70,7 @@ export default function ClientForm({
       // An ID already on file is kept as it is: one saved by an older
       // version must not stop the staff correcting a phone number.
       thai_id: !idText ? null : idText === client?.thai_id ? idText : thaiId(idText),
+      passport_no: passportText && passportNo(passportText),
       phone:
         form
           .getAll("phone")
@@ -169,13 +171,23 @@ export default function ClientForm({
                 <span>{t("nickname")}</span>
                 <input name="nickname" defaultValue={client?.nickname ?? ""} />
               </label>
-              <label className="span-8">
+              <label className="span-4">
                 <span>{t("thai_id")}</span>
                 <input
                   name="thai_id"
                   className="mono-input"
                   inputMode="numeric"
                   defaultValue={client?.thai_id ?? ""}
+                />
+              </label>
+              <label className="span-4">
+                <span>{t("passport_no")}</span>
+                <input
+                  name="passport_no"
+                  className="mono-input"
+                  autoComplete="off"
+                  spellCheck={false}
+                  defaultValue={client?.passport_no ?? ""}
                 />
               </label>
               <div className="field span-12 phone-field">
@@ -245,6 +257,11 @@ export default function ClientForm({
                       {c.nickname && ` (${c.nickname})`}
                     </Link>
                     {c.phone && <small>{c.phone.split("\n").join(", ")}</small>}
+                    {c.passport_no && (
+                      <small>
+                        {t("passport_no")} {c.passport_no}
+                      </small>
+                    )}
                   </li>
                 ))}
               </ul>

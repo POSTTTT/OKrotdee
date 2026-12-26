@@ -17,13 +17,13 @@ import {
   type Client,
 } from "./db";
 import { toSatang } from "./money";
-import { thaiId } from "./validate";
+import { passportNo, thaiId } from "./validate";
 
 export type ImportKind = "clients" | "cars";
 
 /** The fields a column can be matched to, in the order the dialog lists them. */
 export const FIELDS: Record<ImportKind, string[]> = {
-  clients: ["first_name", "last_name", "nickname", "thai_id", "phone", "address", "lo_work", "note"],
+  clients: ["first_name", "last_name", "nickname", "thai_id", "passport_no", "phone", "address", "lo_work", "note"],
   cars: [
     "brand",
     "series",
@@ -36,6 +36,20 @@ export const FIELDS: Record<ImportKind, string[]> = {
     "asking_price",
     "insurance_expires_on",
     "note",
+  ],
+};
+
+/** Other headers shops write for a field, besides its name and labels. */
+const ALIASES: Record<string, string[]> = {
+  passport_no: [
+    "Passport",
+    "พาสปอร์ต",
+    "หมายเลขพาสปอร์ต",
+    "เลขที่พาสปอร์ต",
+    "หนังสือเดินทาง",
+    "เลขหนังสือเดินทาง",
+    "เลขที่หนังสือเดินทาง",
+    "หมายเลขหนังสือเดินทาง",
   ],
 };
 
@@ -68,7 +82,10 @@ export function readSheet(bytes: Uint8Array, fileName: string): string[][] {
     .filter((row) => row.some(Boolean));
 }
 
-/** Match a header to a field when it is the field's name or its label in either language. */
+/**
+ * Match a header to a field when it is the field's name, its label in either
+ * language, or another name for it, the first of those found winning.
+ */
 export function guessMapping(
   headers: string[],
   kind: ImportKind,
@@ -82,9 +99,11 @@ export function guessMapping(
       .replace(/\(.*?\)/g, "")
       .replace(/[\s._-]/g, "");
   for (const field of FIELDS[kind]) {
-    const names = [field, ...labels.map((l) => l[field])].filter(Boolean).map(norm);
-    const index = headers.findIndex((h) => names.includes(norm(h)));
-    if (index >= 0) mapping[field] = index;
+    const names = [field, ...labels.map((l) => l[field]), ...(ALIASES[field] ?? [])]
+      .filter(Boolean)
+      .map(norm);
+    const index = names.map((n) => headers.findIndex((h) => norm(h) === n)).find((i) => i >= 0);
+    if (index !== undefined) mapping[field] = index;
   }
   return mapping;
 }
@@ -140,12 +159,14 @@ function toClient(cell: (f: string) => string | null): ClientFields {
   if (first && !last && /\s/.test(first)) [first, last] = first.split(/\s+(.*)/);
   if (!first || !last) throw new Error("err_name_required");
   const id = cell("thai_id");
+  const passport = cell("passport_no");
   const phone = cell("phone");
   return {
     first_name: first,
     last_name: last,
     nickname: cell("nickname"),
     thai_id: id ? thaiId(id) : null,
+    passport_no: passport ? passportNo(passport) : null,
     phone: phone ? phones(phone) : null,
     address: cell("address"),
     lo_work: cell("lo_work"),

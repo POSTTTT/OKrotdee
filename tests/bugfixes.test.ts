@@ -58,6 +58,7 @@ const CLIENT = {
   last_name: "Jaidee",
   nickname: null,
   thai_id: null,
+  passport_no: null,
   phone: null,
   address: null,
   lo_work: null,

@@ -17,6 +17,7 @@ export const ERROR_CODES: Record<string, string> = {
   err_thai_id_taken: "E1004",
   err_client_has_contracts: "E1005",
   err_client_already_on_contract: "E1006",
+  err_passport_no: "E1007",
   // 2xxx cars
   err_brand_required: "E2001",
   err_plate_taken: "E2002",
