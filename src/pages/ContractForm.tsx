@@ -31,6 +31,14 @@ import RulesForm from "../RulesForm";
 import { contractTerms, signers } from "../validate";
 import Icon from "../Icon";
 
+/** A client as a row to pick; the ID numbers are searched but not shown. */
+const clientItem = (c: Client) => ({
+  id: c.id,
+  text: `${c.first_name} ${c.last_name}`,
+  sub: [c.nickname, ...phoneList(c.phone)].filter(Boolean).join(" · ") || null,
+  search: [c.thai_id, c.passport_no].filter(Boolean).join(" "),
+});
+
 export default function ContractForm() {
   const { db, t } = useApp();
   const navigate = useNavigate();
@@ -221,11 +229,7 @@ export default function ContractForm() {
               value={clientId}
               onPick={setClientId}
               locked={previous !== null}
-              items={clients.map((c) => ({
-                id: c.id,
-                text: `${c.first_name} ${c.last_name}`,
-                sub: [c.nickname, ...phoneList(c.phone)].filter(Boolean).join(" · ") || null,
-              }))}
+              items={clients.map(clientItem)}
             />
             <span className="arrow" aria-hidden="true">
               <Icon name="arrow" size={18} />
@@ -257,11 +261,7 @@ export default function ContractForm() {
                   items={clients
                     // Nobody signs twice: not the main client, not another row.
                     .filter((c) => c.id === id || (c.id !== clientId && !coIds.includes(c.id)))
-                    .map((c) => ({
-                      id: c.id,
-                      text: `${c.first_name} ${c.last_name}`,
-                      sub: [c.nickname, ...phoneList(c.phone)].filter(Boolean).join(" · ") || null,
-                    }))}
+                    .map(clientItem)}
                 />
                 <button
                   type="button"

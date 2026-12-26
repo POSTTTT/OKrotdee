@@ -7,9 +7,11 @@ import { matchesSearch } from "./db";
 
 interface PickerItem {
   id: number;
-  /** What the row reads as, and what a search is matched against. */
+  /** What the row reads as. A search is matched against it, `sub` and `search`. */
   text: string;
   sub?: string | null;
+  /** Found by the search too, but not shown on the row. */
+  search?: string;
 }
 
 /**
@@ -46,7 +48,7 @@ export default function Picker({
   const chosen = items.find((i) => i.id === value);
 
   const shown = q.trim()
-    ? items.filter((i) => matchesSearch(`${i.text} ${i.sub ?? ""}`, q))
+    ? items.filter((i) => matchesSearch(`${i.text} ${i.sub ?? ""} ${i.search ?? ""}`, q))
     : items;
 
   return (
