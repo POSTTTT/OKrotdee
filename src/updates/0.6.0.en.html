@@ -1,0 +1,63 @@
+<h2>System addition</h2>
+<ol>
+  <li>
+    <img src="/updates/0.6.0/passport.en.png" alt="" />
+    <h3>Passport number for foreign clients</h3>
+    <ul>
+      <li>A client can have a Thai ID, a passport number, or both; neither one is required</li>
+      <li>5 to 15 English letters and digits; spaces and dashes are taken out and letters become capitals</li>
+      <li>Shown in the client list and on the client's page</li>
+    </ul>
+  </li>
+  <li>
+    <img src="/updates/0.6.0/duplicate.en.png" alt="" />
+    <h3>Warns when a passport number is already saved</h3>
+    <ul>
+      <li>The warning shows the client who has that number</li>
+      <li>If it is a different person, press Save anyway: two countries can use the same number</li>
+    </ul>
+  </li>
+  <li>
+    <img src="/updates/0.6.0/picker.en.png" alt="" />
+    <h3>Find a client by Thai ID or passport in a new contract</h3>
+    <ul>
+      <li>Type the number in the search box when picking the client or a co-signer</li>
+    </ul>
+  </li>
+  <li>
+    <h3>Import passport numbers from a file</h3>
+    <ul>
+      <li>A column named Passport, Passport number or เลขพาสปอร์ต, among others, is matched for you</li>
+    </ul>
+  </li>
+</ol>
+
+<h2>Bug fix</h2>
+<ol>
+  <li>
+    <h3>Search with dashes</h3>
+    <ul>
+      <li>A Thai ID, passport or phone number is found whether it is typed with dashes or without</li>
+      <li>Searching for only "-" no longer lists every client with a phone number</li>
+    </ul>
+  </li>
+  <li>
+    <h3>Problems while preparing the data are reported</h3>
+    <ul>
+      <li>If the database cannot be updated when the program opens, such as when the file is locked, the program says so instead of carrying on</li>
+    </ul>
+  </li>
+</ol>
+
+<section class="caution">
+  <h2>Caution</h2>
+  <ol>
+    <li>
+      <h3>Back up before updating</h3>
+      <ul>
+        <li>Settings &gt; Data &gt; Backup now</li>
+        <li>Clients already saved stay as they are, with the passport number left empty</li>
+      </ul>
+    </li>
+  </ol>
+</section>
