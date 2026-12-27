@@ -196,6 +196,33 @@ describe("corrections", () => {
     expect(await now()).toBe(42100);
   });
 
+  it("leaves a car never read before with no mileage once its only reading is deleted", async () => {
+    await createCar(db, { ...CAR, plate_number: "2กก1", mileage: null });
+    const car = async () => (await getCar(db, 2))!.mileage;
+
+    await addMileage(db, 2, 5000);
+    await deleteCarEvent(db, (await carEvents(db, 2)).at(-1)!.id);
+    expect(await car()).toBeNull();
+
+    const deleted = await createContract(db, { ...CONTRACT, car_id: 2, mileage_out: 5000 });
+    await deleteContract(db, deleted);
+    expect(await car()).toBeNull();
+
+    const undone = await createContract(db, { ...CONTRACT, car_id: 2 });
+    await refinanceContract(db, undone, 5000);
+    await undoRefinance(db, undone);
+    expect(await car()).toBeNull();
+  });
+
+  it("undoing a refinance with no reading leaves the car's mileage alone", async () => {
+    const id = await createContract(db, CONTRACT);
+    // A car whose mileage was saved by an older version, which kept no history.
+    await db.execute("UPDATE car_events SET mileage_to = NULL WHERE car_id = 1");
+    await refinanceContract(db, id);
+    await undoRefinance(db, id);
+    expect(await now()).toBe(42100);
+  });
+
   it("an update is in the history, not among the notes", async () => {
     await addMileage(db, 1, 43000, "Service: oil");
     expect((await carEvents(db, 1)).at(-1)).toMatchObject({ note: "Service: oil" });
@@ -245,7 +272,8 @@ describe("upgrading a database from before the history", () => {
     expect(raw.pragma("foreign_key_check")).toEqual([]);
 
     expect((await carEvents(db, 1))[0]).toMatchObject({ event_date: "", mileage_to: 42100 });
-    expect(await carMileageState(db, 1)).toEqual({ updatedOn: "", pendingContract: null });
+    // Dated by the running contract, which went out with it; the undated entry is older.
+    expect(await carMileageState(db, 1)).toEqual({ updatedOn: "2025-01-01", pendingContract: null });
     expect((await getContract(db, 1))!.mileage_out).toBe(42100);
 
     expect(await carEvents(db, 2)).toHaveLength(0);

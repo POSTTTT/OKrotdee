@@ -1028,13 +1028,20 @@ export async function fillReturnMileage(
 }
 
 /**
- * The car's mileage is the last reading in its history. Read in the order
- * written: a day can be corrected or unknown. With no reading left it stays.
+ * Readings, last first, in the order written: a day can be corrected. The
+ * undated one an upgrade adds is the mileage from before there was a history,
+ * so it is the oldest whatever its id.
+ */
+const LAST_READING_FIRST = " ORDER BY event_date <> '' DESC, id DESC";
+
+/**
+ * The car's mileage is the last reading in its history, and none when that was
+ * the only one. Call it after a reading was changed or taken away.
  */
 async function syncCarMileage(db: Db, carId: number): Promise<void> {
   await db.execute(
-    "UPDATE cars SET mileage = COALESCE((SELECT mileage_to FROM car_events" +
-      " WHERE car_id = cars.id AND mileage_to IS NOT NULL ORDER BY id DESC LIMIT 1), mileage)" +
+    "UPDATE cars SET mileage = (SELECT mileage_to FROM car_events" +
+      ` WHERE car_id = cars.id AND mileage_to IS NOT NULL${LAST_READING_FIRST} LIMIT 1)` +
       " WHERE id = ?",
     [carId],
   );
@@ -1050,7 +1057,7 @@ export interface MileageState {
 export async function carMileageState(db: Db, carId: number): Promise<MileageState> {
   const rows = await db.select<CarEvent>(
     "SELECT * FROM car_events WHERE car_id = ? AND (mileage_to IS NOT NULL OR mileage_skipped = 1)" +
-      " ORDER BY id DESC",
+      LAST_READING_FIRST,
     [carId],
   );
   return {
@@ -1940,7 +1947,7 @@ export async function undoRefinance(db: Db, contractId: number): Promise<void> {
     await setCarStatus(db, contract.car_id, "on_contract");
     await removeContractEvent(db, contractId, "refinanced");
     // A reading typed with the refinancing went with its entry.
-    await syncCarMileage(db, contract.car_id);
+    if (contract.mileage_in != null) await syncCarMileage(db, contract.car_id);
   });
 }
 
