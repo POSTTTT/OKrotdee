@@ -28,7 +28,8 @@ import {
 import { formatBaht, generateSchedule, outstanding, toSatang, type Rules } from "../money";
 import Modal from "../Modal";
 import RulesForm from "../RulesForm";
-import { contractTerms, signers } from "../validate";
+import { contractTerms, mileage, signers } from "../validate";
+import { MileageField, validMileage } from "../Mileage";
 import Icon from "../Icon";
 
 /** A client as a row to pick; the ID numbers are searched but not shown. */
@@ -55,6 +56,12 @@ export default function ContractForm() {
   // whoever happened to be first in the list is worse than an empty field.
   const [clientId, setClientId] = useState<number | null>(null);
   const [carId, setCarId] = useState<number | null>(null);
+  // The odometer as the car goes out, from its record until typed over.
+  const [mileageOut, setMileageOut] = useState("");
+  const car = cars.find((c) => c.id === carId);
+  useEffect(() => {
+    setMileageOut(car?.mileage != null ? car.mileage.toLocaleString("en-US") : "");
+  }, [car]);
   // One entry per co-signer on the paperwork, each picked the same way.
   const [coIds, setCoIds] = useState<(number | null)[]>([]);
   // One contract per click: a second click while the write is in flight would
@@ -133,6 +140,7 @@ export default function ContractForm() {
       // What ties the new contract to the one it replaces, so the list can
       // show the two together.
       refinanced_from: previousId,
+      mileage_out: mileage(mileageOut),
     };
     if (!fields.client_id || !fields.car_id) throw new Error("err_choose_client_car");
     contractTerms(fields);
@@ -212,6 +220,11 @@ export default function ContractForm() {
         className="form-shell contract-shell"
         id="contract-form"
         onSubmit={onSubmit}
+        check={async () => {
+          const ok = validMileage(mileageOut);
+          setError(ok ? null : t("err_mileage"));
+          return ok;
+        }}
         // A preview only draws the schedule; it saves nothing.
         skip={(event) => ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === "preview"}
       >
@@ -273,6 +286,19 @@ export default function ContractForm() {
                 </button>
               </span>
             ))}
+            {car && (
+              <div className="mileage-out">
+                <MileageField
+                  label={t("mileage_out")}
+                  optional
+                  value={mileageOut}
+                  onChange={setMileageOut}
+                  unit={car.mileage_unit}
+                  last={car.mileage}
+                  hint={car.mileage != null ? t("mileage_prefill_hint") : undefined}
+                />
+              </div>
+            )}
             <button type="button" className="ghost add-more" onClick={() => setCoIds([...coIds, null])}>
               <Icon name="plus" size={13} />
               {t("add_co_signer")}

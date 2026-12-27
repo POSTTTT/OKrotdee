@@ -18,7 +18,7 @@ import {
   type CarStatus,
 } from "../db";
 import { PROVINCES, findProvinces, joinPlate, splitPlate } from "../provinces";
-import { modelYear, ValidationError } from "../validate";
+import { mileage as readMileage, modelYear, ValidationError } from "../validate";
 
 const STATUSES: CarStatus[] = ["available", "on_contract", "sold", "repossessed"];
 
@@ -59,8 +59,7 @@ export default function CarForm({
     const brand = text("brand");
     if (!brand) throw new Error("err_brand_required");
     const year = modelYear(text("model_year"), new Date().getFullYear());
-    const mileage = text("mileage")?.replace(/,/g, "") ?? null;
-    if (mileage !== null && !/^\d+$/.test(mileage)) throw new Error("err_mileage");
+    const mileage = readMileage(text("mileage") ?? "");
     return { brand, year, mileage };
   };
   const reader = (form: FormData) => (key: string) =>
@@ -92,7 +91,7 @@ export default function CarForm({
         plate_number: joinPlate(text("plate_number"), text("plate_province")),
         model_year: year,
         color: text("color"),
-        mileage: mileage === null ? null : Number(mileage),
+        mileage,
         mileage_unit: text("mileage_unit") === "mi" ? ("mi" as const) : ("km" as const),
         insurance_expires_on: text("insurance_expires_on"),
         // Not on the form; carried through so an edit does not erase what an

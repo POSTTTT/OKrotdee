@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import ConfirmButton from "./ConfirmButton";
@@ -37,6 +37,7 @@ export default function Timeline({
   onSave,
   onDelete,
   addTypes = ["note"],
+  detail,
 }: {
   /** The heading over the log, repeated on the larger view of it. */
   title: string;
@@ -53,6 +54,8 @@ export default function Timeline({
     label: string | null,
   ) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
+  /** What else to show of an entry, beside its kind. */
+  detail?: (id: number) => ReactNode;
 }) {
   const { lang, t, newestFirst } = useApp();
   const [busy, setBusy] = useState(false);
@@ -104,7 +107,8 @@ export default function Timeline({
             <li key={e.id} className={fresh.has(e.id) ? "fresh" : undefined}>
               <span className="when">
                 <strong>{parts(e.event_date)?.day ?? ""}</strong>
-                <small>{monthYear(e.event_date, lang)}</small>
+                {/* A mileage from before readings were dated has no day. */}
+                <small>{e.event_date ? monthYear(e.event_date, lang) : t("mileage_no_date")}</small>
               </span>
               <span className="rail">
                 <span className={`dot ${e.type}`} />
@@ -121,7 +125,7 @@ export default function Timeline({
                         aria-label={t("note_kind")}
                         value={editType}
                         onChange={setEditType}
-                        options={(e.contract_id ? [e.type] : [...new Set([e.type, ...addTypes, CUSTOM])]).map((v) => ({
+                        options={(e.contract_id || e.type === "mileage_update" ? [e.type] : [...new Set([e.type, ...addTypes, CUSTOM])]).map((v) => ({
                           value: v,
                           label: t(v === CUSTOM ? "type_custom" : v),
                         }))}
@@ -189,6 +193,7 @@ export default function Timeline({
                           {contractLabel(e.contract_id) ?? `#${e.contract_id}`}
                         </Link>
                       )}
+                      {detail?.(e.id)}
                       {!e.fixed && (
                         <span className="row-end">
                           <button

@@ -15,6 +15,8 @@ import { phoneList } from "../phone";
 import RulesForm from "../RulesForm";
 import ConfirmButton from "../ConfirmButton";
 import Menu from "../Menu";
+import { MileageDialog, MileageField, MileageRun, validMileage } from "../Mileage";
+import { mileage } from "../validate";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
 import {
@@ -34,6 +36,7 @@ import {
   downFeeFine,
   feePayments,
   feeSchedule,
+  getCar,
   getContract,
   installmentsFor,
   lateFeePayments,
@@ -45,6 +48,7 @@ import {
   repossessContract,
   setContractRules,
   syncContractStatus,
+  type Car,
   type Client,
   type Fee,
   type FeeSchedulePart,
@@ -113,6 +117,11 @@ export default function ContractDetail() {
   const [coClients, setCoClients] = useState<Client[]>([]);
   const [showCo, setShowCo] = useState(false);
   const [editRules, setEditRules] = useState(false);
+  const [car, setCar] = useState<Car | undefined>();
+  // The odometer typed into the question that ends the contract.
+  const [endMileage, setEndMileage] = useState("");
+  // The pop-up for a return reading that was left for later.
+  const [recording, setRecording] = useState(false);
   const [ruleChanges, setRuleChanges] = useState<RuleChange[]>([]);
   // The contract written to replace this one, when it was refinanced, and the
   // day that happened.
@@ -164,6 +173,7 @@ export default function ContractDetail() {
     setRefinancedDate(await refinancedOn(db, contractId));
     setPlace(await chainPosition(db, contractId));
     setLocked(await contractLocked(db, contractId));
+    if (found) setCar(await getCar(db, found.car_id));
     // Last, so the page first shows with every figure in place: set first, it
     // drew once per read, and the bar's status changed width as they came in.
     setContract(found ?? null);
@@ -184,6 +194,27 @@ export default function ContractDetail() {
     setHistory(which === "history");
     setDrawer(which === "pay");
   };
+
+  // Ending a contract asks for the odometer, in the same question.
+  const unit = contract.mileage_unit ?? "km";
+  const askMileage = (stays: boolean) => ({
+    onOpen: () => setEndMileage(""),
+    blocked: !validMileage(endMileage),
+    extra: (
+      <div className="form-shell mileage-ask">
+        <MileageField
+          label={t(stays ? "mileage_now" : "mileage_return")}
+          optional
+          value={endMileage}
+          onChange={setEndMileage}
+          unit={unit}
+          last={contract.mileage_out ?? car?.mileage}
+          sinceOut={contract.mileage_out != null}
+          hint={t(stays ? "mileage_now_hint" : "mileage_return_hint")}
+        />
+      </div>
+    ),
+  });
 
   const today = todayIso();
   // Each installment is fined under the rules of the day it fell due; the
@@ -351,8 +382,9 @@ export default function ContractDetail() {
                 question={t("confirm_refinance")}
                 className=""
                 confirmLabel={t("refinance")}
+                {...askMileage(true)}
                 onConfirm={async () => {
-                  await refinanceContract(db, contract.id);
+                  await refinanceContract(db, contract.id, mileage(endMileage));
                   navigate(`/contracts/new?from=${contract.id}`);
                 }}
               >
@@ -363,8 +395,9 @@ export default function ContractDetail() {
                 question={t("confirm_repossess")}
                 className="danger"
                 confirmLabel={t("mark_repossessed")}
+                {...askMileage(false)}
                 onConfirm={async () => {
-                  await repossessContract(db, contract.id);
+                  await repossessContract(db, contract.id, mileage(endMileage));
                   await load();
                 }}
               >
@@ -376,8 +409,9 @@ export default function ContractDetail() {
                 question={t("confirm_cancel")}
                 className="ghost"
                 confirmLabel={t("cancel_contract")}
+                {...askMileage(false)}
                 onConfirm={async () => {
-                  await cancelContract(db, contract.id);
+                  await cancelContract(db, contract.id, mileage(endMileage));
                   await load();
                 }}
               >
@@ -446,14 +480,33 @@ export default function ContractDetail() {
             })()}
           </div>
         </div>
-        <div className={downOwing <= 0 ? "settled" : "owing"}>
-          <dt>{t("down_payment")}</dt>
-          <dd>
-            <Link to={`/contracts/${contract.id}/fees/down`} onClick={open("down")}>{formatBaht(downCharged)}</Link>
-          </dd>
-          <dd className="sub">
-            {downOwing > 0 ? `${t("balance")} ${formatBaht(downOwing)}` : t("PAID")}
-          </dd>
+        <div className="stacked">
+          <div className={downOwing <= 0 ? "settled" : "owing"}>
+            <dt>{t("down_payment")}</dt>
+            <dd>
+              <Link to={`/contracts/${contract.id}/fees/down`} onClick={open("down")}>{formatBaht(downCharged)}</Link>
+            </dd>
+            <dd className="sub">
+              {downOwing > 0 ? `${t("balance")} ${formatBaht(downOwing)}` : t("PAID")}
+            </dd>
+          </div>
+          <div className={contract.mileage_skipped ? "waiting" : ""}>
+            <dt>{t("mileage")}</dt>
+            <dd>
+              <MileageRun out={contract.mileage_out} back={contract.mileage_in} unit={unit} stacked />
+            </dd>
+            {contract.mileage_skipped ? (
+              <dd className="sub">
+                {t("mileage_skipped")} ·{" "}
+                <button type="button" className="linklike" onClick={() => setRecording(true)}>
+                  {t("mileage_record")}
+                </button>
+              </dd>
+            ) : (
+              contract.status === "active" &&
+              contract.mileage_out != null && <dd className="sub">{t("mileage_with_client")}</dd>
+            )}
+          </div>
         </div>
         {/* Installment fines first; the down payment's fine below them. */}
         <div className="stacked">
@@ -512,6 +565,14 @@ export default function ContractDetail() {
         </div>
       </dl>
 
+      {recording && car && (
+        <MileageDialog
+          car={car}
+          contract={contract}
+          onClose={() => setRecording(false)}
+          onSaved={load}
+        />
+      )}
       {/* One record holds both fees, but each is paid and falls due on its own,
           so each gets its own table, side by side in one frame. Edit opens the
           record; delete takes away only that table's half. A closed contract

@@ -45,6 +45,9 @@ export default function ConfirmButton({
   ariaLabel,
   title,
   confirmLabel,
+  extra,
+  blocked = false,
+  onOpen,
 }: {
   question: string;
   onConfirm: () => void | Promise<void>;
@@ -54,6 +57,12 @@ export default function ConfirmButton({
   ariaLabel?: string;
   title?: string;
   confirmLabel?: ReactNode;
+  /** Something to fill in with the answer, under the question. */
+  extra?: ReactNode;
+  /** While set, the answer cannot be given: what is filled in is not valid. */
+  blocked?: boolean;
+  /** Told as the question opens, to start `extra` afresh. */
+  onOpen?: () => void;
 }) {
   const { t } = useApp();
   const [asking, setAsking] = useState(false);
@@ -118,6 +127,7 @@ export default function ConfirmButton({
         // Rows that open on click should not also open while being asked.
         onClick={(event) => {
           event.stopPropagation();
+          onOpen?.();
           setAsking(true);
         }}
       >
@@ -142,8 +152,10 @@ export default function ConfirmButton({
                 </span>
                 <p className="ask">{question}</p>
               </div>
+              {extra}
               <button
                 type="button"
+                disabled={blocked}
                 className={`hold-btn${holding ? " holding" : ""}${progress >= 0.42 ? " half" : ""}`}
                 onPointerDown={(event) => {
                   event.stopPropagation();
@@ -204,9 +216,11 @@ export default function ConfirmButton({
           ) : (
             <>
               <p className="ask">{question}</p>
+              {extra}
               <div className="toolbar">
                 <button
                   type="button"
+                  disabled={blocked}
                   className={className === "" ? "" : "danger"}
                   onClick={async (event) => {
                     event.stopPropagation();

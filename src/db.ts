@@ -357,6 +357,12 @@ export interface ContractRow {
   down_fee_percent: number | null;
   /** The day a repossessed, cancelled or refinanced contract ended; null while it runs. */
   closed_on?: string | null;
+  /** The odometer as the car went out, and as it came back; null when not read. */
+  mileage_out?: number | null;
+  mileage_in?: number | null;
+  /** 1 when the car came back and the reading was left for later. */
+  mileage_skipped?: number | null;
+  mileage_unit?: MileageUnit;
   first_name?: string;
   last_name?: string;
   brand?: string;
@@ -784,7 +790,8 @@ async function logNotes(db: Db, log: NoteLog, ownerId: number) {
       // contract writes its own entries).
       ` WHERE ${log.owner} = ? AND contract_id IS NULL AND (note IS NOT NULL OR title IS NOT NULL)` +
       // The car form writes a status change with words of its own; not a note.
-      " AND type <> 'status_changed'" +
+      // An odometer reading, too, carries its reason and is no note.
+      " AND type NOT IN ('status_changed', 'mileage_update')" +
       " ORDER BY event_date DESC, id DESC",
     [ownerId],
   );
@@ -883,6 +890,10 @@ export interface CarEvent {
   note: string | null;
   title: string | null;
   label: string | null;
+  /** The odometer read at this event, and what it read before. */
+  mileage_from: number | null;
+  mileage_to: number | null;
+  mileage_skipped: number;
 }
 
 /**
@@ -946,12 +957,98 @@ export async function addCarEvent(
   note: string | null = null,
   /** A name staff gave the entry, shown in place of its kind. */
   label: string | null = null,
+  /** The odometer read as it happened. One read becomes the car's mileage. */
+  mileage: { from?: number | null; to?: number | null; skipped?: boolean } = {},
 ): Promise<void> {
+  const to = mileage.to ?? null;
+  if (to !== null) checkMileage(to);
   await db.execute(
-    "INSERT INTO car_events (car_id, event_date, type, contract_id, note, label)" +
-      " VALUES (?, ?, ?, ?, ?, ?)",
-    [carId, eventDate, type, contractId, note, label],
+    "INSERT INTO car_events (car_id, event_date, type, contract_id, note, label," +
+      " mileage_from, mileage_to, mileage_skipped) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [
+      carId,
+      eventDate,
+      type,
+      contractId,
+      note,
+      label,
+      to === null ? null : (mileage.from ?? null),
+      to,
+      mileage.skipped ? 1 : 0,
+    ],
   );
+  if (to !== null) await db.execute("UPDATE cars SET mileage = ? WHERE id = ?", [to, carId]);
+}
+
+function checkMileage(reading: number): void {
+  if (!Number.isSafeInteger(reading) || reading < 0) throw new Error("err_mileage");
+}
+
+/** Log an odometer reading taken outside a contract. */
+export async function addMileage(
+  db: Db,
+  carId: number,
+  reading: number,
+  note: string | null = null,
+): Promise<void> {
+  return inTransaction(db, async (db) => {
+    const car = await getCar(db, carId);
+    await addCarEvent(db, carId, todayIso(), "mileage_update", null, note, null, {
+      from: car?.mileage,
+      to: reading,
+    });
+  });
+}
+
+/** Fill in the reading left for later when a contract's car came back. */
+export async function fillReturnMileage(
+  db: Db,
+  contractId: number,
+  reading: number,
+): Promise<void> {
+  checkMileage(reading);
+  return inTransaction(db, async (db) => {
+    const contract = await getContract(db, contractId);
+    if (!contract) throw new Error("err_no_such_contract");
+    await db.execute(
+      "UPDATE car_events SET mileage_from = ?, mileage_to = ?, mileage_skipped = 0" +
+        " WHERE contract_id = ? AND mileage_skipped = 1",
+      [contract.mileage_out ?? null, reading, contractId],
+    );
+    await syncCarMileage(db, contract.car_id);
+  });
+}
+
+/**
+ * The car's mileage is the last reading in its history. Read in the order
+ * written: a day can be corrected or unknown. With no reading left it stays.
+ */
+async function syncCarMileage(db: Db, carId: number): Promise<void> {
+  await db.execute(
+    "UPDATE cars SET mileage = COALESCE((SELECT mileage_to FROM car_events" +
+      " WHERE car_id = cars.id AND mileage_to IS NOT NULL ORDER BY id DESC LIMIT 1), mileage)" +
+      " WHERE id = ?",
+    [carId],
+  );
+}
+
+export interface MileageState {
+  /** The day of the last reading: "" when it is not known, null with no reading. */
+  updatedOn: string | null;
+  /** The contract the car came back from unread, until any newer reading. */
+  pendingContract: number | null;
+}
+
+export async function carMileageState(db: Db, carId: number): Promise<MileageState> {
+  const rows = await db.select<CarEvent>(
+    "SELECT * FROM car_events WHERE car_id = ? AND (mileage_to IS NOT NULL OR mileage_skipped = 1)" +
+      " ORDER BY id DESC",
+    [carId],
+  );
+  return {
+    updatedOn: rows.find((e) => e.mileage_to !== null)?.event_date ?? null,
+    pendingContract: rows[0]?.mileage_skipped ? rows[0].contract_id : null,
+  };
 }
 
 export async function createCar(db: Db, fields: CarFields): Promise<number> {
@@ -963,7 +1060,9 @@ export async function createCar(db: Db, fields: CarFields): Promise<number> {
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'available', ?)",
       [...CAR_VALUES(fields), nowIso()],
     );
-    await addCarEvent(db, lastInsertId, todayIso(), "acquired");
+    await addCarEvent(db, lastInsertId, todayIso(), "acquired", null, null, null, {
+      to: fields.mileage,
+    });
     return lastInsertId;
   });
 }
@@ -976,6 +1075,7 @@ export async function updateCar(
   statusChange?: { status: CarStatus; note: string },
 ): Promise<void> {
   return inTransaction(db, async (db) => {
+    const before = await getCar(db, id);
     await db.execute(
       "UPDATE cars SET brand = ?, series = ?, model_year = ?, color = ?," +
         " plate_number = ?, registration_no = ?, chassis_no = ?, mileage = ?," +
@@ -983,6 +1083,12 @@ export async function updateCar(
         " WHERE id = ?",
       [...CAR_VALUES(fields), id],
     );
+    if (fields.mileage !== null && fields.mileage !== before?.mileage) {
+      await addCarEvent(db, id, todayIso(), "mileage_update", null, null, null, {
+        from: before?.mileage,
+        to: fields.mileage,
+      });
+    }
     if (statusChange) {
       await setCarStatus(db, id, statusChange.status);
       await addCarEvent(db, id, todayIso(), "status_changed", null, statusChange.note);
@@ -1046,9 +1152,13 @@ async function syncEventDate(
   );
 }
 
-/** Remove a timeline entry recorded by mistake. */
+/** Remove a timeline entry recorded by mistake, and the odometer reading in it. */
 export async function deleteCarEvent(db: Db, id: number): Promise<void> {
-  await db.execute("DELETE FROM car_events WHERE id = ?", [id]);
+  return inTransaction(db, async (db) => {
+    const [event] = await db.select<CarEvent>("SELECT * FROM car_events WHERE id = ?", [id]);
+    await db.execute("DELETE FROM car_events WHERE id = ?", [id]);
+    if (event && event.mileage_to !== null) await syncCarMileage(db, event.car_id);
+  });
 }
 
 export async function carEvents(db: Db, carId: number): Promise<CarEvent[]> {
@@ -1074,7 +1184,7 @@ export async function activeContractForCar(
 
 export async function carContracts(db: Db, carId: number): Promise<ContractRow[]> {
   return db.select<ContractRow>(
-    "SELECT c.*, cl.first_name, cl.last_name FROM contracts c" +
+    `SELECT c.*, cl.first_name, cl.last_name, ${CONTRACT_MILEAGE_SQL} FROM contracts c` +
       " JOIN clients cl ON cl.id = c.client_id WHERE c.car_id = ?" +
       // Saved in the same second, as a refinance and its new contract are,
       // the later record is the newer one.
@@ -1095,6 +1205,8 @@ export interface ContractFields {
   note: string | null;
   /** Set when the contract is written to replace one being refinanced. */
   refinanced_from?: number | null;
+  /** The odometer as the car goes out; left out, it was not read. */
+  mileage_out?: number | null;
 }
 
 export async function availableCars(db: Db): Promise<Car[]> {
@@ -1221,7 +1333,10 @@ export async function createContract(
     await ensureDownFee(db, lastInsertId);
 
     await setCarStatus(db, fields.car_id, "on_contract");
-    await addCarEvent(db, fields.car_id, todayIso(), "contract_started", lastInsertId);
+    await addCarEvent(db, fields.car_id, todayIso(), "contract_started", lastInsertId, null, null, {
+      from: car.mileage,
+      to: fields.mileage_out,
+    });
     await addClientEvent(db, fields.client_id, todayIso(), "contract_started", lastInsertId);
     for (const co of coClientIds) await addContractCoClient(db, lastInsertId, co);
     return lastInsertId;
@@ -1278,13 +1393,22 @@ const CLOSED_ON_SQL =
   " (SELECT event_date FROM client_events WHERE contract_id = c.id AND type = c.status ORDER BY id LIMIT 1)" +
   ") END";
 
+/** What contract `c`'s own entries in the car's log say of the odometer. */
+const CONTRACT_MILEAGE_SQL =
+  "(SELECT mileage_to FROM car_events WHERE contract_id = c.id AND type = 'contract_started'" +
+  " ORDER BY id LIMIT 1) AS mileage_out," +
+  " (SELECT mileage_to FROM car_events WHERE contract_id = c.id AND type = c.status" +
+  " ORDER BY id LIMIT 1) AS mileage_in," +
+  " (SELECT mileage_skipped FROM car_events WHERE contract_id = c.id AND type = c.status" +
+  " ORDER BY id LIMIT 1) AS mileage_skipped";
+
 export async function getContract(db: Db, id: number): Promise<ContractRow | undefined> {
   return (
     await db.select<ContractRow>(
       "SELECT c.*, cl.first_name, cl.last_name, cars.brand, cars.series," +
-        " cars.plate_number, " +
+        " cars.plate_number, cars.mileage_unit, " +
         CLOSED_ON_SQL +
-        " AS closed_on" +
+        ` AS closed_on, ${CONTRACT_MILEAGE_SQL}` +
         " FROM contracts c" +
         " JOIN clients cl ON cl.id = c.client_id" +
         " JOIN cars ON cars.id = c.car_id WHERE c.id = ?",
@@ -1624,15 +1748,26 @@ async function removeContractEvent(
   }
 }
 
-/** Close the contract and take the car back. Staff-initiated only. */
-export async function repossessContract(db: Db, contractId: number): Promise<void> {
+/**
+ * Close the contract and take the car back. Staff-initiated only. `mileage` is
+ * the odometer as the car came back; null leaves it to be asked for later.
+ */
+export async function repossessContract(
+  db: Db,
+  contractId: number,
+  mileage: number | null = null,
+): Promise<void> {
   return inTransaction(db, async (db) => {
     const contract = await getContract(db, contractId);
     if (!contract) throw new Error("err_no_such_contract");
     if (contract.status !== "active") return;
     await db.execute("UPDATE contracts SET status = 'repossessed' WHERE id = ?", [contractId]);
     await setCarStatus(db, contract.car_id, "repossessed");
-    await addCarEvent(db, contract.car_id, todayIso(), "repossessed", contractId);
+    await addCarEvent(db, contract.car_id, todayIso(), "repossessed", contractId, null, null, {
+      from: contract.mileage_out,
+      to: mileage,
+      skipped: mileage === null,
+    });
     await addClientEvent(db, contract.client_id, todayIso(), "repossessed", contractId);
   });
 }
@@ -1642,14 +1777,22 @@ export async function repossessContract(db: Db, contractId: number): Promise<voi
  * The car goes back on the lot so the new contract can take it; what was paid
  * on this one stays where it is, as the record of what was settled.
  */
-export async function refinanceContract(db: Db, contractId: number): Promise<void> {
+export async function refinanceContract(
+  db: Db,
+  contractId: number,
+  /** The odometer now. The car stays with the client, so unread is not chased. */
+  mileage: number | null = null,
+): Promise<void> {
   return inTransaction(db, async (db) => {
     const contract = await getContract(db, contractId);
     if (!contract) throw new Error("err_no_such_contract");
     if (contract.status !== "active") return;
     await db.execute("UPDATE contracts SET status = 'refinanced' WHERE id = ?", [contractId]);
     await setCarStatus(db, contract.car_id, "available");
-    await addCarEvent(db, contract.car_id, todayIso(), "refinanced", contractId);
+    await addCarEvent(db, contract.car_id, todayIso(), "refinanced", contractId, null, null, {
+      from: contract.mileage_out,
+      to: mileage,
+    });
     await addClientEvent(db, contract.client_id, todayIso(), "refinanced", contractId);
   });
 }
@@ -1673,6 +1816,8 @@ export async function undoRefinance(db: Db, contractId: number): Promise<void> {
     await db.execute("UPDATE contracts SET status = 'active' WHERE id = ?", [contractId]);
     await setCarStatus(db, contract.car_id, "on_contract");
     await removeContractEvent(db, contractId, "refinanced");
+    // A reading typed with the refinancing went with its entry.
+    await syncCarMileage(db, contract.car_id);
   });
 }
 
@@ -1719,15 +1864,26 @@ export async function chainPosition(db: Db, contractId: number): Promise<number>
   return place;
 }
 
-/** Void a contract entered in error and free the car. */
-export async function cancelContract(db: Db, contractId: number): Promise<void> {
+/**
+ * Void a contract entered in error and free the car. `mileage` is the odometer
+ * as the car came back; null leaves it to be asked for later.
+ */
+export async function cancelContract(
+  db: Db,
+  contractId: number,
+  mileage: number | null = null,
+): Promise<void> {
   return inTransaction(db, async (db) => {
     const contract = await getContract(db, contractId);
     if (!contract) throw new Error("err_no_such_contract");
     if (contract.status !== "active") return;
     await db.execute("UPDATE contracts SET status = 'cancelled' WHERE id = ?", [contractId]);
     await setCarStatus(db, contract.car_id, "available");
-    await addCarEvent(db, contract.car_id, todayIso(), "cancelled", contractId);
+    await addCarEvent(db, contract.car_id, todayIso(), "cancelled", contractId, null, null, {
+      from: contract.mileage_out,
+      to: mileage,
+      skipped: mileage === null,
+    });
     await addClientEvent(db, contract.client_id, todayIso(), "cancelled", contractId);
   });
 }
@@ -1763,6 +1919,9 @@ export async function deleteContract(db: Db, contractId: number): Promise<void> 
     await db.execute("DELETE FROM contract_clients WHERE contract_id = ?", [contractId]);
     await db.execute("DELETE FROM car_events WHERE contract_id = ?", [contractId]);
     await db.execute("DELETE FROM client_events WHERE contract_id = ?", [contractId]);
+    if (contract.mileage_out != null || contract.mileage_in != null) {
+      await syncCarMileage(db, contract.car_id);
+    }
     // A contract written to replace this one still stands on its own; only its
     // pointer back has to go, or the row cannot be deleted at all.
     await db.execute("UPDATE contracts SET refinanced_from = NULL WHERE refinanced_from = ?", [

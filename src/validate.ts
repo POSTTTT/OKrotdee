@@ -2,6 +2,14 @@
 
 export class ValidationError extends Error {}
 
+/** An odometer reading as typed, commas and all; null when left empty. Throws on anything else. */
+export function mileage(text: string): number | null {
+  const digits = text.replace(/[,\s]/g, "");
+  if (!digits) return null;
+  if (!/^\d{1,9}$/.test(digits)) throw new ValidationError("err_mileage");
+  return Number(digits);
+}
+
 /** Return the cleaned 13-digit Thai national ID, or throw. */
 export function thaiId(value: string): string {
   const text = String(value).replace(/[-\s]/g, "");

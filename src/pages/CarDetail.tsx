@@ -12,6 +12,7 @@ import ConfirmButton from "../ConfirmButton";
 import CopyPill from "../CopyPill";
 import Icon from "../Icon";
 import CarForm from "./CarForm";
+import { MileageDialog, MileageRun, readingText } from "../Mileage";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
 import {
@@ -19,6 +20,7 @@ import {
   saveCarNote,
   carContracts,
   carEvents,
+  carMileageState,
   deleteCar,
   deleteCarEvent,
   getCar,
@@ -26,6 +28,7 @@ import {
   type Car,
   type CarEvent,
   type ContractRow,
+  type MileageState,
 } from "../db";
 import { formatBaht, todayIso } from "../money";
 
@@ -42,6 +45,9 @@ export default function CarDetail() {
   const [events, setEvents] = useState<CarEvent[]>([]);
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const { rows, toggle } = useChains(contracts);
+  const [mileage, setMileage] = useState<MileageState>({ updatedOn: null, pendingContract: null });
+  // The mileage pop-up: for the car, or for the contract it came back from unread.
+  const [reading, setReading] = useState<"car" | number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -51,6 +57,7 @@ export default function CarDetail() {
   const [notesStamp, setNotesStamp] = useState(0);
 
   const load = useCallback(async () => {
+    setMileage(await carMileageState(db, carId));
     setCar((await getCar(db, carId)) ?? null);
     setEvents(await carEvents(db, carId));
     setContracts(await carContracts(db, carId));
@@ -69,6 +76,29 @@ export default function CarDetail() {
 
   if (car === undefined) return <p>{t("loading")}</p>;
   if (car === null) return <p>{t("not_found")}</p>;
+
+  const updateMileage = () => setReading(mileage.pendingContract ?? "car");
+  /** The odometer read at a timeline entry; a contract's ending shows the whole trip. */
+  const entryMileage = (id: number) => {
+    const e = events.find((e) => e.id === id);
+    if (!e) return null;
+    if (e.mileage_skipped) {
+      return (
+        <>
+          <span className="tag warn">{t("mileage_skipped")}</span>
+          <button type="button" className="ghost" onClick={() => setReading(e.contract_id)}>
+            {t("mileage_record")}
+          </button>
+        </>
+      );
+    }
+    if (e.mileage_to === null) return null;
+    return e.type === "contract_started" ? (
+      <MileageRun out={e.mileage_to} unit={car.mileage_unit} />
+    ) : (
+      <MileageRun out={e.mileage_from} back={e.mileage_to} unit={car.mileage_unit} plain />
+    );
+  };
 
   return (
     <>
@@ -112,6 +142,7 @@ export default function CarDetail() {
       </div>
       <div className="subhead">
         <span className={`tag ${car.status}`}>{t(car.status)}</span>
+        {mileage.pendingContract && <span className="tag warn">{t("mileage_not_updated")}</span>}
       </div>
       {editing && <CarForm onClose={() => setEditing(false)} onSaved={load} />}
       {error && <p className="flash">{error}</p>}
@@ -126,13 +157,37 @@ export default function CarDetail() {
           <dt>{t("color")}</dt>
           <dd className="text">{car.color ?? "-"}</dd>
         </div>
-        <div>
-          <dt>{t("mileage")}</dt>
-          <dd>
-            {car.mileage != null
-              ? `${car.mileage.toLocaleString("en-US")} ${t(car.mileage_unit)}`
-              : "-"}
-          </dd>
+        <div className={`editable${mileage.pendingContract ? " waiting" : ""}`}>
+          <dt>
+            {t("mileage")}
+            <button
+              type="button"
+              className="ghost edit icon-action"
+              onClick={updateMileage}
+              aria-label={t("update_mileage")}
+              title={t("update_mileage")}
+            >
+              <Icon name="edit" size={14} />
+            </button>
+          </dt>
+          <dd>{car.mileage != null ? readingText(car.mileage, t(car.mileage_unit)) : "-"}</dd>
+          {mileage.pendingContract ? (
+            <dd className="sub">
+              {t("mileage_not_updated")} ·{" "}
+              <button type="button" className="linklike" onClick={updateMileage}>
+                {t("update_now")}
+              </button>
+            </dd>
+          ) : (
+            car.mileage != null &&
+            mileage.updatedOn !== null && (
+              <dd className="sub">
+                {mileage.updatedOn
+                  ? `${t("mileage_updated_on")} ${formatDate(mileage.updatedOn)}`
+                  : t("mileage_no_date")}
+              </dd>
+            )
+          )}
         </div>
         {/* An insurance that has run out is worth seeing at a glance. */}
         <div className={car.insurance_expires_on && car.insurance_expires_on < todayIso() ? "owing" : ""}>
@@ -147,6 +202,7 @@ export default function CarDetail() {
           <tr>
             <th>{t("client")}</th>
             <th className="num">{t("installment_amount")}</th>
+            <th>{t("mileage_out_in")}</th>
             <th>{t("status")}</th>
           </tr>
         </thead>
@@ -182,13 +238,21 @@ export default function CarDetail() {
               </td>
               <td className="num">{formatBaht(c.installment_amount)}</td>
               <td>
+                <MileageRun
+                  out={c.mileage_out}
+                  back={c.mileage_in}
+                  skipped={!!c.mileage_skipped}
+                  unit={car.mileage_unit}
+                />
+              </td>
+              <td>
                 <span className={`tag ${c.status}`}>{t(c.status)}</span>
               </td>
             </RowLink>
           ))}
           {contracts.length === 0 && (
             <tr>
-              <td colSpan={3}>{t("none_yet")}</td>
+              <td colSpan={4}>{t("none_yet")}</td>
             </tr>
           )}
         </tbody>
@@ -201,6 +265,7 @@ export default function CarDetail() {
         // What happens to a car outside a contract can be logged by hand;
         // contract events are written by the contract itself.
         addTypes={CAR_KINDS}
+        detail={entryMileage}
         onSave={async (id, date, note, type, label) => {
           await setCarEvent(db, id, date, note, type, label);
           await load();
@@ -213,6 +278,14 @@ export default function CarDetail() {
         }}
       />
 
+      {reading !== null && (
+        <MileageDialog
+          car={car}
+          contract={contracts.find((c) => c.id === reading)}
+          onClose={() => setReading(null)}
+          onSaved={load}
+        />
+      )}
       {notesOpen && (
         <Modal
           className="drawer"

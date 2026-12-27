@@ -771,8 +771,11 @@ dl.facts dd {
 dl.facts dt.with-count { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--s2); }
 dl.facts dt.with-count b { font-weight: 600; color: var(--ink); }
 /* The down payment reads at a glance: green once it is in, red while it is not. */
-dl.facts > div.settled { background: var(--good-wash); }
-dl.facts > div.owing { background: var(--alarm-wash); }
+dl.facts > div.settled, dl.facts > .stacked > .settled { background: var(--good-wash); }
+dl.facts > div.owing, dl.facts > .stacked > .owing { background: var(--alarm-wash); }
+/* Something was left to fill in: the mileage of a car that came back unread. */
+dl.facts > div.waiting, dl.facts > .stacked > .waiting { background: var(--warn-wash); }
+dl.facts .waiting dd.sub { color: var(--warn-ink); }
 /* A card with a link in it is the link: the whole of it can be clicked. */
 dl.facts div:has(> dd > a) {
   position: relative;
@@ -1249,7 +1252,7 @@ dialog.modal > .flash { position: sticky; top: 0; z-index: 3; }
   letter-spacing: 0.01em;
   white-space: nowrap;
 }
-.tag.PAID, .tag.OK, .tag.available, .tag.completed, .tag.sold, .tag.contract_completed {
+.tag.PAID, .tag.OK, .tag.available, .tag.completed, .tag.sold, .tag.contract_completed, .tag.mileage_update {
   background: var(--good-wash); color: var(--good); border-color: var(--good-edge);
 }
 .tag.UPCOMING, .tag.on_contract, .tag.cancelled, .tag.refinanced, .tag.note,
@@ -1450,7 +1453,7 @@ ul.timeline > li {
 }
 .timeline .dot.acquired { border-color: var(--accent); }
 .timeline .dot.contract_started { border-color: var(--accent); }
-.timeline .dot.contract_completed { border-color: var(--good); }
+.timeline .dot.contract_completed, .timeline .dot.mileage_update { border-color: var(--good); }
 .timeline .dot.repossessed { border-color: var(--alarm); }
 .timeline .dot.refinanced { border-color: var(--ink-soft); }
 .timeline .card {
@@ -6174,3 +6177,58 @@ dialog.modal.fee-calc { width: min(54rem, calc(100vw - var(--s8))); }
 :root[data-style="neumorph"] .calendar .day.today { border-color: var(--action); }
 :root[data-style="neumorph"] .calendar .day.selected { border-color: var(--focus); }
 :root[data-style="neumorph"] .pagehead .actions button.icon-action { border-color: transparent; }
+
+/* ---------- Mileage ---------- */
+
+/* From one odometer reading to the next, and the distance between them. */
+.mileage-run {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem var(--s2);
+  font-variant-numeric: tabular-nums;
+}
+.mileage-delta {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--good-wash);
+  color: var(--good);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.mileage-delta.lower { background: var(--warn-wash); color: var(--warn); }
+
+.mileage-field { display: grid; gap: 0.3rem; min-width: 0; }
+.mileage-field label > span:first-child { gap: var(--s2); }
+.mileage-field p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.mileage-field p.further { color: var(--good); font-weight: 600; }
+.mileage-field p.lower { color: var(--warn); font-weight: 500; }
+.pair.parties > .mileage-out { grid-column: 1 / -1; margin-top: var(--s2); }
+.mileage-out .input-affix { max-width: 18rem; }
+
+/* In the question that ends a contract. */
+.mileage-ask { text-align: left; }
+dialog.modal.mileage-dialog { width: min(28rem, calc(100vw - var(--s8))); }
+
+/* A way on, set in a line of text. */
+button.linklike {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+button.linklike:hover { background: none; color: var(--ink); }

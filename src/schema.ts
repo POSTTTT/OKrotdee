@@ -125,13 +125,19 @@ CREATE TABLE IF NOT EXISTS car_events (
   type        TEXT NOT NULL
               CHECK (type IN ('acquired','contract_started','contract_completed',
                               'repossessed','refinanced','sold','status_changed',
-                              'cancelled','note')),
+                              'cancelled','note','mileage_update')),
   contract_id INTEGER REFERENCES contracts(id),
   note        TEXT,
   title       TEXT,
   label       TEXT,
   -- A general note: kept in the notes drawer, left out of the history.
-  general     INTEGER NOT NULL DEFAULT 0
+  general     INTEGER NOT NULL DEFAULT 0,
+  -- The odometer read at this event, and what it read before. The last one
+  -- read is also cars.mileage.
+  mileage_from INTEGER,
+  mileage_to   INTEGER,
+  -- The car came back and nobody read the odometer: asked for until someone does.
+  mileage_skipped INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS client_events (
@@ -569,6 +575,38 @@ export const REBUILDS = [
     "INSERT INTO client_events (client_id, event_date, type, note, general)" +
       " SELECT id, coalesce(date(created_at, 'localtime'), date('now', 'localtime')), 'note', note, 1" +
       " FROM clients WHERE trim(coalesce(note, '')) <> ''",
+  ],
+  // v11: the odometer is kept as a history. The mileage a car already has is
+  // its first reading, on no known day (an empty date), and what the car of a
+  // contract still running went out with.
+  [
+    `CREATE TABLE car_events_rebuilt (
+       id          INTEGER PRIMARY KEY,
+       car_id      INTEGER NOT NULL REFERENCES cars(id),
+       event_date  TEXT NOT NULL,
+       type        TEXT NOT NULL
+                   CHECK (type IN ('acquired','contract_started','contract_completed',
+                                   'repossessed','refinanced','sold','status_changed',
+                                   'cancelled','note','mileage_update')),
+       contract_id INTEGER REFERENCES contracts(id),
+       note        TEXT,
+       title       TEXT,
+       label       TEXT,
+       general     INTEGER NOT NULL DEFAULT 0,
+       mileage_from INTEGER,
+       mileage_to   INTEGER,
+       mileage_skipped INTEGER NOT NULL DEFAULT 0
+     )`,
+    "INSERT INTO car_events_rebuilt (id, car_id, event_date, type, contract_id, note, title, label, general)" +
+      " SELECT id, car_id, event_date, type, contract_id, note, title, label, general FROM car_events",
+    "DROP TABLE car_events",
+    "ALTER TABLE car_events_rebuilt RENAME TO car_events",
+    "CREATE INDEX IF NOT EXISTS idx_car_events_car ON car_events(car_id)",
+    "UPDATE car_events SET mileage_to = (SELECT mileage FROM cars WHERE id = car_events.car_id)" +
+      " WHERE type = 'contract_started'" +
+      " AND contract_id IN (SELECT id FROM contracts WHERE status = 'active')",
+    "INSERT INTO car_events (car_id, event_date, type, mileage_to)" +
+      " SELECT id, '', 'mileage_update', mileage FROM cars WHERE mileage IS NOT NULL",
   ],
 ];
 
