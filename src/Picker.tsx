@@ -7,11 +7,22 @@ import { matchesSearch } from "./db";
 
 interface PickerItem {
   id: number;
-  /** What the row reads as. A search is matched against it, `sub` and `search`. */
+  /** What the row reads as. A search is matched against it, `plate`, `sub` and `search`. */
   text: string;
+  /** A car's plate, beside its name: what tells two of the same model apart. */
+  plate?: string | null;
   sub?: string | null;
   /** Found by the search too, but not shown on the row. */
   search?: string;
+}
+
+function PickName({ item }: { item: PickerItem }) {
+  return (
+    <span className="name">
+      {item.text}
+      {item.plate && <span className="plate-badge">{item.plate}</span>}
+    </span>
+  );
 }
 
 /**
@@ -48,7 +59,7 @@ export default function Picker({
   const chosen = items.find((i) => i.id === value);
 
   const shown = q.trim()
-    ? items.filter((i) => matchesSearch(`${i.text} ${i.sub ?? ""} ${i.search ?? ""}`, q))
+    ? items.filter((i) => matchesSearch(`${i.text} ${i.plate ?? ""} ${i.sub ?? ""} ${i.search ?? ""}`, q))
     : items;
 
   return (
@@ -69,7 +80,7 @@ export default function Picker({
         </span>
         {chosen ? (
           <>
-            <span className="name">{chosen.text}</span>
+            <PickName item={chosen} />
             {chosen.sub && <span className="sub">{chosen.sub}</span>}
           </>
         ) : (
@@ -106,7 +117,7 @@ export default function Picker({
                     setQ("");
                   }}
                 >
-                  <span className="name">{i.text}</span>
+                  <PickName item={i} />
                   {i.sub && <span className="sub">{i.sub}</span>}
                 </button>
               </li>

@@ -22,7 +22,7 @@ import {
 } from "../db";
 import { errorMessage } from "../errors";
 import { formatBaht, todayIso, toSatang } from "../money";
-import { clientItem } from "./ContractForm";
+import { carItem, clientItem } from "./ContractForm";
 import { payment } from "../validate";
 
 /** Record a car sold for cash, or correct one: the car itself cannot be swapped. */
@@ -139,11 +139,7 @@ export default function SaleForm() {
               value={carId}
               onPick={setCarId}
               locked={!!saleId}
-              items={cars.map((c) => ({
-                id: c.id,
-                text: `${c.brand} ${c.series ?? ""}`.trim(),
-                sub: [c.plate_number, c.color, c.model_year].filter(Boolean).join(" · ") || null,
-              }))}
+              items={cars.map(carItem)}
             />
           </div>
         </section>

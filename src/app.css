@@ -1854,6 +1854,8 @@ button.party.pick.locked:hover { border-color: var(--line-strong); }
 .picklist button:hover { background: var(--accent-wash); }
 .picklist button.chosen { border-color: var(--accent); }
 .picklist .name { font-weight: 600; }
+/* The plate sits beside the car's name, and drops under it when there is no room. */
+:is(.picklist, .party.pick) .name:has(.plate-badge) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem var(--s2); }
 .picklist .sub { font-size: 0.85rem; color: var(--ink-soft); }
 .picklist .none { padding: var(--s3); color: var(--ink-soft); }
 

@@ -32,6 +32,14 @@ import { contractTerms, mileage, signers } from "../validate";
 import { MileageField, validMileage } from "../Mileage";
 import Icon from "../Icon";
 
+/** A car as a row in a picker. */
+export const carItem = (c: Car) => ({
+  id: c.id,
+  text: `${c.brand} ${c.series ?? ""}`.trim(),
+  plate: c.plate_number,
+  sub: [c.color, c.model_year].filter(Boolean).join(" · ") || null,
+});
+
 /** A client as a row to pick; the ID numbers are searched but not shown. */
 export const clientItem = (c: Client) => ({
   id: c.id,
@@ -255,12 +263,7 @@ export default function ContractForm() {
               value={carId}
               onPick={setCarId}
               locked={previous !== null}
-              items={cars.map((c) => ({
-                id: c.id,
-                text: `${c.brand} ${c.series ?? ""}`.trim(),
-                sub:
-                  [c.plate_number, c.color, c.model_year].filter(Boolean).join(" · ") || null,
-              }))}
+              items={cars.map(carItem)}
             />
             {coIds.map((id, index) => (
               <span className="slot" key={index}>
