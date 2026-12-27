@@ -62,8 +62,7 @@ export function MileageRun({
         {figure(out)} → {readingText(back, u)}
       </span>
       <span className={`mileage-delta${driven < 0 ? " lower" : ""}`}>
-        {distance}
-        {stacked && driven >= 0 && ` ${t("mileage_driven")}`}
+        {stacked && driven >= 0 ? t("mileage_driven").replace("{distance}", distance) : distance}
       </span>
     </span>
   );
