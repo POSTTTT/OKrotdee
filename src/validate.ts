@@ -47,6 +47,13 @@ export function payment(amountSatang: number, paidOn: string, today: string): vo
   }
 }
 
+/** Throw if the price or day of a cash sale is not acceptable. */
+export function sale(priceSatang: number, soldOn: string, today: string): void {
+  if (priceSatang <= 0) throw new ValidationError("err_sale_price_positive");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(soldOn)) throw new ValidationError("err_sale_date_missing");
+  if (soldOn > today) throw new ValidationError("err_sale_date_future");
+}
+
 /** Throw unless a new contract's money terms can be written. */
 export function contractTerms(fields: {
   car_price: number;

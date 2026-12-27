@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { passportNo, payment, thaiId, ValidationError } from "../src/validate";
+import { passportNo, payment, sale, thaiId, ValidationError } from "../src/validate";
 
 describe("thaiId", () => {
   it("accepts a valid number", () => expect(thaiId("1101700207269")).toBe("1101700207269"));
@@ -45,5 +45,15 @@ describe("payment", () => {
 
   it("rejects a future date", () => {
     expect(() => payment(1540000, "2026-09-25", "2026-09-20")).toThrow(ValidationError);
+  });
+});
+
+describe("cash sale", () => {
+  it("speaks of the sale, not of a payment", () => {
+    const today = "2026-09-20";
+    expect(() => sale(25900000, today, today)).not.toThrow();
+    expect(() => sale(0, today, today)).toThrow("err_sale_price_positive");
+    expect(() => sale(25900000, "", today)).toThrow("err_sale_date_missing");
+    expect(() => sale(25900000, "2026-09-21", today)).toThrow("err_sale_date_future");
   });
 });

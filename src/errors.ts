@@ -50,6 +50,9 @@ export const ERROR_CODES: Record<string, string> = {
   err_promised_over_total: "E4007",
   err_payment_date_missing: "E4008",
   err_no_such_fee_part: "E4009",
+  err_sale_price_positive: "E4010",
+  err_sale_date_future: "E4011",
+  err_sale_date_missing: "E4012",
   // 5xxx data, files and updates
   err_data_folder_missing: "E5001",
   err_backup_failed: "E5002",

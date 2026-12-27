@@ -23,7 +23,7 @@ import {
 import { errorMessage } from "../errors";
 import { formatBaht, todayIso, toSatang } from "../money";
 import { carItem, clientItem } from "./ContractForm";
-import { payment } from "../validate";
+import { sale as validateSale } from "../validate";
 
 /** Record a car sold for cash, or correct one: the car itself cannot be swapped. */
 export default function SaleForm() {
@@ -68,7 +68,7 @@ export default function SaleForm() {
       sold_on: text("sold_on"),
       note: text("note") || null,
     };
-    payment(fields.price, fields.sold_on, todayIso());
+    validateSale(fields.price, fields.sold_on, todayIso());
     return fields;
   };
 

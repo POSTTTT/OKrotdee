@@ -324,6 +324,9 @@ export const LABELS: Record<LangCode, Record<string, string>> = {
     err_payment_amount_positive: "Payment amount must be greater than zero",
     err_payment_date_future: "Payment date cannot be in the future",
     err_payment_date_missing: "Choose the payment date",
+    err_sale_price_positive: "Sale price must be greater than zero",
+    err_sale_date_future: "Sale date cannot be in the future",
+    err_sale_date_missing: "Choose the sale date",
     err_payment_unassigned: "The amounts for each item must add up to the amount received",
     err_payment_pick: "Choose which ones this payment is for",
     err_payment_partly_saved:
@@ -727,6 +730,9 @@ export const LABELS: Record<LangCode, Record<string, string>> = {
     err_payment_amount_positive: "จำนวนเงินที่ชำระต้องมากกว่าศูนย์",
     err_payment_date_future: "วันที่ชำระต้องไม่เกินวันนี้",
     err_payment_date_missing: "กรุณาเลือกวันที่ชำระ",
+    err_sale_price_positive: "ราคาที่ขายต้องมากกว่าศูนย์",
+    err_sale_date_future: "วันที่ขายต้องไม่เกินวันนี้",
+    err_sale_date_missing: "กรุณาเลือกวันที่ขาย",
     err_payment_unassigned: "ยอดของแต่ละรายการรวมกันต้องเท่ากับจำนวนเงินที่รับ",
     err_payment_pick: "เลือกว่าเงินนี้ชำระรายการใด",
     err_payment_partly_saved:
