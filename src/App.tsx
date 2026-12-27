@@ -15,6 +15,9 @@ import ContractForm from "./pages/ContractForm";
 import FeeForm from "./pages/FeeForm";
 import LateFees from "./pages/LateFees";
 import Contracts from "./pages/Contracts";
+import SaleDetail from "./pages/SaleDetail";
+import SaleForm from "./pages/SaleForm";
+import Sales from "./pages/Sales";
 import Dashboard from "./pages/Dashboard";
 import PaymentForm from "./pages/PaymentForm";
 import Rules from "./pages/Rules";
@@ -102,6 +105,10 @@ export default function App() {
             <Route path="/contracts/:id" element={<ContractDetail />} />
             <Route path="/contracts/:id/fees/:type" element={<FeeForm />} />
             <Route path="/contracts/:id/late-fees/:kind" element={<LateFees />} />
+            <Route path="/sales" element={<Sales />} />
+            <Route path="/sales/new" element={<SaleForm />} />
+            <Route path="/sales/:id" element={<SaleDetail />} />
+            <Route path="/sales/:id/edit" element={<SaleForm />} />
             <Route path="/installments/:id/pay" element={<PaymentForm />} />
             <Route path="/rules" element={<Rules />} />
             <Route path="/updates" element={<Updates />} />

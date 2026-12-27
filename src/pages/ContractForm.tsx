@@ -33,7 +33,7 @@ import { MileageField, validMileage } from "../Mileage";
 import Icon from "../Icon";
 
 /** A client as a row to pick; the ID numbers are searched but not shown. */
-const clientItem = (c: Client) => ({
+export const clientItem = (c: Client) => ({
   id: c.id,
   text: `${c.first_name} ${c.last_name}`,
   sub: [c.nickname, ...phoneList(c.phone)].filter(Boolean).join(" · ") || null,

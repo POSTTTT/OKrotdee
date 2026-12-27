@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import BackButton from "../BackButton";
 import RowLink from "../RowLink";
+import SaleTable from "../SaleTable";
 import { useChains } from "../chains";
 import Timeline from "../Timeline";
 import Modal from "../Modal";
@@ -23,10 +24,13 @@ import {
   deleteClient,
   deleteClientEvent,
   getClient,
+  listSales,
+  saleEvents,
   setClientEvent,
   type Client,
   type ClientEvent,
   type ContractRow,
+  type Sale,
 } from "../db";
 import { formatBaht } from "../money";
 
@@ -42,6 +46,7 @@ export default function ClientDetail() {
   const [client, setClient] = useState<Client | null | undefined>();
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const { rows, toggle } = useChains(contracts);
+  const [sales, setSales] = useState<Sale[]>([]);
   const [events, setEvents] = useState<ClientEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -54,12 +59,17 @@ export default function ClientDetail() {
   const load = useCallback(async () => {
     setClient((await getClient(db, clientId)) ?? null);
     setContracts(await clientContracts(db, clientId));
+    setSales(await listSales(db, { client_id: clientId }));
     // Co-signing is kept on the contract, not in the history; it is read in
     // beside it, in date order. History entries carry no time of day, so on
     // the same day the signing goes first: it comes before what is noted
     // about it (a stable sort keeps the history's own order).
-    const both = [...(await coSignedEvents(db, clientId)), ...(await clientEvents(db, clientId))];
-    setEvents(both.sort((a, b) => a.event_date.localeCompare(b.event_date)));
+    const all = [
+      ...(await coSignedEvents(db, clientId)),
+      ...(await saleEvents(db, clientId)),
+      ...(await clientEvents(db, clientId)),
+    ];
+    setEvents(all.sort((a, b) => a.event_date.localeCompare(b.event_date)));
     setNoteCount((await clientNotes(db, clientId)).length);
   }, [db, clientId]);
 
@@ -71,6 +81,16 @@ export default function ClientDetail() {
   const subject = (contractId: number) => {
     const row = contracts.find((c) => c.id === contractId);
     return row?.brand ? `${row.brand} ${row.plate_number ?? ""}`.trim() : null;
+  };
+
+  /** The car behind a cash sale's line in the history. */
+  const bought = (id: number) => {
+    const sale = events.find((e) => e.id === id)?.sale;
+    return (
+      sale && (
+        <Link to={`/sales/${sale.id}`}>{`${sale.brand} ${sale.plate_number ?? ""}`.trim()}</Link>
+      )
+    );
   };
 
   if (client === undefined) return <p>{t("loading")}</p>;
@@ -206,10 +226,18 @@ export default function ClientDetail() {
         </tbody>
       </table>
 
+      {sales.length > 0 && (
+        <>
+          <h2>{t("cash_sales")}</h2>
+          <SaleTable sales={sales} of="client" />
+        </>
+      )}
+
       <Timeline
         title={t("history")}
         entries={events}
         contractLabel={subject}
+        detail={bought}
         // The same kinds of entry a contract writes, for what happened
         // outside the app or before it was used.
         addTypes={CLIENT_KINDS}

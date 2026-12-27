@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import BackButton from "../BackButton";
 import RowLink from "../RowLink";
+import SaleTable from "../SaleTable";
 import { useChains } from "../chains";
 import Timeline from "../Timeline";
 import Modal from "../Modal";
@@ -24,11 +25,13 @@ import {
   deleteCar,
   deleteCarEvent,
   getCar,
+  listSales,
   setCarEvent,
   type Car,
   type CarEvent,
   type ContractRow,
   type MileageState,
+  type Sale,
 } from "../db";
 import { formatBaht, todayIso } from "../money";
 
@@ -45,6 +48,7 @@ export default function CarDetail() {
   const [events, setEvents] = useState<CarEvent[]>([]);
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const { rows, toggle } = useChains(contracts);
+  const [sales, setSales] = useState<Sale[]>([]);
   const [mileage, setMileage] = useState<MileageState>({ updatedOn: null, pendingContract: null });
   // The mileage pop-up: for the car, or for the contract it came back from unread.
   const [reading, setReading] = useState<"car" | number | null>(null);
@@ -61,6 +65,7 @@ export default function CarDetail() {
     setCar((await getCar(db, carId)) ?? null);
     setEvents(await carEvents(db, carId));
     setContracts(await carContracts(db, carId));
+    setSales(await listSales(db, { car_id: carId }));
     setNoteCount((await carNotes(db, carId)).length);
   }, [db, carId]);
 
@@ -82,6 +87,17 @@ export default function CarDetail() {
   const entryMileage = (id: number) => {
     const e = events.find((e) => e.id === id);
     if (!e) return null;
+    const sale = sales.find((s) => s.id === e.sale_id);
+    if (sale) {
+      return (
+        <>
+          <Link to={`/sales/${sale.id}`}>
+            {sale.first_name} {sale.last_name}
+          </Link>
+          {e.mileage_to !== null && <MileageRun out={e.mileage_to} unit={car.mileage_unit} plain />}
+        </>
+      );
+    }
     if (e.mileage_skipped) {
       return (
         <>
@@ -257,6 +273,13 @@ export default function CarDetail() {
           )}
         </tbody>
       </table>
+
+      {sales.length > 0 && (
+        <>
+          <h2>{t("cash_sales")}</h2>
+          <SaleTable sales={sales} of="car" />
+        </>
+      )}
 
       <Timeline
         title={t("timeline")}

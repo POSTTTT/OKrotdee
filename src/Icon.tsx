@@ -43,6 +43,13 @@ const PATHS = {
       <path d="M13.5 3.5V8H18M9.5 12.5h6M9.5 16h4" />
     </>
   ),
+  cash: (
+    <>
+      <rect x="3" y="6.5" width="18" height="11" rx="1.5" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M6.5 12h.01M17.5 12h.01" />
+    </>
+  ),
   scale: <path d="M12 3v18M4 8l8-4 8 4M6 8v6a6 6 0 0 0 12 0V8" />,
   truck: (
     <>

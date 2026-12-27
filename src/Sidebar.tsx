@@ -98,6 +98,7 @@ export default function Sidebar({
     clients: 0,
     cars: 0,
     contracts: 0,
+    sales: 0,
   });
 
   // A payment recorded in a drawer changes the counts without changing the
@@ -127,9 +128,10 @@ export default function Sidebar({
       one("SELECT COUNT(*) AS c FROM clients"),
       one("SELECT COUNT(*) AS c FROM cars WHERE status = 'available'"),
       one("SELECT COUNT(*) AS c FROM contracts WHERE status = 'active'"),
+      one("SELECT COUNT(*) AS c FROM sales"),
       activeFeeDues(db),
     ])
-      .then(([rows, clients, cars, contracts, feeRows]) => {
+      .then(([rows, clients, cars, contracts, sales, feeRows]) => {
         if (!alive) return;
         const owing = (r: DashboardRow) => outstanding(r.amount_due, r.late_fee, r.paid_total) > 0;
         const byContract = new Map<number, DashboardRow[]>();
@@ -146,7 +148,7 @@ export default function Sidebar({
         // Counted as the dashboard counts them: late fees are calls to make too.
         const overdue = [...rows, ...feeRows].filter((r) => r.due_date < today && owing(r)).length;
         const due = rows.filter((r) => r.due_date >= start && r.due_date <= end && owing(r)).length;
-        setCounts({ flagged, overdue, due, clients, cars, contracts });
+        setCounts({ flagged, overdue, due, clients, cars, contracts, sales });
       })
       .catch(() => {});
 
@@ -273,6 +275,9 @@ export default function Sidebar({
             <path d="M9.5 12.5h6M9.5 16h4" />
           </svg>
           {counts.flagged > 0 && <span className="rail-dot" aria-hidden="true" />}
+        </NavLink>
+        <NavLink to="/sales" className={railClass} title={t("cash_sales")} aria-label={t("cash_sales")}>
+          <Icon name="cash" />
         </NavLink>
         <button
           type="button"
@@ -437,6 +442,15 @@ export default function Sidebar({
                 {t("contracts")}
               </span>
               <span className="side-count">{counts.contracts}</span>
+            </NavLink>
+            <NavLink to="/sales" className={sideClass}>
+              <span className="side-item-label">
+                <span className="side-icon">
+                  <Icon name="cash" size={14} />
+                </span>
+                {t("cash_sales")}
+              </span>
+              <span className="side-count">{counts.sales}</span>
             </NavLink>
             <button
               type="button"

@@ -137,8 +137,24 @@ CREATE TABLE IF NOT EXISTS car_events (
   mileage_from INTEGER,
   mileage_to   INTEGER,
   -- The car came back and nobody read the odometer: asked for until someone does.
-  mileage_skipped INTEGER NOT NULL DEFAULT 0
+  mileage_skipped INTEGER NOT NULL DEFAULT 0,
+  -- The cash sale that wrote this entry.
+  sale_id INTEGER REFERENCES sales(id)
 );
+
+-- A car sold outright: paid in full on the day, with no contract.
+CREATE TABLE IF NOT EXISTS sales (
+  id         INTEGER PRIMARY KEY,
+  client_id  INTEGER NOT NULL REFERENCES clients(id),
+  car_id     INTEGER NOT NULL REFERENCES cars(id),
+  sold_on    TEXT NOT NULL,
+  price      INTEGER NOT NULL CHECK (price > 0),
+  note       TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_sales_client ON sales(client_id);
+CREATE INDEX IF NOT EXISTS idx_sales_car    ON sales(car_id);
 
 CREATE TABLE IF NOT EXISTS client_events (
   id          INTEGER PRIMARY KEY,
@@ -308,6 +324,7 @@ export const MIGRATIONS = [
   "ALTER TABLE car_events ADD COLUMN label TEXT",
   "ALTER TABLE client_events ADD COLUMN general INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE car_events ADD COLUMN general INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE car_events ADD COLUMN sale_id INTEGER REFERENCES sales(id)",
   // Reopening a contract once left its completion in the histories. Words staff
   // added to it stay, as a note of their own.
   ...["car_events", "client_events"].flatMap((table) => {
@@ -608,6 +625,9 @@ export const REBUILDS = [
     "INSERT INTO car_events (car_id, event_date, type, mileage_to)" +
       " SELECT id, '', 'mileage_update', mileage FROM cars WHERE mileage IS NOT NULL",
   ],
+  // v12: cash sales. A new table and a new column, both added elsewhere; the
+  // step is here so the data is copied to safety before they are.
+  [],
 ];
 
 /** Stored in the file as PRAGMA user_version. */

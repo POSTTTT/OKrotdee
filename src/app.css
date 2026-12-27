@@ -1252,7 +1252,7 @@ dialog.modal > .flash { position: sticky; top: 0; z-index: 3; }
   letter-spacing: 0.01em;
   white-space: nowrap;
 }
-.tag.PAID, .tag.OK, .tag.available, .tag.completed, .tag.sold, .tag.contract_completed, .tag.mileage_update {
+.tag.PAID, .tag.OK, .tag.available, .tag.completed, .tag.sold, .tag.contract_completed, .tag.mileage_update, .tag.cash_sale {
   background: var(--good-wash); color: var(--good); border-color: var(--good-edge);
 }
 .tag.UPCOMING, .tag.on_contract, .tag.cancelled, .tag.refinanced, .tag.note,
@@ -1453,7 +1453,7 @@ ul.timeline > li {
 }
 .timeline .dot.acquired { border-color: var(--accent); }
 .timeline .dot.contract_started { border-color: var(--accent); }
-.timeline .dot.contract_completed, .timeline .dot.mileage_update { border-color: var(--good); }
+.timeline .dot.contract_completed, .timeline .dot.mileage_update, .timeline .dot.sold, .timeline .dot.cash_sale { border-color: var(--good); }
 .timeline .dot.repossessed { border-color: var(--alarm); }
 .timeline .dot.refinanced { border-color: var(--ink-soft); }
 .timeline .card {

@@ -705,6 +705,7 @@ export async function deleteClient(db: Db, id: number): Promise<void> {
     if ((await clientContracts(db, id)).length > 0) {
       throw new Error("err_client_has_contracts");
     }
+    if ((await listSales(db, { client_id: id })).length > 0) throw new Error("err_client_has_sales");
     await db.execute("DELETE FROM client_events WHERE client_id = ?", [id]);
     await db.execute("DELETE FROM clients WHERE id = ?", [id]);
   });
@@ -722,6 +723,8 @@ export interface ClientEvent {
   label: string | null;
   /** Read from elsewhere, not kept in the history: shown, never edited. */
   fixed?: boolean;
+  /** The cash sale it stands for. */
+  sale?: Sale;
 }
 
 export async function clientEvents(db: Db, clientId: number): Promise<ClientEvent[]> {
@@ -894,6 +897,9 @@ export interface CarEvent {
   mileage_from: number | null;
   mileage_to: number | null;
   mileage_skipped: number;
+  /** The cash sale that wrote the entry; corrected on the sale, not here. */
+  sale_id: number | null;
+  fixed?: boolean;
 }
 
 /**
@@ -959,12 +965,13 @@ export async function addCarEvent(
   label: string | null = null,
   /** The odometer read as it happened. One read becomes the car's mileage. */
   mileage: { from?: number | null; to?: number | null; skipped?: boolean } = {},
+  saleId: number | null = null,
 ): Promise<void> {
   const to = mileage.to ?? null;
   if (to !== null) checkMileage(to);
   await db.execute(
     "INSERT INTO car_events (car_id, event_date, type, contract_id, note, label," +
-      " mileage_from, mileage_to, mileage_skipped) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      " mileage_from, mileage_to, mileage_skipped, sale_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     [
       carId,
       eventDate,
@@ -975,6 +982,7 @@ export async function addCarEvent(
       to === null ? null : (mileage.from ?? null),
       to,
       mileage.skipped ? 1 : 0,
+      saleId,
     ],
   );
   if (to !== null) await db.execute("UPDATE cars SET mileage = ? WHERE id = ?", [to, carId]);
@@ -1109,6 +1117,7 @@ export async function deleteCar(db: Db, id: number): Promise<void> {
     if ((await carContracts(db, id)).length > 0) {
       throw new Error("err_car_has_contracts");
     }
+    if ((await listSales(db, { car_id: id })).length > 0) throw new Error("err_car_has_sales");
     await db.execute("DELETE FROM car_events WHERE car_id = ?", [id]);
     await db.execute("DELETE FROM cars WHERE id = ?", [id]);
   });
@@ -1164,7 +1173,8 @@ export async function deleteCarEvent(db: Db, id: number): Promise<void> {
 export async function carEvents(db: Db, carId: number): Promise<CarEvent[]> {
   return db.select<CarEvent>(
     // Ordered like the client's log: see clientEvents.
-    "SELECT * FROM car_events WHERE car_id = ? AND general = 0 ORDER BY event_date, id",
+    "SELECT *, sale_id IS NOT NULL AS fixed FROM car_events" +
+      " WHERE car_id = ? AND general = 0 ORDER BY event_date, id",
     [carId],
   );
 }
@@ -1213,6 +1223,114 @@ export async function availableCars(db: Db): Promise<Car[]> {
   return db.select<Car>(
     "SELECT * FROM cars WHERE status = 'available' ORDER BY brand, series",
   );
+}
+
+/** A car sold outright, paid in full, with no contract. */
+export interface Sale {
+  id: number;
+  client_id: number;
+  car_id: number;
+  sold_on: string;
+  /** In satang. */
+  price: number;
+  note: string | null;
+  created_at: string;
+  first_name: string;
+  last_name: string;
+  brand: string;
+  series: string | null;
+  plate_number: string | null;
+}
+
+export interface SaleFields {
+  client_id: number;
+  car_id: number;
+  sold_on: string;
+  price: number;
+  note: string | null;
+}
+
+/** Cash sales, newest first: all of them, or one client's, one car's, or one alone. */
+export async function listSales(
+  db: Db,
+  only: { id?: number; client_id?: number; car_id?: number } = {},
+): Promise<Sale[]> {
+  const [by, value] = Object.entries(only)[0] ?? [];
+  return db.select<Sale>(
+    "SELECT s.*, cl.first_name, cl.last_name, cars.brand, cars.series, cars.plate_number" +
+      " FROM sales s JOIN clients cl ON cl.id = s.client_id JOIN cars ON cars.id = s.car_id" +
+      // The column name is one of this function's own three.
+      (by ? ` WHERE s.${by} = ?` : "") +
+      " ORDER BY s.sold_on DESC, s.id DESC",
+    by ? [value] : [],
+  );
+}
+
+export async function createSale(db: Db, f: SaleFields): Promise<number> {
+  return inTransaction(db, async (db) => {
+    const car = await getCar(db, f.car_id);
+    if (!car || car.status !== "available") throw new Error("err_car_not_available");
+    if (await activeContractForCar(db, f.car_id)) throw new Error("err_car_has_active_contract");
+    const { lastInsertId } = await db.execute(
+      "INSERT INTO sales (client_id, car_id, sold_on, price, note, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      [f.client_id, f.car_id, f.sold_on, f.price, f.note, nowIso()],
+    );
+    await setCarStatus(db, f.car_id, "sold");
+    await addCarEvent(db, f.car_id, f.sold_on, "sold", null, null, null, {}, lastInsertId);
+    return lastInsertId;
+  });
+}
+
+/** Correct a cash sale. The car stays: a sale of the wrong car is deleted and written again. */
+export async function updateSale(db: Db, id: number, f: Omit<SaleFields, "car_id">): Promise<void> {
+  return inTransaction(db, async (db) => {
+    await db.execute("UPDATE sales SET client_id = ?, sold_on = ?, price = ?, note = ? WHERE id = ?", [
+      f.client_id,
+      f.sold_on,
+      f.price,
+      f.note,
+      id,
+    ]);
+    await db.execute("UPDATE car_events SET event_date = ? WHERE sale_id = ?", [f.sold_on, id]);
+  });
+}
+
+/**
+ * Delete a cash sale entered in error, with its line in the car's history. The
+ * car goes back on the lot, unless it has been sold or financed again since.
+ */
+export async function deleteSale(db: Db, id: number): Promise<void> {
+  return inTransaction(db, async (db) => {
+    const [sale] = await listSales(db, { id });
+    if (!sale) return;
+    await db.execute("DELETE FROM car_events WHERE sale_id = ?", [id]);
+    await db.execute("DELETE FROM sales WHERE id = ?", [id]);
+    const movedOn =
+      (await listSales(db, { car_id: sale.car_id })).some((s) => s.id > id) ||
+      (await carContracts(db, sale.car_id)).some(
+        (c) => c.created_at > sale.created_at && c.status !== "cancelled",
+      );
+    if (!movedOn && (await getCar(db, sale.car_id))?.status === "sold") {
+      await setCarStatus(db, sale.car_id, "available");
+    }
+  });
+}
+
+/** What a client bought with cash, as lines for their history: read off the sales, not kept in it. */
+export async function saleEvents(db: Db, clientId: number): Promise<ClientEvent[]> {
+  return (await listSales(db, { client_id: clientId })).map((s) => ({
+    // Apart from the history's own ids and coSignedEvents' negative ones.
+    id: -1e9 - s.id,
+    client_id: clientId,
+    event_date: s.sold_on,
+    type: "cash_sale",
+    contract_id: null,
+    note: null,
+    title: null,
+    label: null,
+    fixed: true,
+    sale: s,
+  }));
 }
 
 export async function listContracts(db: Db, status?: string): Promise<ContractRow[]> {
@@ -1489,10 +1607,15 @@ export async function paymentsFor(db: Db, installmentId: number): Promise<Paymen
   );
 }
 
-/** Whether a contract written after this one took its car. */
+/** Whether a contract or cash sale written after this one took its car. */
 async function carMovedOn(db: Db, contract: ContractRow): Promise<boolean> {
-  return (await carContracts(db, contract.car_id)).some(
-    (c) => c.id > contract.id && c.status !== "cancelled",
+  return (
+    (await carContracts(db, contract.car_id)).some(
+      (c) => c.id > contract.id && c.status !== "cancelled",
+    ) ||
+    (await listSales(db, { car_id: contract.car_id })).some(
+      (s) => s.created_at >= contract.created_at,
+    )
   );
 }
 

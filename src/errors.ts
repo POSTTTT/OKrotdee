@@ -18,6 +18,7 @@ export const ERROR_CODES: Record<string, string> = {
   err_client_has_contracts: "E1005",
   err_client_already_on_contract: "E1006",
   err_passport_no: "E1007",
+  err_client_has_sales: "E1008",
   // 2xxx cars
   err_brand_required: "E2001",
   err_plate_taken: "E2002",
@@ -27,6 +28,7 @@ export const ERROR_CODES: Record<string, string> = {
   err_car_has_active_contract: "E2006",
   err_model_year: "E2007",
   err_car_no_active_contract: "E2008",
+  err_car_has_sales: "E2009",
   // 3xxx contracts
   err_choose_client_car: "E3001",
   err_choose_first_due_date: "E3002",
