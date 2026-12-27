@@ -15,7 +15,7 @@ import { phoneList } from "../phone";
 import RulesForm from "../RulesForm";
 import ConfirmButton from "../ConfirmButton";
 import Menu from "../Menu";
-import { MileageDialog, MileageField, MileageRun, validMileage } from "../Mileage";
+import { MileageDialog, MileageField, MileageRun, readingText, validMileage } from "../Mileage";
 import { mileage } from "../validate";
 import { useApp } from "../context";
 import { formatDate } from "../dates";
@@ -120,7 +120,7 @@ export default function ContractDetail() {
   const [car, setCar] = useState<Car | undefined>();
   // The odometer typed into the question that ends the contract.
   const [endMileage, setEndMileage] = useState("");
-  // The pop-up for a return reading that was left for later.
+  // The pop-up for a return reading left for later, or a car never read.
   const [recording, setRecording] = useState(false);
   const [ruleChanges, setRuleChanges] = useState<RuleChange[]>([]);
   // The contract written to replace this one, when it was refinanced, and the
@@ -197,6 +197,10 @@ export default function ContractDetail() {
 
   // Ending a contract asks for the odometer, in the same question.
   const unit = contract.mileage_unit ?? "km";
+  // Nothing was read for this contract, as on every one closed before readings
+  // were kept: its card shows what the car's own record says, named as that.
+  const unread =
+    contract.mileage_out == null && contract.mileage_in == null && !contract.mileage_skipped;
   const askMileage = (stays: boolean) => ({
     onOpen: () => setEndMileage(""),
     blocked: !validMileage(endMileage),
@@ -493,11 +497,17 @@ export default function ContractDetail() {
           <div className={contract.mileage_skipped ? "waiting" : ""}>
             <dt>{t("mileage")}</dt>
             <dd>
-              <MileageRun out={contract.mileage_out} back={contract.mileage_in} unit={unit} stacked />
+              {unread && car?.mileage != null ? (
+                readingText(car.mileage, t(unit))
+              ) : (
+                <MileageRun out={contract.mileage_out} back={contract.mileage_in} unit={unit} stacked />
+              )}
             </dd>
-            {contract.mileage_skipped ? (
+            {unread && car?.mileage != null ? (
+              <dd className="sub">{t("mileage_of_car")}</dd>
+            ) : unread || contract.mileage_skipped ? (
               <dd className="sub">
-                {t("mileage_skipped")} ·{" "}
+                {t(unread ? "mileage_none" : "mileage_skipped")} ·{" "}
                 <button type="button" className="linklike" onClick={() => setRecording(true)}>
                   {t("mileage_record")}
                 </button>
@@ -568,7 +578,8 @@ export default function ContractDetail() {
       {recording && car && (
         <MileageDialog
           car={car}
-          contract={contract}
+          // With no return left to fill in, the reading is the car's own.
+          contract={contract.mileage_skipped ? contract : undefined}
           onClose={() => setRecording(false)}
           onSaved={load}
         />
